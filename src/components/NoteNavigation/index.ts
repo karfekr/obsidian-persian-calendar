@@ -46,8 +46,9 @@ export default class NoteNavigation {
 
 		let mount = this.mounts.get(view);
 		if (!mount) {
-			const rootEl = view.containerEl.ownerDocument.createElement("div");
-			rootEl.className = `${NAV_ROOT_CLASS} persian-calendar`;
+			const rootEl = view.containerEl.doc.adoptNode(
+				createDiv({ cls: [NAV_ROOT_CLASS, "persian-calendar"] }),
+			);
 			mount = { rootEl };
 			mount.observer = new MutationObserver(() => {
 				if (

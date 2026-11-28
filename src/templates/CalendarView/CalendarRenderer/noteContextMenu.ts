@@ -14,7 +14,7 @@ export function openNoteContextMenu(
 	menu.setUseNativeMenu(false);
 	const menuEl = (menu as Menu & { dom: HTMLElement }).dom;
 	menuEl.setAttribute("dir", getDirection());
-	menuEl.style.textAlign = "start";
+	menuEl.addClass("persian-calendar-note-context-menu");
 
 	menu.addItem((item) => {
 		item

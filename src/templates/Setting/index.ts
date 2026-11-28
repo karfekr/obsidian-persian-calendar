@@ -58,7 +58,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 					setting.settingEl.empty();
 
 					this.containerEl.addClass("persian-calendar");
-					this.containerEl.style.direction = getDirection();
+					this.containerEl.setAttr("dir", getDirection());
 
 					this.renderBanner(new Setting(setting.settingEl));
 				},

@@ -1,11 +1,12 @@
+import type { SettingDefinitionItem } from "obsidian";
 import { Modal, PluginSettingTab, Setting } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import type { TVaultEventSource } from "src/types";
 
-function generateVaultSourceId(): string {
+function generateVaultSourceId(win: Window): string {
 	return (
-		globalThis.crypto?.randomUUID?.() ??
+		win.crypto?.randomUUID?.() ??
 		`vault-src-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 	);
 }
@@ -26,15 +27,33 @@ export default class VaultEventModal extends Modal {
 
 		const draft: TVaultEventSource = this.source
 			? { ...this.source }
-			: { id: generateVaultSourceId(), path: "", calendar: "jalali", enabled: true };
+			: {
+					id: generateVaultSourceId(this.modalEl.win),
+					path: "",
+					calendar: "jalali",
+					enabled: true,
+				};
 		const pickerEl = this.contentEl.createDiv();
 		const errorEl = this.contentEl.createDiv({
 			cls: "setting-item-description",
 			attr: { role: "alert" },
 		});
 
-		// shortcut: Render the native file control through a detached tab until modals expose it directly.
 		const picker = new (class extends PluginSettingTab {
+			getSettingDefinitions(): SettingDefinitionItem[] {
+				return [
+					{
+						name: t("setting.events.vault.notePathLabel"),
+						desc: t("setting.events.vault.notePathDesc"),
+						control: {
+							type: "file",
+							key: "path",
+							filter: (file) => file.extension === "md",
+						},
+					},
+				];
+			}
+
 			getControlValue(): string {
 				return draft.path;
 			}
@@ -45,17 +64,8 @@ export default class VaultEventModal extends Modal {
 			}
 		})(this.app, this.plugin);
 		picker.containerEl = pickerEl;
-		picker.settingItems = [
-			{
-				name: t("setting.events.vault.notePathLabel"),
-				desc: t("setting.events.vault.notePathDesc"),
-				control: {
-					type: "file",
-					key: "path",
-					filter: (file) => file.extension === "md",
-				},
-			},
-		];
+		// The detached tab renders the native file control inside the modal.
+		picker.settingItems = picker.getSettingDefinitions();
 		picker.display();
 
 		new Setting(this.contentEl)

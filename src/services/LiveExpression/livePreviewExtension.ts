@@ -58,11 +58,13 @@ export class LiveExpressionWidget extends WidgetType {
 		return other.key === this.key;
 	}
 
-	toDOM(): HTMLElement {
-		const span = document.createElement("span");
-		span.className = "persian-live-expression";
-		span.dataset.key = this.key;
-		span.textContent = this.initialValue;
+	toDOM(view?: EditorView): HTMLElement {
+		const span = createSpan({
+			cls: "persian-live-expression",
+			attr: { "data-key": this.key },
+			text: this.initialValue,
+		});
+		view?.dom.doc.adoptNode(span);
 
 		const unsubscribe = this.liveExpression.subscribe(this.cadence, () => {
 			const nextValue = this.liveExpression.calculateValue(this.key);

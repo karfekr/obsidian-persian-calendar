@@ -28,7 +28,7 @@ export function hijriMonthLength(hy: number, hm: number, options?: { base?: THij
 	const jalaliMonthLength = iranCalendar.getMonthLength(hy, hm);
 
 	if (!jalaliMonthLength) {
-		throw Error("iranCalendar.getMonthLength is null");
+		throw new Error("iranCalendar.getMonthLength is null");
 	}
 
 	return jalaliMonthLength;
@@ -56,7 +56,7 @@ export function gregorianToHijri(
 	const iranHijri = iranCalendar.gregorianToHijri(gy, gm, gd);
 
 	if (!iranHijri) {
-		throw Error("iranCalendar.gregorianToHijri is null");
+		throw new Error("iranCalendar.gregorianToHijri is null");
 	}
 
 	return iranHijri;
@@ -85,7 +85,7 @@ export function hijriToGregorian(
 	const iranHijri = iranCalendar.hijriToGregorian(hy, hm, hd);
 
 	if (!iranHijri) {
-		throw Error("iranCalendar.hijriToGregorian is null");
+		throw new Error("iranCalendar.hijriToGregorian is null");
 	}
 
 	return iranHijri;

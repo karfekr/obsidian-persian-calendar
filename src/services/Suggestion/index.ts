@@ -18,10 +18,10 @@ export default class Suggestion extends EditorSuggest<string> {
 		if (value.startsWith("{+")) {
 			const expression = container.createEl("bdi");
 			expression.dir = "ltr";
-			expression.createEl("span", { text: "{" });
+			expression.createSpan({ text: "{" });
 			const key = expression.createEl("bdi", { text: value.slice(2, -1) });
 			key.dir = "auto";
-			expression.createEl("span", { text: "+}" });
+			expression.createSpan({ text: "+}" });
 			return;
 		}
 

@@ -118,3 +118,7 @@
 .persian-calendar__refresh svg:hover {
 	opacity: 0.8;
 }
+
+.menu.persian-calendar-note-context-menu {
+	text-align: start;
+}

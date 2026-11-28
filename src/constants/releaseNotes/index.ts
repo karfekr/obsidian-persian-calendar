@@ -3,10 +3,10 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
-		version: "5.0.1",
+		version: "5.1.0",
 		changes: {
-			fa: ["بهبود تایپوگرافی", "بهبود نمایش ناوبری یادداشت‌های تقویم در گوشی‌ها"],
-			en: ["Improved typography", "Improved calendar note navigation on mobile devices"],
+			fa: ["بهبود تایپوگرافی", "بهبود نمایش ناوبری یادداشت‌های تقویم در گوشی‌ها", "بهبود ظاهر و عملکرد ناوبری یادداشت‌های تقویمی"],
+			en: ["Improved typography", "Improved calendar note navigation on mobile devices","Improved the appearance and functionality of calendar note navigation"],
 		},
 	},
 	{

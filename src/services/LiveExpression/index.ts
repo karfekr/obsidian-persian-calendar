@@ -1,5 +1,5 @@
 import type { Extension } from "@codemirror/state";
-import type { MarkdownPostProcessorContext } from "obsidian";
+import type { EventRef, MarkdownPostProcessorContext } from "obsidian";
 import { MarkdownRenderChild } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TSetting, TSuggestProvider } from "src/types";
@@ -83,29 +83,23 @@ export default class LiveExpression {
 		day: new Set(),
 	};
 
-	private secondInterval: ReturnType<typeof globalThis.setInterval> | null = null;
-	private minuteAlignTimeout: ReturnType<typeof globalThis.setTimeout> | null = null;
-	private minuteInterval: ReturnType<typeof globalThis.setInterval> | null = null;
-	private dayTimeout: ReturnType<typeof globalThis.setTimeout> | null = null;
-	private documentResumeListenerRegistered = false;
-	private windowResumeListenerRegistered = false;
+	private secondInterval: number | null = null;
+	private minuteAlignTimeout: number | null = null;
+	private minuteInterval: number | null = null;
+	private dayTimeout: number | null = null;
+	private readonly resumeListeners = new Map<Window, () => void>();
+	private readonly resumeWindowEvents: EventRef[];
 	private lastResumeAt = Number.NEGATIVE_INFINITY;
-
-	private readonly handleVisibilityChange = () => {
-		if (typeof document === "undefined" || document.visibilityState !== "hidden") {
-			this.refreshAfterResume();
-		}
-	};
-
-	private readonly handleWindowFocus = () => {
-		if (typeof document === "undefined" || document.visibilityState !== "hidden") {
-			this.refreshAfterResume();
-		}
-	};
 
 	constructor(plugin: PersianCalendarPlugin) {
 		this.plugin = plugin;
-		this.registerResumeListeners();
+		this.registerResumeWindow(window);
+		const { workspace } = plugin.app;
+		workspace.iterateAllLeaves((leaf) => this.registerResumeWindow(leaf.view.containerEl.win));
+		this.resumeWindowEvents = [
+			workspace.on("window-open", (_workspaceWindow, win) => this.registerResumeWindow(win)),
+			workspace.on("window-close", (_workspaceWindow, win) => this.unregisterResumeWindow(win)),
+		];
 	}
 
 	public getCadence(keyword: string): TLiveExpressionCadence {
@@ -145,16 +139,24 @@ export default class LiveExpression {
 		this.notifyCadence("day");
 	}
 
-	private registerResumeListeners(): void {
-		if (typeof document !== "undefined") {
-			document.addEventListener("visibilitychange", this.handleVisibilityChange);
-			this.documentResumeListenerRegistered = true;
-		}
+	private registerResumeWindow(win: Window): void {
+		if (this.resumeListeners.has(win)) return;
+		const doc = win.document;
+		const refreshIfVisible = () => {
+			if (doc.visibilityState !== "hidden") this.refreshAfterResume();
+		};
 
-		if (typeof window !== "undefined") {
-			window.addEventListener("focus", this.handleWindowFocus);
-			this.windowResumeListenerRegistered = true;
-		}
+		doc.addEventListener("visibilitychange", refreshIfVisible);
+		win.addEventListener("focus", refreshIfVisible);
+		this.resumeListeners.set(win, () => {
+			doc.removeEventListener("visibilitychange", refreshIfVisible);
+			win.removeEventListener("focus", refreshIfVisible);
+		});
+	}
+
+	private unregisterResumeWindow(win: Window): void {
+		this.resumeListeners.get(win)?.();
+		this.resumeListeners.delete(win);
 	}
 
 	private refreshAfterResume(): void {
@@ -172,9 +174,10 @@ export default class LiveExpression {
 	}
 
 	private startCadenceTimer(cadence: TLiveExpressionCadence): void {
+		// The main window owns the shared timers so closing a popout cannot stop them.
 		if (cadence === "second") {
 			if (this.secondInterval !== null) return;
-			this.secondInterval = globalThis.setInterval(() => {
+			this.secondInterval = window.setInterval(() => {
 				this.notifyCadence("second");
 			}, 1000);
 			return;
@@ -184,11 +187,11 @@ export default class LiveExpression {
 			if (this.minuteAlignTimeout !== null || this.minuteInterval !== null) return;
 			const zdt = nowTehran();
 			const msUntilNextMinute = Math.max(50, (60 - zdt.second) * 1000 - zdt.millisecond);
-			this.minuteAlignTimeout = globalThis.setTimeout(() => {
+			this.minuteAlignTimeout = window.setTimeout(() => {
 				this.minuteAlignTimeout = null;
 				this.notifyCadence("minute");
 				if (this.listeners.minute.size > 0) {
-					this.minuteInterval = globalThis.setInterval(() => {
+					this.minuteInterval = window.setInterval(() => {
 						this.notifyCadence("minute");
 					}, 60_000);
 				}
@@ -206,7 +209,7 @@ export default class LiveExpression {
 		const secondsUntilMidnight = (24 - zdt.hour) * 3600 - zdt.minute * 60 - zdt.second;
 		const msUntilMidnight = Math.max(1000, secondsUntilMidnight * 1000 - zdt.millisecond + 100);
 
-		this.dayTimeout = globalThis.setTimeout(() => {
+		this.dayTimeout = window.setTimeout(() => {
 			this.dayTimeout = null;
 			this.notifyCadence("day");
 			this.scheduleNextDayTick();
@@ -216,7 +219,7 @@ export default class LiveExpression {
 	private stopCadenceTimer(cadence: TLiveExpressionCadence): void {
 		if (cadence === "second") {
 			if (this.secondInterval !== null) {
-				globalThis.clearInterval(this.secondInterval);
+				window.clearInterval(this.secondInterval);
 				this.secondInterval = null;
 			}
 			return;
@@ -224,18 +227,18 @@ export default class LiveExpression {
 
 		if (cadence === "minute") {
 			if (this.minuteAlignTimeout !== null) {
-				globalThis.clearTimeout(this.minuteAlignTimeout);
+				window.clearTimeout(this.minuteAlignTimeout);
 				this.minuteAlignTimeout = null;
 			}
 			if (this.minuteInterval !== null) {
-				globalThis.clearInterval(this.minuteInterval);
+				window.clearInterval(this.minuteInterval);
 				this.minuteInterval = null;
 			}
 			return;
 		}
 
 		if (this.dayTimeout !== null) {
-			globalThis.clearTimeout(this.dayTimeout);
+			window.clearTimeout(this.dayTimeout);
 			this.dayTimeout = null;
 		}
 	}
@@ -248,13 +251,11 @@ export default class LiveExpression {
 		this.listeners.minute.clear();
 		this.listeners.day.clear();
 
-		if (this.documentResumeListenerRegistered && typeof document !== "undefined") {
-			document.removeEventListener("visibilitychange", this.handleVisibilityChange);
-			this.documentResumeListenerRegistered = false;
+		for (const event of this.resumeWindowEvents) {
+			this.plugin.app.workspace.offref(event);
 		}
-		if (this.windowResumeListenerRegistered && typeof window !== "undefined") {
-			window.removeEventListener("focus", this.handleWindowFocus);
-			this.windowResumeListenerRegistered = false;
+		for (const win of this.resumeListeners.keys()) {
+			this.unregisterResumeWindow(win);
 		}
 	}
 
@@ -295,7 +296,7 @@ export default class LiveExpression {
 			const regex = new RegExp(LIVE_EXPRESSION_PATTERN.source, "g");
 			let lastIndex = 0;
 			let hasReplacement = false;
-			const fragment = ownerDoc.createDocumentFragment();
+			const fragment = ownerDoc.adoptNode(createFragment());
 
 			for (const match of rawText.matchAll(regex)) {
 				const matchIndex = match.index ?? 0;
@@ -304,14 +305,14 @@ export default class LiveExpression {
 				if (value === null) continue;
 
 				if (matchIndex > lastIndex) {
-					fragment.appendChild(ownerDoc.createTextNode(rawText.slice(lastIndex, matchIndex)));
+					fragment.appendText(rawText.slice(lastIndex, matchIndex));
 				}
 
-				const span = ownerDoc.createElement("span");
-				span.className = "persian-live-expression";
-				span.dataset.key = key;
-				span.textContent = String(value);
-				fragment.appendChild(span);
+				const span = fragment.createSpan({
+					cls: "persian-live-expression",
+					attr: { "data-key": key },
+					text: String(value),
+				});
 
 				renderedEntries.push({
 					el: span,
@@ -325,7 +326,7 @@ export default class LiveExpression {
 
 			if (hasReplacement) {
 				if (lastIndex < rawText.length) {
-					fragment.appendChild(ownerDoc.createTextNode(rawText.slice(lastIndex)));
+					fragment.appendText(rawText.slice(lastIndex));
 				}
 				textNode.parentNode?.replaceChild(fragment, textNode);
 			}

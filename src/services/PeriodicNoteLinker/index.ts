@@ -13,7 +13,7 @@ import {
 
 const AUTO = "pc-auto-link";
 const LINKS = "pc-links";
-const skipWrite = Symbol("skip frontmatter write");
+const skipWrite = new Error("Skip periodic note frontmatter write");
 const children = {
 	weekly: ["daily"],
 	monthly: ["daily", "weekly"],
@@ -83,7 +83,7 @@ export default class PeriodicNoteLinker {
 	private awaitingResolution = false;
 	private running = false;
 	private stopped = false;
-	private timer?: ReturnType<typeof setTimeout>;
+	private timer?: number;
 
 	constructor(private readonly plugin: PersianCalendarPlugin) {}
 
@@ -113,12 +113,12 @@ export default class PeriodicNoteLinker {
 
 	stop() {
 		this.stopped = true;
-		clearTimeout(this.timer);
+		window.clearTimeout(this.timer);
 	}
 
 	private schedule() {
 		if (this.stopped || this.timer !== undefined || this.running) return;
-		this.timer = setTimeout(() => void this.flush(), 100);
+		this.timer = window.setTimeout(() => void this.flush(), 100);
 	}
 
 	private async flush() {

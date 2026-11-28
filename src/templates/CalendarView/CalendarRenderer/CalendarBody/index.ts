@@ -106,7 +106,7 @@ export default class CalendarBodyRender {
 		const { jy, jm } = jalaliDate;
 
 		const weeksCount = this.calendarState.getWeeksCountForMonth(jy, jm);
-		contentEl.style.setProperty("--persian-calendar-weeks-count", String(weeksCount));
+		contentEl.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
 
 		const weekNumbers = this.calendarState.getWeekNumbersForMonth(
 			jy,

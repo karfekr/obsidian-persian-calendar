@@ -41,14 +41,14 @@ export const weekStartNumber = (weekStart: TWeekStart): number =>
 
 export function jalaliMonthName(month: number, local: TLocale = "fa") {
 	if (month > 12 || month < 1) {
-		throw Error("month number is not currect!");
+		throw new Error("month number is not currect!");
 	}
 	return JALALI_MONTHS_NAME[local][month];
 }
 
 export function seasonName(season: number, local: TLocale = "fa") {
 	if (season > 4 || season < 1) {
-		throw Error("season number is not currect!");
+		throw new Error("season number is not currect!");
 	}
 	return SEASONS_NAME[local][season];
 }

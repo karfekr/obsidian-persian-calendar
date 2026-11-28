@@ -8,15 +8,13 @@ export default class Tooltip {
 	private tooltipSelector = ".persian-calendar__tooltip";
 	private offsetX = 10;
 	private offsetY = 10;
+	private visibleTooltip: HTMLElement | null = null;
 
-	private getOrCreateTooltip(local: TLocale): {
-		wrapper: HTMLElement;
-		tooltip: HTMLElement;
-	} {
-		let wrapper = activeDocument.querySelector<HTMLElement>(this.tooltipWrapperSelector);
+	private getOrCreateTooltip(doc: Document, local: TLocale): HTMLElement {
+		let wrapper = doc.querySelector<HTMLElement>(this.tooltipWrapperSelector);
 
 		if (!wrapper) {
-			wrapper = activeDocument.body.createDiv({
+			wrapper = doc.body.createDiv({
 				cls: "persian-calendar persian-calendar--tooltip-wrapper",
 			});
 		}
@@ -32,11 +30,12 @@ export default class Tooltip {
 			});
 		}
 
-		return { wrapper, tooltip };
+		return tooltip;
 	}
 
 	public showTooltip(e: MouseEvent | TouchEvent, events: TCalendarEvent[], local: TLocale): void {
-		const { tooltip } = this.getOrCreateTooltip(local);
+		const { doc, win } = e;
+		const tooltip = this.getOrCreateTooltip(doc, local);
 
 		tooltip.replaceChildren();
 
@@ -56,17 +55,16 @@ export default class Tooltip {
 				text: event.title[local],
 			});
 			if (event.isCustom && isCustomEventColor(event.color)) {
-				row.style.setProperty(
-					"--persian-calendar-tooltip-event-accent",
-					`var(--color-${event.color})`,
-				);
+				row.setCssProps({
+					"--persian-calendar-tooltip-event-accent": `var(--color-${event.color})`,
+				});
 			}
 		}
 
 		let x: number | undefined;
 		let y: number | undefined;
 
-		if (e instanceof MouseEvent) {
+		if (e.instanceOf(MouseEvent)) {
 			x = e.pageX;
 			y = e.pageY;
 		} else if (Platform.isMobile && e.type === "touchstart") {
@@ -77,14 +75,14 @@ export default class Tooltip {
 				this.hideTooltip();
 			};
 
-			window.setTimeout(() => {
-				activeDocument.addEventListener("touchstart", hideOnTouch, {
+			win.setTimeout(() => {
+				doc.addEventListener("touchstart", hideOnTouch, {
 					once: true,
 				});
-				activeDocument.addEventListener("touchend", hideOnTouch, {
+				doc.addEventListener("touchend", hideOnTouch, {
 					once: true,
 				});
-				activeDocument.addEventListener("touchcancel", hideOnTouch, {
+				doc.addEventListener("touchcancel", hideOnTouch, {
 					once: true,
 				});
 			}, 0);
@@ -97,12 +95,14 @@ export default class Tooltip {
 			"--persian-calendar-tooltip-top": "0px",
 		});
 
+		if (this.visibleTooltip !== tooltip) this.hideTooltip();
+		this.visibleTooltip = tooltip;
 		tooltip.addClass("is-visible");
 
 		const tooltipWidth = tooltip.offsetWidth;
 		const tooltipHeight = tooltip.offsetHeight;
-		const viewportWidth = window.innerWidth;
-		const viewportHeight = window.innerHeight;
+		const viewportWidth = win.innerWidth;
+		const viewportHeight = win.innerHeight;
 
 		let left = x - tooltipWidth - this.offsetX;
 
@@ -116,7 +116,7 @@ export default class Tooltip {
 
 		let top = y + this.offsetY;
 
-		if (top + tooltipHeight > viewportHeight + window.scrollY) {
+		if (top + tooltipHeight > viewportHeight + win.scrollY) {
 			top = y - tooltipHeight - this.offsetY;
 		}
 
@@ -127,14 +127,7 @@ export default class Tooltip {
 	}
 
 	public hideTooltip(): void {
-		const wrapper = activeDocument.querySelector(this.tooltipWrapperSelector);
-
-		if (!wrapper) return;
-
-		const tooltip = wrapper.querySelector<HTMLElement>(this.tooltipSelector);
-
-		if (!tooltip) return;
-
-		tooltip.removeClass("is-visible");
+		this.visibleTooltip?.removeClass("is-visible");
+		this.visibleTooltip = null;
 	}
 }

@@ -133,14 +133,21 @@ it("limits a one-time holiday to its year in checkHoliday and calendar grid high
 });
 
 it("uses native theme variables on individual custom tooltip borders and preserves holiday styling", () => {
-	const setProperties = Array.from({ length: 5 }, () => vi.fn());
+	const rowCssProps = Array.from({ length: 5 }, () => vi.fn());
 	const createDiv = vi.fn();
-	for (const setProperty of setProperties) {
-		createDiv.mockReturnValueOnce({ style: { setProperty } });
+	for (const setCssProps of rowCssProps) {
+		createDiv.mockReturnValueOnce({ setCssProps });
 	}
-	const tooltipEl = { replaceChildren: vi.fn(), createDiv };
+	const tooltipEl = {
+		replaceChildren: vi.fn(),
+		createDiv,
+		setCssProps: vi.fn(),
+		addClass: vi.fn(),
+		removeClass: vi.fn(),
+		offsetWidth: 80,
+		offsetHeight: 40,
+	};
 	const wrapper = { setAttribute: vi.fn(), querySelector: () => tooltipEl };
-	vi.stubGlobal("activeDocument", { querySelector: () => wrapper });
 	vi.stubGlobal("MouseEvent", class {});
 	try {
 		const events = dateToEvents(holiday, {
@@ -152,11 +159,15 @@ it("uses native theme variables on individual custom tooltip borders and preserv
 		const [builtIn] = dateToEvents(jalaliToCalendarDate(1404, 1, 1), {
 			showEvents: { showIROfficialEvents: true },
 		});
-		new Tooltip().showTooltip(
-			new Event("touchstart") as unknown as TouchEvent,
-			[...events, builtIn],
-			"fa",
-		);
+		const tooltip = new Tooltip();
+		const mouseEvent = {
+			doc: { querySelector: () => wrapper },
+			win: { innerWidth: 280, innerHeight: 200, scrollY: 0 },
+			instanceOf: (eventType: unknown) => eventType === MouseEvent,
+			pageX: 50,
+			pageY: 180,
+		} as unknown as MouseEvent;
+		tooltip.showTooltip(mouseEvent, [...events, builtIn], "fa");
 		expect(wrapper.setAttribute).toHaveBeenCalledWith("dir", "rtl");
 		expect(createDiv).toHaveBeenNthCalledWith(1, {
 			text: "تولد",
@@ -166,17 +177,21 @@ it("uses native theme variables on individual custom tooltip borders and preserv
 				"persian-calendar__day--holiday",
 			],
 		});
-		expect(setProperties[0]).toHaveBeenCalledWith(
-			"--persian-calendar-tooltip-event-accent",
-			"var(--color-green)",
-		);
-		expect(setProperties[1]).toHaveBeenCalledWith(
-			"--persian-calendar-tooltip-event-accent",
-			"var(--color-orange)",
-		);
-		for (const setProperty of setProperties.slice(2)) {
-			expect(setProperty).not.toHaveBeenCalled();
+		expect(rowCssProps[0]).toHaveBeenCalledWith({
+			"--persian-calendar-tooltip-event-accent": "var(--color-green)",
+		});
+		expect(rowCssProps[1]).toHaveBeenCalledWith({
+			"--persian-calendar-tooltip-event-accent": "var(--color-orange)",
+		});
+		for (const setCssProps of rowCssProps.slice(2)) {
+			expect(setCssProps).not.toHaveBeenCalled();
 		}
+		expect(tooltipEl.setCssProps).toHaveBeenLastCalledWith({
+			"--persian-calendar-tooltip-left": "60px",
+			"--persian-calendar-tooltip-top": "130px",
+		});
+		tooltip.hideTooltip();
+		expect(tooltipEl.removeClass).toHaveBeenCalledWith("is-visible");
 	} finally {
 		vi.unstubAllGlobals();
 	}

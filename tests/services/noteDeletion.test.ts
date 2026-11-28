@@ -54,7 +54,7 @@ vi.mock("obsidian", async (importOriginal) => {
 	class MenuMock {
 		dom = {
 			setAttribute: vi.fn(),
-			style: { textAlign: "" },
+			addClass: vi.fn(),
 		};
 		setUseNativeMenu() {
 			return this;

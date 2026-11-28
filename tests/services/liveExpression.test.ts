@@ -13,8 +13,40 @@ beforeAll(() => {
 	setAdapter(setDefaultEventAdapter());
 });
 
-function createMockEnv(settingOverrides: Partial<TSetting> = {}) {
+function makeWindow() {
+	const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+	return Object.assign(new EventTarget(), {
+		document,
+		setTimeout,
+		clearTimeout,
+		setInterval,
+		clearInterval,
+	});
+}
+
+function createMockEnv(
+	settingOverrides: Partial<TSetting> = {},
+	existingWindows: ReturnType<typeof makeWindow>[] = [],
+) {
+	const mainWindow = makeWindow();
+	const workspaceEvents = new Map<string, (_workspaceWindow: unknown, win: Window) => void>();
+	const mainDoc = new FakeDocument();
+	vi.stubGlobal("window", mainWindow);
+	vi.stubGlobal("createFragment", () => new FakeFragment(mainDoc));
+	vi.stubGlobal("createSpan", (options: SpanOptions) => mainDoc.makeSpan(options));
 	const plugin = {
+		app: {
+			workspace: {
+				iterateAllLeaves: (visit: (leaf: unknown) => void) => {
+					for (const win of existingWindows) visit({ view: { containerEl: { win } } });
+				},
+				on: (event: string, callback: (_workspaceWindow: unknown, win: Window) => void) => {
+					workspaceEvents.set(event, callback);
+					return event;
+				},
+				offref: (event: string) => workspaceEvents.delete(event),
+			},
+		},
 		setting: { ...DEFAULT_SETTING, ...settingOverrides },
 		getAllCustomEvents: () => [],
 	} as unknown as PersianCalendarPlugin;
@@ -22,10 +54,11 @@ function createMockEnv(settingOverrides: Partial<TSetting> = {}) {
 	const liveExpression = new LiveExpression(plugin);
 	plugin.liveExpression = liveExpression;
 
-	return { plugin, liveExpression };
+	return { plugin, liveExpression, mainWindow, workspaceEvents };
 }
 
 type FakeNode = FakeElement | FakeText;
+type SpanOptions = { cls: string; attr: { "data-key": string }; text: string };
 
 class FakeText {
 	parentElement: FakeElement | null = null;
@@ -37,9 +70,16 @@ class FakeText {
 class FakeFragment {
 	children: FakeNode[] = [];
 
-	appendChild(node: FakeNode): FakeNode {
-		this.children.push(node);
-		return node;
+	constructor(public ownerDocument: FakeDocument) {}
+
+	appendText(text: string): void {
+		this.children.push(new FakeText(text));
+	}
+
+	createSpan(options: SpanOptions): FakeElement {
+		const span = this.ownerDocument.makeSpan(options);
+		this.children.push(span);
+		return span;
 	}
 }
 
@@ -53,7 +93,7 @@ class FakeElement {
 	readonly tagName = "DIV";
 	readonly classList = { contains: (_token: string) => false };
 
-	constructor(readonly ownerDocument: FakeDocument) {}
+	constructor(public ownerDocument: FakeDocument) {}
 
 	appendChild(node: FakeNode): FakeNode {
 		node.parentElement = this;
@@ -85,16 +125,17 @@ class FakeDocument {
 		return { nextNode: () => textNodes[index++] ?? null };
 	}
 
-	createDocumentFragment(): FakeFragment {
-		return new FakeFragment();
+	adoptNode<T extends FakeElement | FakeFragment>(node: T): T {
+		node.ownerDocument = this;
+		return node;
 	}
 
-	createTextNode(text: string): FakeText {
-		return new FakeText(text);
-	}
-
-	createElement(): FakeElement {
-		return new FakeElement(this);
+	makeSpan({ cls, attr, text }: SpanOptions): FakeElement {
+		const span = new FakeElement(this);
+		span.className = cls;
+		span.dataset.key = attr["data-key"];
+		span.textContent = text;
+		return span;
 	}
 }
 
@@ -242,15 +283,19 @@ describe("LiveExpression service", () => {
 			);
 			const rendered = root.childNodes[0] as FakeElement;
 			expect(rendered.textContent).toBe("00:00:01 مانده");
+			expect(rendered.ownerDocument).toBe(doc);
+			expect(rendered.dataset.key).toBe(key);
 			expect((root.childNodes[1] as FakeText).nodeValue).toBe(" / {+1404-12-30}");
-			vi.stubGlobal("document", doc);
+			const previewDoc = new FakeDocument();
 			const widget = new LiveExpressionWidget(
 				key,
 				rendered.textContent,
 				liveExpression.getCadence(key),
 				liveExpression,
 			);
-			const preview = widget.toDOM();
+			const preview = widget.toDOM({ dom: { doc: previewDoc } } as never);
+			expect(preview.ownerDocument).toBe(previewDoc);
+			expect(preview.dataset.key).toBe(key);
 			expect(vi.getTimerCount()).toBe(1);
 			vi.advanceTimersByTime(1000);
 			expect(rendered.textContent).toBe("اکنون");
@@ -324,21 +369,11 @@ describe("LiveExpression service", () => {
 		it("recalculates from the current Tehran time on resume and removes resume listeners", () => {
 			vi.useFakeTimers();
 			vi.setSystemTime(new Date("2025-03-20T20:29:58Z"));
-			const documentListeners = new Map<string, () => void>();
-			const windowListeners = new Map<string, () => void>();
-			vi.stubGlobal("document", {
-				visibilityState: "visible",
-				addEventListener: (name: string, listener: () => void) =>
-					documentListeners.set(name, listener),
-				removeEventListener: (name: string) => documentListeners.delete(name),
-			});
-			vi.stubGlobal("window", {
-				addEventListener: (name: string, listener: () => void) =>
-					windowListeners.set(name, listener),
-				removeEventListener: (name: string) => windowListeners.delete(name),
-			});
-
-			const { liveExpression } = createMockEnv();
+			const existingPopout = makeWindow();
+			const { liveExpression, mainWindow, workspaceEvents } = createMockEnv({}, [existingPopout]);
+			const popout = makeWindow();
+			const popoutWindow = popout as unknown as Window;
+			workspaceEvents.get("window-open")?.(null, popoutWindow);
 			const onSecond = vi.fn(() => liveExpression.calculateValue("ثانیه"));
 			const onMinute = vi.fn(() => liveExpression.calculateValue("دقیقه"));
 			const onDay = vi.fn(() => liveExpression.calculateValue("روز ماه شمسی"));
@@ -346,25 +381,37 @@ describe("LiveExpression service", () => {
 			const unsubscribeMinute = liveExpression.subscribe("minute", onMinute);
 			const unsubscribeDay = liveExpression.subscribe("day", onDay);
 			vi.setSystemTime(new Date("2025-03-20T20:30:05Z"));
-			documentListeners.get("visibilitychange")?.();
+			existingPopout.document.dispatchEvent(new Event("visibilitychange"));
 
 			expect(onSecond).toHaveReturnedWith("05");
 			expect(onMinute).toHaveReturnedWith("00");
 			expect(onDay).toHaveReturnedWith("01");
-			windowListeners.get("focus")?.();
+			mainWindow.dispatchEvent(new Event("focus"));
 			expect(onSecond).toHaveBeenCalledOnce();
 			expect(onMinute).toHaveBeenCalledOnce();
 			expect(onDay).toHaveBeenCalledOnce();
-			expect(documentListeners).toHaveLength(1);
-			expect(windowListeners).toHaveLength(1);
+			vi.setSystemTime(new Date("2025-03-20T20:30:06Z"));
+			popout.dispatchEvent(new Event("focus"));
+			expect(onSecond).toHaveReturnedWith("06");
+			expect(onSecond).toHaveBeenCalledTimes(2);
 
+			workspaceEvents.get("window-close")?.(null, popoutWindow);
+			vi.setSystemTime(new Date("2025-03-20T20:30:07Z"));
+			popout.dispatchEvent(new Event("focus"));
+			expect(onSecond).toHaveBeenCalledTimes(2);
+			vi.advanceTimersByTime(1000);
+			expect(onSecond).toHaveReturnedWith("08");
+
+			const removeFocus = vi.spyOn(mainWindow, "removeEventListener");
+			const removeVisibility = vi.spyOn(existingPopout.document, "removeEventListener");
+			liveExpression.destroy();
+			expect(removeFocus).toHaveBeenCalledWith("focus", expect.any(Function));
+			expect(removeVisibility).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+			expect(workspaceEvents.size).toBe(0);
+			expect(vi.getTimerCount()).toBe(0);
 			unsubscribeSecond();
 			unsubscribeMinute();
 			unsubscribeDay();
-			liveExpression.destroy();
-			expect(documentListeners).toHaveLength(0);
-			expect(windowListeners).toHaveLength(0);
-			expect(vi.getTimerCount()).toBe(0);
 		});
 	});
 
@@ -543,16 +590,13 @@ describe("LiveExpression service", () => {
 				showSunniEvents: false,
 				showGlobalEvents: false,
 			});
-			const span = { className: "", dataset: {}, textContent: "" } as unknown as HTMLElement;
-			vi.stubGlobal("document", { createElement: () => span });
-
 			const widget = new LiveExpressionWidget(
 				"مناسبت",
 				liveExpression.calculateValue("مناسبت") ?? "",
 				liveExpression.getCadence("مناسبت"),
 				liveExpression,
 			);
-			widget.toDOM();
+			const span = widget.toDOM();
 			plugin.getAllCustomEvents = () => [
 				{
 					id: "today",
