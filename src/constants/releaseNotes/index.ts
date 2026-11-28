@@ -9,11 +9,13 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"بهبود تایپوگرافی",
 				"بهبود نمایش ناوبری یادداشت‌های تقویم در گوشی‌ها",
 				"بهبود ظاهر و عملکرد ناوبری یادداشت‌های تقویمی",
+				"بهبود پلاگین طبق پیشنهادات جدید Obsidian Scorecard",
 			],
 			en: [
 				"Improved typography",
 				"Improved calendar note navigation on mobile devices",
 				"Improved the appearance and functionality of calendar note navigation",
+				"Improve the plugin based on the latest Obsidian Scorecard recommendations",
 			],
 		},
 	},
