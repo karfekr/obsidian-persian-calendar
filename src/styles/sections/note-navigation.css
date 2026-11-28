@@ -7,6 +7,10 @@
 	width: 100%;
 }
 
+.view-content .persian-calendar-note-nav {
+	padding-inline: 0;
+}
+
 .persian-calendar-note-nav__shell {
 	background: var(--background-primary, #1e1e1e);
 	border: 1px solid var(--background-modifier-border, rgba(255, 255, 255, 0.075));

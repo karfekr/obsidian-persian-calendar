@@ -1,4 +1,4 @@
-import { MarkdownView, setIcon } from "obsidian";
+import { MarkdownView, Platform, setIcon } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TNoteNavTarget, TOpenNoteMode } from "src/types";
 import { todayTehran } from "src/utils/dateUtils";
@@ -6,34 +6,64 @@ import type { TNoteNavModel, TNoteNavSideSlot } from "./model";
 import { buildNoteNavigationModel } from "./model";
 
 const NAV_ROOT_CLASS = "persian-calendar-note-nav";
+const READING_TITLE =
+	":scope > .markdown-reading-view > .markdown-preview-view > .markdown-preview-sizer > .mod-header > .inline-title";
+const EDITOR_TITLE =
+	":scope > .markdown-source-view > .cm-editor > .cm-scroller > .cm-sizer > .inline-title";
 
 export default class NoteNavigation {
+	private readonly mounts = new Map<
+		MarkdownView,
+		{ rootEl: HTMLElement; observer?: MutationObserver }
+	>();
+	private destroyed = false;
+
 	constructor(private readonly plugin: PersianCalendarPlugin) {}
 
 	public refreshAll(): void {
-		const leaves = this.plugin.app.workspace.getLeavesOfType("markdown");
-		for (const leaf of leaves) {
+		if (this.destroyed) return;
+		const views = new Set<MarkdownView>();
+		for (const leaf of this.plugin.app.workspace.getLeavesOfType("markdown")) {
 			if (leaf.view instanceof MarkdownView) {
+				views.add(leaf.view);
 				this.updateView(leaf.view);
 			}
 		}
+		for (const view of this.mounts.keys()) {
+			if (!views.has(view)) this.removeView(view);
+		}
 	}
 
-	public updateView(view: MarkdownView): void {
-		const container = view.containerEl;
-		const existing = container.querySelector<HTMLElement>(`:scope > .${NAV_ROOT_CLASS}`);
-
-		if (!this.plugin.setting.showInNoteNavigation || !view.file) {
-			existing?.remove();
-			return;
-		}
-
-		const info = this.plugin.noteService.getPeriodicNoteInfo(view.file);
+	private updateView(view: MarkdownView): void {
+		const info =
+			this.plugin.setting.showInNoteNavigation && view.file
+				? this.plugin.noteService.getPeriodicNoteInfo(view.file)
+				: null;
 		if (!info) {
-			existing?.remove();
+			this.removeView(view);
 			return;
 		}
 
+		let mount = this.mounts.get(view);
+		if (!mount) {
+			const rootEl = view.containerEl.ownerDocument.createElement("div");
+			rootEl.className = `${NAV_ROOT_CLASS} persian-calendar`;
+			mount = { rootEl };
+			if (Platform.isMobile) {
+				mount.observer = new MutationObserver(() => {
+					if (
+						!view.contentEl.contains(rootEl) ||
+						!rootEl.nextElementSibling?.classList.contains("inline-title")
+					) {
+						this.place(view, rootEl);
+					}
+				});
+				mount.observer.observe(view.contentEl, { childList: true, subtree: true });
+			}
+			this.mounts.set(view, mount);
+		}
+
+		this.place(view, mount.rootEl);
 		const model = buildNoteNavigationModel(
 			info,
 			this.plugin.setting.weekCalculation,
@@ -41,23 +71,32 @@ export default class NoteNavigation {
 			this.plugin.setting.language,
 		);
 
-		let rootEl = existing;
-		if (!rootEl) {
-			rootEl = container.createDiv({ cls: `${NAV_ROOT_CLASS} persian-calendar` });
-			if (view.contentEl && container.contains(view.contentEl)) {
-				container.insertBefore(rootEl, view.contentEl);
-			}
-		}
+		this.render(mount.rootEl, model);
+	}
 
-		this.render(rootEl, model);
+	private place(view: MarkdownView, rootEl: HTMLElement): void {
+		// Obsidian reserves room for the floating mobile toolbar inside the note scroller.
+		const anchor = Platform.isMobile
+			? view.contentEl.querySelector(view.getMode() === "preview" ? READING_TITLE : EDITOR_TITLE)
+			: view.contentEl;
+		if (!anchor) {
+			rootEl.remove();
+		} else if (anchor.previousElementSibling !== rootEl) {
+			anchor.before(rootEl);
+		}
+	}
+
+	private removeView(view: MarkdownView): void {
+		const mount = this.mounts.get(view);
+		mount?.observer?.disconnect();
+		mount?.rootEl.remove();
+		this.mounts.delete(view);
 	}
 
 	public destroy(): void {
-		const leaves = this.plugin.app.workspace.getLeavesOfType("markdown");
-		for (const leaf of leaves) {
-			if (leaf.view instanceof MarkdownView) {
-				leaf.view.containerEl.querySelector(`:scope > .${NAV_ROOT_CLASS}`)?.remove();
-			}
+		this.destroyed = true;
+		for (const view of this.mounts.keys()) {
+			this.removeView(view);
 		}
 	}
 
@@ -168,7 +207,7 @@ export default class NoteNavigation {
 	private renderSideSlot(
 		stage: HTMLElement,
 		slot: TNoteNavSideSlot,
-		_directionLabel: string,
+		directionLabel: string,
 		direction: "prev" | "next",
 	): void {
 		const { target } = slot;
@@ -176,6 +215,9 @@ export default class NoteNavigation {
 		const button = stage.createEl("button", {
 			cls: `persian-calendar-note-nav__slot persian-calendar-note-nav__slot--side persian-calendar-note-nav__slot--${direction}${exists ? "" : " is-missing"}`,
 			type: "button",
+			attr: {
+				"aria-label": `${directionLabel}: ${[slot.kicker, slot.main].filter(Boolean).join(" ")}`,
+			},
 		});
 		const text = button.createSpan({ cls: "persian-calendar-note-nav__side-text" });
 		if (slot.kicker) {
