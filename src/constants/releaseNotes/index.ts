@@ -3,6 +3,13 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.0.1",
+		changes: {
+			fa: ["بهبود تایپوگرافی", "بهبود نمایش ناوبری یادداشت‌های تقویم در گوشی‌ها"],
+			en: ["Improved typography", "Improved calendar note navigation on mobile devices"],
+		},
+	},
+	{
 		version: "5.0.0",
 		changes: {
 			fa: [
@@ -333,85 +340,6 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"Users can choose Hijri calendar based on Saudi Umm al-Qura or Iran's Istehlal committee in settings",
 				"Now you can use meaningful expressions suggestion feature",
 				"Further project structure improvements and bug fixes",
-			],
-		},
-	},
-	{
-		version: "4.3.0",
-		changes: {
-			fa: [
-				"برطرف کردن باگ نادیده گرفتن تنظیمات در command palette",
-				"باز کردن خودکار روزنوشت امروز هنگام راه‌اندازی برنامه(امکان فعال‌سازی در تنظیمات)",
-				"امکان استفاده از عبارات معنادار در بیرون از یادداشت‌های تقویمی دوباره مهیا شد",
-				"پس از جایگذاری عبارات معنادار پیغامی به کاربر نمایش داده می‌شود.",
-				"افزودن چند عبارت معنادار جدید: {{روزهای گذشته ماه}} {{روزهای گذشته فصل}} {{روزهای باقیمانده ماه}} {{روزهای باقیمانده فصل}}",
-				"تغییر عبارت معنادار {{روزهای گذشته}} به {{روزهای گذشته سال}}",
-				"تغییر عبارت معنادار {{روزهای باقیمانده}} به {{روزهای باقیمانده سال}}",
-				"عبارات معنادار خانواده‌ی «روزهای باقیمانده» و «روزهای گذشته» به صورت پیشفرض به تاریخ روزنوشت وابسته هستند اما اگر در روزنوشت نباشند نتیجه را براساس تاریخ جاری نمایش می‌دهند",
-				"بهبود استایل مودال تایید ایجاد یادداشت در موبایل",
-				"دو عبارت معنادار جدید: {{روز ماه یادداشت}} {{روز ماه جاری}}",
-				"بهبود نمایش مناسبت‌ها در عبارات معنادار",
-			],
-			en: [
-				"Fixed bug that ignored settings in command palette",
-				"Auto-open today's daily note on startup (enable in settings)",
-				"Using meaningful expressions outside calendar notes is available again",
-				"After inserting meaningful expressions, a notification is shown",
-				"Added new meaningful expressions: {{روزهای گذشته ماه}} {{روزهای گذشته فصل}} {{روزهای باقیمانده ماه}} {{روزهای باقیمانده فصل}}",
-				"Changed expression {{روزهای گذشته}} to {{روزهای گذشته سال}}",
-				"Changed expression {{روزهای باقیمانده}} to {{روزهای باقیمانده سال}}",
-				"Expressions of type 'remaining days' and 'past days' depend on the daily note by default; if not in a daily note, they use the current date",
-				"Improved mobile note creation confirmation modal styling",
-				"Two new meaningful expressions: {{روز ماه یادداشت}} {{روز ماه جاری}}",
-				"Improved occasion display in meaningful expressions",
-			],
-		},
-	},
-	{
-		version: "4.2.0",
-		changes: {
-			fa: [
-				"تغییر و جایگزینی کامل عناوین عبارات معنادار برای درک بهتر عملکردشان (break change)",
-				"عبارات معنادار جدید برای یادداشت: {{تاریخ شمسی یادداشت}} {{مناسبت یادداشت}} {{تاریخ میلادی یادداشت}} {{تاریخ قمری یادداشت}}",
-				"عبارات معنادار جدید برای تاریخ جاری: {{تاریخ شمسی جاری}} {{مناسبت جاری}} {{تاریخ میلادی جاری}} {{تاریخ قمری جاری}}",
-				"افزودن عبارات معنادار جدید برای فصل: {{اول فصل}} {{آخر فصل}} {{فصل یادداشت}}",
-				"عبارت معنادار جدید برای نام ماه و فصل: {{نام ماه یادداشت}} {{نام ماه جاری}} {{نام فصل یادداشت}} {{نام فصل جاری}}",
-				"افزودن دو عبارت معنادار برای مناسبت: {{مناسبت یادداشت}} {{مناسبت جاری}}",
-				"امکان اسکرول نمایش تقویم در ارتفاع کوچک",
-			],
-			en: [
-				"Complete overhaul of meaningful expression names for better understanding (breaking change)",
-				"New meaningful expressions for note: {{تاریخ شمسی یادداشت}} {{مناسبت یادداشت}} {{تاریخ میلادی یادداشت}} {{تاریخ قمری یادداشت}}",
-				"New meaningful expressions for current date: {{تاریخ شمسی جاری}} {{مناسبت جاری}} {{تاریخ میلادی جاری}} {{تاریخ قمری جاری}}",
-				"Added new meaningful expressions for season: {{اول فصل}} {{آخر فصل}} {{فصل یادداشت}}",
-				"New meaningful expression for month/season name: {{نام ماه یادداشت}} {{نام ماه جاری}} {{نام فصل یادداشت}} {{نام فصل جاری}}",
-				"Added two meaningful expressions for occasions: {{مناسبت یادداشت}} {{مناسبت جاری}}",
-				"Scrollable calendar in small heights",
-			],
-		},
-	},
-	{
-		version: "4.0.0",
-		changes: {
-			fa: [
-				"امکان مسیردهی داینامیک برای یادداشت‌های ماهانه، فصلی و سالانه",
-				"بهینه‌سازی پردازش و کاهش چشم‌گیر حجم پلاگین همراه با عملکرد بهتر",
-				"رفع باگ‌ها و ناهماهنگی‌ها در محاسبه‌ی تاریخ هجری قمری.",
-				"بهبود رابط کاربری و طراحی واکنش‌گرا و متناسب با اندازه صفحات مختلف",
-				"بهبود عملکرد دکمه «امروز» برای بازگشت سریع به تاریخ فعلی بدون ساخت یادداشت اضافی",
-				"امکان بروزرسانی دستی تقویم بدون نیاز به باز و بسته کردن دوباره‌ی برنامه",
-				"بهبود نمایش و مدیریت مناسبت‌ها و تعطیلات رسمی ایران.",
-				"اضافه شدن دستور جدید برای جایگزینی عبارات معنادار در یادداشت‌های دلخواه",
-			],
-			en: [
-				"Dynamic path mapping for monthly, seasonal, and yearly notes",
-				"Processing optimization and significant plugin size reduction with better performance",
-				"Fixed bugs and inconsistencies in Hijri date calculation",
-				"Improved UI and responsive design for different screen sizes",
-				"Improved 'Today' button to return to current date without creating extra notes",
-				"Manual calendar update without needing to reopen the app",
-				"Improved display and management of Iranian official occasions and holidays",
-				"Added new command to replace meaningful expressions in any note",
 			],
 		},
 	},
