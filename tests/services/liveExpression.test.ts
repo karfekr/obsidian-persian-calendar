@@ -472,7 +472,17 @@ describe("LiveExpression service", () => {
 			["en", "en", "Farvardin", "March", "Friday", "Yes", "1404", "12", "رویداد 123"],
 		] as const)(
 			"keeps output text %s and numerals %s independent",
-			(outputLanguage, numeralLanguage, month, gregorianMonth, weekday, holiday, year, hour, eventTitle) => {
+			(
+				outputLanguage,
+				numeralLanguage,
+				month,
+				gregorianMonth,
+				weekday,
+				holiday,
+				year,
+				hour,
+				eventTitle,
+			) => {
 				const { plugin, liveExpression } = createMockEnv({
 					liveExpressionOutputLanguage: outputLanguage,
 					liveExpressionNumeralLanguage: numeralLanguage,

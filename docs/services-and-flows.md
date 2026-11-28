@@ -118,6 +118,7 @@ Users define custom events in Markdown notes configured via `setting.vaultEventS
   ```
 
   Valid colors are checked via `isCustomEventColor` (`src/constants/customEventColors/`). Invalid lines are silently ignored.
+
 - **Caching & race protection (`src/services/VaultEventService/index.ts`):** `refresh()` reads all enabled source notes with `vault.cachedRead`, guards against stale concurrent refreshes using an incrementing `refreshVersion`, updates `cachedEvents`, and triggers `liveExpression.refresh()`.
 - **Rename tracking (`moveSources`):** When a source note or its parent folder is renamed/moved in Obsidian, `EventManager` calls `vaultEventService.moveSources()` and persists updated paths to `data.json`.
 
