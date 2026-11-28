@@ -12,7 +12,7 @@ Start with [`AGENTS.md`](../AGENTS.md) for quick commands and invariants, then u
 | [`date-engine.md`](date-engine.md)                         | `Asia/Tehran` timezone rules, Jalali/Gregorian/Hijri utilities, week calculation modes, Date Engine pipeline & token reference, `"standard"` vs `"bracketed"` modes, and `SettingsMigration`.                 |
 | [`services-and-flows.md`](services-and-flows.md)           | `NotePathBuilder`, `NoteService`, `Placeholder` (`{{}}`), `SmartDateLinker` (`@`/`@/`), `Suggestion`, `LiveExpression` (`{+}`), `EventManager`, `VaultEventService`, `CommandRegistry`, and `VersionChecker`. |
 | [`ui-and-styles.md`](ui-and-styles.md)                     | `CalendarView` architecture, `CalendarSettingTab` & `settingEffects`, UI components (`DatePicker`, modals), i18n (`en`/`fa`, RTL/LTR), and the CSS build pipeline.                                            |
-| [`development-and-testing.md`](development-and-testing.md) | Local dev/build scripts, Biome & TypeScript strictness, Vitest & `tests/__mocks__/obsidian.ts`, step-by-step checklists for common tasks, and PR/release workflow.                                            |
+| [`development-and-testing.md`](development-and-testing.md) | Dev and build scripts, ESLint, Prettier, TypeScript, Vitest & `tests/__mocks__/obsidian.ts`, checklists, and PR/release workflow.                                                                             |
 
 ## Task-to-Doc Routing
 

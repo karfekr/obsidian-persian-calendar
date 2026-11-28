@@ -1,5 +1,7 @@
 # vscode
-.vscode
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 
 # Intellij
 *.iml
@@ -15,6 +17,7 @@ node_modules
 /main.js
 /styles.css
 /data.json
+/release_body.txt
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store

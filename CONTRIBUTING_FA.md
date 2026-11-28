@@ -32,9 +32,8 @@
 > [Journals](https://github.com/srg-kostyrko/obsidian-journal) استفاده کردیم. اگر مایلید این ساختار
 > را بهبود ببخشید، پیش از هر کاری با ما مشورت کنید.
 
-> تمام قالب‌های مربوط به فرمت کد توسط **editorconfig** و **biome.json** و…
-> مشخص شده‌اند. از شما درخواست می‌کنیم **این چهارچوب را تغییر ندهید** و کد خود را با همان
-> استانداردها ارائه دهید.
+> برای قالب‌بندی کد با Prettier، دستور `pnpm run format` و برای بررسی قوانین ESLint، دستور
+> `pnpm run lint` را اجرا کنید. تنظیمات و دستورهای بررسی در [راهنمای توسعه](docs/development-and-testing.md) آمده‌اند.
 
 > تنها وابستگی خارجی این پلاگین در سمت کاربر، کتابخانه‌ی
 > [`@internationalized/date`](https://www.npmjs.com/package/@internationalized/date) از مجموعه‌ی

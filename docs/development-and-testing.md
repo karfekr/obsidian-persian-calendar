@@ -4,14 +4,18 @@ This document covers tooling, code style rules, the Vitest test suite, checklist
 
 ## 1. Build & Dev Scripts
 
-| Command                | Implementation                                                                             | What It Does                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run dev`         | `esbuild.config.mjs` + `scripts/build-styles.mjs --watch`                                  | Runs incremental JS watch build (inline sourcemaps, keeps `console`) and CSS watch build.                                                                 |
-| `pnpm run build`       | `clean` -> `build:style` -> `esbuild.config.mjs production` -> `tsc -noEmit -skipLibCheck` | Cleans root artifacts, builds minified `styles.css`, builds minified `main.js` (drops `console` & `debugger`, no sourcemaps), and type-checks with `tsc`. |
-| `pnpm run build:style` | `scripts/build-styles.mjs`                                                                 | Resolves relative `@import`s from `src/styles/index.css` and minifies into `styles.css` via PostCSS + `cssnano`.                                          |
-| `pnpm run lint`        | `biome check --write .`                                                                    | Formats, organizes imports, and lints all files (except `scripts/**` which has linter disabled in `biome.json`).                                          |
-| `pnpm run test`        | `vitest`                                                                                   | Runs Vitest in watch mode. Use `pnpm run test -- run` for a single non-interactive pass.                                                                  |
-| `pnpm run version`     | `scripts/sync-version.mjs && pnpm run lint`                                                | Syncs version metadata across `manifest.json`, `versions.json`, and `package.json`, then runs Biome.                                                      |
+| Command                 | Implementation                                                                             | What It Does                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run dev`          | `esbuild.config.mjs` + `scripts/build-styles.mjs --watch`                                  | Runs incremental JS watch build (inline sourcemaps, keeps `console`) and CSS watch build.                                                                 |
+| `pnpm run build`        | `clean` -> `build:style` -> `esbuild.config.mjs production` -> `tsc -noEmit -skipLibCheck` | Cleans root artifacts, builds minified `styles.css`, builds minified `main.js` (drops `console` & `debugger`, no sourcemaps), and type-checks with `tsc`. |
+| `pnpm run build:style`  | `scripts/build-styles.mjs`                                                                 | Resolves relative `@import`s from `src/styles/index.css` and minifies into `styles.css` via PostCSS + `cssnano`.                                          |
+| `pnpm run lint`         | `eslint . --max-warnings 0`                                                                | Checks ESLint rules and fails on warnings or errors.                                                                                                      |
+| `pnpm run lint:fix`     | `pnpm run lint --fix`                                                                      | Applies available ESLint autofixes.                                                                                                                       |
+| `pnpm run format`       | `prettier --write .`                                                                       | Formats supported project files.                                                                                                                          |
+| `pnpm run format:check` | `prettier --check .`                                                                       | Checks formatting without changing files.                                                                                                                 |
+| `pnpm run typecheck`    | `tsc --noEmit --skipLibCheck`                                                              | Checks types without emitting JavaScript.                                                                                                                 |
+| `pnpm run test`         | `vitest`                                                                                   | Runs Vitest in watch mode. Use `pnpm run test -- run` for a single non-interactive pass.                                                                  |
+| `pnpm run version`      | `scripts/sync-version.mjs` + Prettier + ESLint                                             | Syncs and formats `manifest.json`, `versions.json`, and `package.json`, then runs ESLint.                                                                 |
 
 ### `esbuild.config.mjs` Externals
 
@@ -19,22 +23,15 @@ Obsidian provides `obsidian`, `electron`, `@codemirror/*`, `@lezer/*`, and Node 
 
 ---
 
-## 2. Code Style & Linter Rules (`biome.json` & `tsconfig.json`)
+## 2. Code Style and Linting
 
-Do **not** modify `biome.json` or `.editorconfig` conventions. Key enforced rules:
+[`eslint.config.mjs`](../eslint.config.mjs) follows the [official sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin/blob/master/eslint.config.mts) and uses `eslint-plugin-obsidianmd`'s recommended preset, including type-aware `typescript-eslint` rules. TypeScript 6 provides the JavaScript compiler API that typed linting requires. `eslint-config-prettier` keeps ESLint's rules compatible with the independent Prettier check.
 
-- **Formatting:** Tabs (`indentWidth: 2`), LF line endings, line width `100`, double quotes, semicolons always, trailing commas `all`, arrow parens `always`.
-- **Imports:** Auto-organized by Biome; `useImportType` with `style: "separatedType"` + `tsconfig.json` `verbatimModuleSyntax: true` means type-only imports **must** use separate `import type { ... }` statements.
-- **Strictness:**
-  - `noExplicitAny: "error"`
-  - `noUnusedVariables: "error"`
-  - `noDoubleEquals: "error"` (always use `===` / `!==`)
-  - `noConsole: "warn"` (production builds also strip `console.*` via esbuild `drop`)
-  - TypeScript `strict: true`, `strictNullChecks: true`, `noImplicitAny: true`.
-- **Path aliases:** Use `src/...` (configured in both `tsconfig.json` and `vitest.config.ts`) or relative imports consistently with surrounding files.
-- **Git hooks (`simple-git-hooks`):**
-  - `pre-commit`: `pnpm run lint`
-  - `pre-push`: `pnpm run build && pnpm run test` (note: `pnpm run test` runs Vitest; in CI/non-interactive shells pass `-- run` when invoking manually).
+- Prettier uses two-column tabs, LF line endings, a print width of 100, double quotes, semicolons, trailing commas where supported, and parentheses around arrow parameters. See [`.prettierrc.json`](../.prettierrc.json) and [`.editorconfig`](../.editorconfig).
+- Use separate `import type` declarations, strict equality (`===` and `!==`), and `const` for variables that are never reassigned. ESLint flags unused variables, explicit `any`, and console calls in plugin source. Production builds also strip console calls.
+- TypeScript strict mode and `verbatimModuleSyntax` are enabled. Use `src/...` aliases or relative imports consistently with surrounding files.
+- In VS Code, the workspace recommends the ESLint and Prettier extensions. Prettier formats on save and ESLint applies its own fixes on explicit saves.
+- The pre-commit hook runs `pnpm run lint && pnpm run format:check`. The pre-push hook runs `pnpm run build && pnpm run test -- run`.
 
 ---
 
@@ -110,9 +107,12 @@ If a new test imports an Obsidian API symbol not yet mocked, add a minimal, fait
 
   ```bash
   pnpm run lint
+  pnpm run format:check
+  pnpm run typecheck
   pnpm run build
   pnpm run test -- run
   ```
+
 - **Releases (maintainers):**
   - Release notes live in `src/constants/releaseNotes/` and are extracted during CI by `scripts/get-release-notes.ts`.
-  - Pushing a git tag triggers `.github/workflows/release.yml`, which installs with `pnpm install --frozen-lockfile`, runs `pnpm run build`, generates build provenance attestations, and publishes a GitHub Release with `main.js`, `manifest.json`, and `styles.css`.
+  - Pushing a git tag triggers `.github/workflows/release.yml`. It installs from the lockfile, runs lint, formatting checks, tests, and the production build with type checking, then attests and publishes `main.js`, `manifest.json`, and `styles.css`.

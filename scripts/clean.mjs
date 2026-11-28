@@ -5,7 +5,7 @@ import path from "path";
 
 const root = process.cwd();
 
-const filesToRemove = ["data.json", "styles.css", "main.js"];
+const filesToRemove = ["styles.css", "main.js"];
 
 function removeFile(relativePath) {
 	const fullPath = path.resolve(root, relativePath);

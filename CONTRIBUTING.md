@@ -32,8 +32,8 @@ If you would like to join us in developing this plugin, please read the followin
 > [Journals](https://github.com/srg-kostyrko/obsidian-journal). If you wish to improve this
 > structure, please consult us first.
 
-> All code formatting templates are defined by **editorconfig**, **biome.json**, etc. We ask you **not to change this framework** and to submit your code
-> following the same standards.
+> Run `pnpm run format` to apply the project's Prettier formatting and `pnpm run lint` to check ESLint rules.
+> See the [development guide](docs/development-and-testing.md) for the configuration and verification commands.
 
 > The only external dependency of this plugin on the user side is the
 > [`@internationalized/date`](https://www.npmjs.com/package/@internationalized/date) library from
