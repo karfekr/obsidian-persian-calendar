@@ -34,8 +34,7 @@
 		grid-template-columns: 0 minmax(0, 1fr);
 	}
 
-	.persian-calendar__jmonth,
-	.persian-calendar__jyear {
+	.persian-calendar__jalali-state {
 		font-size: 18px;
 	}
 

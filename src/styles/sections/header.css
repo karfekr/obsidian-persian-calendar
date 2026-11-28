@@ -54,8 +54,10 @@
 .persian-calendar__jalali-state {
 	align-items: center;
 	display: flex;
+	font-size: 24px;
 	gap: 6px;
 	grid-area: label;
+	line-height: 1.3em;
 	min-width: 0;
 	justify-self: center;
 	max-width: 100%;
@@ -70,7 +72,6 @@
 
 .persian-calendar__jmonth--fa,
 .persian-calendar__jyear--fa {
-	font-size: 24px;
 	font-weight: 900;
 }
 
@@ -81,8 +82,11 @@
 }
 
 .persian-calendar__jmonth {
+	--persian-calendar-glyph-padding: 0.125em;
 	color: var(--persian-calendar-color-primary);
+	margin-inline: calc(-1 * var(--persian-calendar-glyph-padding));
 	overflow: hidden;
+	padding-inline: var(--persian-calendar-glyph-padding);
 	text-align: end;
 	text-overflow: ellipsis;
 	white-space: nowrap;
