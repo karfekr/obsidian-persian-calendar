@@ -11,6 +11,11 @@
 	padding-inline: 0;
 }
 
+body:not(.is-mobile) .persian-calendar-note-nav {
+	font-size: var(--font-ui-medium);
+	line-height: var(--line-height-tight);
+}
+
 .persian-calendar-note-nav__shell {
 	background: var(--background-primary, #1e1e1e);
 	border: 1px solid var(--background-modifier-border, rgba(255, 255, 255, 0.075));
@@ -19,7 +24,9 @@
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
-	padding: 12px 18px 14px;
+	margin-inline: auto;
+	max-width: 760px;
+	padding: 12px 10px 14px;
 	user-select: none;
 	width: 100%;
 }
@@ -32,7 +39,6 @@
 	font-family: var(--font-interface, "Inter", -apple-system, BlinkMacSystemFont, sans-serif);
 }
 
-/* Top utility bar */
 .persian-calendar-note-nav__top-bar {
 	align-items: center;
 	border-bottom: 1px solid var(--background-modifier-border, rgba(255, 255, 255, 0.075));
@@ -98,13 +104,16 @@
 	opacity: 0.55;
 }
 
-/* Previous is on the right in both locales. */
 .persian-calendar-note-nav__stage {
 	align-items: center;
 	direction: rtl;
 	display: grid;
 	gap: 8px;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+	grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+.persian-calendar-note-nav[data-mode="yearly"] .persian-calendar-note-nav__stage {
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
 .persian-calendar-note-nav__slot--prev {
@@ -122,7 +131,6 @@
 	flex: 0 0 auto;
 }
 
-/* Prevent Obsidian's .mod-rtl from flipping the explicit directional chevrons. */
 .persian-calendar-note-nav button .persian-calendar-note-nav__side-icons svg.svg-icon {
 	height: 15px;
 	transform: none;
@@ -158,6 +166,7 @@
 	margin: 0;
 	min-height: 44px;
 	min-width: 0;
+	padding-inline: 2px;
 	white-space: nowrap;
 	width: 100%;
 }
@@ -170,6 +179,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
+}
+
+.persian-calendar-note-nav:not([data-mode="yearly"]) .persian-calendar-note-nav__side-text {
+	display: none;
 }
 
 .persian-calendar-note-nav button.persian-calendar-note-nav__slot--side.is-missing {
@@ -243,28 +256,6 @@
 
 .persian-calendar-note-nav[data-mode="daily"] .persian-calendar-note-nav__center-title {
 	white-space: nowrap;
-}
-
-@container persian-calendar-note-nav (max-width: 640px) {
-	.persian-calendar-note-nav__shell {
-		padding-inline: 10px;
-	}
-
-	.persian-calendar-note-nav__stage {
-		grid-template-columns: 44px minmax(0, 1fr) 44px;
-	}
-
-	.persian-calendar-note-nav[data-mode="yearly"] .persian-calendar-note-nav__stage {
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-	}
-
-	.persian-calendar-note-nav button.persian-calendar-note-nav__slot--side {
-		padding-inline: 2px;
-	}
-
-	.persian-calendar-note-nav:not([data-mode="yearly"]) .persian-calendar-note-nav__side-text {
-		display: none;
-	}
 }
 
 @container persian-calendar-note-nav (max-width: 320px) {

@@ -1,4 +1,4 @@
-import { MarkdownView, Platform, setIcon } from "obsidian";
+import { MarkdownView, setIcon } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TNoteNavTarget, TOpenNoteMode } from "src/types";
 import { todayTehran } from "src/utils/dateUtils";
@@ -49,17 +49,15 @@ export default class NoteNavigation {
 			const rootEl = view.containerEl.ownerDocument.createElement("div");
 			rootEl.className = `${NAV_ROOT_CLASS} persian-calendar`;
 			mount = { rootEl };
-			if (Platform.isMobile) {
-				mount.observer = new MutationObserver(() => {
-					if (
-						!view.contentEl.contains(rootEl) ||
-						!rootEl.nextElementSibling?.classList.contains("inline-title")
-					) {
-						this.place(view, rootEl);
-					}
-				});
-				mount.observer.observe(view.contentEl, { childList: true, subtree: true });
-			}
+			mount.observer = new MutationObserver(() => {
+				if (
+					!view.contentEl.contains(rootEl) ||
+					!rootEl.nextElementSibling?.classList.contains("inline-title")
+				) {
+					this.place(view, rootEl);
+				}
+			});
+			mount.observer.observe(view.contentEl, { childList: true, subtree: true });
 			this.mounts.set(view, mount);
 		}
 
@@ -75,10 +73,9 @@ export default class NoteNavigation {
 	}
 
 	private place(view: MarkdownView, rootEl: HTMLElement): void {
-		// Obsidian reserves room for the floating mobile toolbar inside the note scroller.
-		const anchor = Platform.isMobile
-			? view.contentEl.querySelector(view.getMode() === "preview" ? READING_TITLE : EDITOR_TITLE)
-			: view.contentEl;
+		const anchor = view.contentEl.querySelector(
+			view.getMode() === "preview" ? READING_TITLE : EDITOR_TITLE,
+		);
 		if (!anchor) {
 			rootEl.remove();
 		} else if (anchor.previousElementSibling !== rootEl) {
