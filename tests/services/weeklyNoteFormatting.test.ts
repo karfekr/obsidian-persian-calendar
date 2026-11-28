@@ -209,7 +209,6 @@ it.each(modes)("renders unpadded calendar labels in %s", (mode) => {
 		() => {},
 		{} as CalendarNavigation,
 	);
-	// biome-ignore lint/complexity/useLiteralKeys: Isolate the private week renderer without changing its production API.
 	renderer["renderWeekNumbers"](node, { jy: 1404, jm: 1 });
 	const expected = [
 		["۱", "۲"],

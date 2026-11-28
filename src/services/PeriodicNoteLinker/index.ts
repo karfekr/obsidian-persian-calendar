@@ -209,7 +209,7 @@ export default class PeriodicNoteLinker {
 		const desired = this.linksFor(file, fm[AUTO]);
 		if (sameLinks(fm[LINKS], desired)) return;
 		const path = file.path;
-		await this.plugin.app.fileManager.processFrontMatter(file, (live) => {
+		await this.plugin.app.fileManager.processFrontMatter(file, (live: Record<string, unknown>) => {
 			if (
 				this.stopped ||
 				file.path !== path ||

@@ -1,3 +1,5 @@
+import type { Editor, MarkdownRenderChild } from "obsidian";
+import { TFile } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import { DEFAULT_SETTING, GREGORIAN_MONTHS_NAME } from "src/constants";
 import type PersianCalendarPlugin from "src/main";
@@ -6,6 +8,7 @@ import LiveExpression, {
 	LIVE_EXPRESSION_PATTERN,
 } from "src/services/LiveExpression";
 import { LiveExpressionWidget } from "src/services/LiveExpression/livePreviewExtension";
+import Suggestion from "src/services/Suggestion";
 import type { TSetting } from "src/types";
 import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
 
@@ -564,7 +567,7 @@ describe("LiveExpression service", () => {
 			const document = new FakeDocument();
 			const root = new FakeElement(document);
 			root.appendChild(new FakeText("اکنون {+مناسبت} / {#مناسبت}"));
-			const addChild = vi.fn((child) => child.onload());
+			const addChild = vi.fn((child: MarkdownRenderChild) => child.onload());
 
 			liveExpression.handlePostProcess(root as never, { addChild } as never);
 
@@ -636,10 +639,22 @@ describe("LiveExpression service", () => {
 		});
 
 		it("suggests and inserts exactly the canonical new-syntax expression", () => {
-			const { liveExpression } = createMockEnv();
+			const { liveExpression, plugin } = createMockEnv();
 			const provider = liveExpression.toProvider();
+			const file = new TFile();
+			plugin.app.workspace.getActiveFile = () => file;
+			const suggestion = new Suggestion(plugin.app, [provider]);
+			const line = "متن {+شماره";
+			const replaceRange = vi.fn();
+			const editor = { getLine: () => line, getRange: () => "", replaceRange } as unknown as Editor;
+			const end = { line: 0, ch: line.length };
+			const start = { line: 0, ch: line.indexOf("{") };
+			expect(suggestion.onTrigger(end, editor)).toMatchObject({ start, end, query: "شماره" });
+			suggestion.selectSuggestion("{+شماره ماه شمسی}");
+			expect(replaceRange).toHaveBeenCalledWith("{+شماره ماه شمسی}", start, end);
 
-			expect("متن {+شماره".match(provider.trigger)?.[0]).toBe("{+شماره");
+			expect("{+شماره".match(provider.trigger)?.[1]).toBe("{+شماره");
+			expect("متن {{+شماره".match(provider.trigger)).toBeNull();
 			expect("متن {#شماره".match(provider.trigger)).toBeNull();
 			expect(provider.getSuggestions("شماره ماه شمسی")).toContain("{+شماره ماه شمسی}");
 			expect(provider.getSuggestions("نوروز")).toEqual([]);

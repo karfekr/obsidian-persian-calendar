@@ -1,5 +1,5 @@
-import type { SettingDefinitionItem } from "obsidian";
-import { Modal, PluginSettingTab, Setting } from "obsidian";
+import type { TFile } from "obsidian";
+import { AbstractInputSuggest, Modal, prepareFuzzySearch, Setting } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import type { TVaultEventSource } from "src/types";
@@ -12,8 +12,10 @@ function generateVaultSourceId(win: Window): string {
 }
 
 export default class VaultEventModal extends Modal {
+	private pathSuggest?: AbstractInputSuggest<TFile>;
+
 	constructor(
-		private readonly plugin: PersianCalendarPlugin,
+		plugin: PersianCalendarPlugin,
 		private readonly source: TVaultEventSource | undefined,
 		private readonly onSave: (source: TVaultEventSource) => Promise<void>,
 	) {
@@ -39,34 +41,41 @@ export default class VaultEventModal extends Modal {
 			attr: { role: "alert" },
 		});
 
-		const picker = new (class extends PluginSettingTab {
-			getSettingDefinitions(): SettingDefinitionItem[] {
-				return [
-					{
-						name: t("setting.events.vault.notePathLabel"),
-						desc: t("setting.events.vault.notePathDesc"),
-						control: {
-							type: "file",
-							key: "path",
-							filter: (file) => file.extension === "md",
-						},
-					},
-				];
-			}
+		new Setting(pickerEl)
+			.setName(t("setting.events.vault.notePathLabel"))
+			.setDesc(t("setting.events.vault.notePathDesc"))
+			.addSearch((input) => {
+				const vault = this.app.vault;
+				const suggest = new (class extends AbstractInputSuggest<TFile> {
+					getSuggestions(query: string): TFile[] {
+						const search = prepareFuzzySearch(query);
+						return vault
+							.getMarkdownFiles()
+							.map((file) => ({ file, score: search(file.path)?.score ?? -Infinity }))
+							.filter(({ score }) => score > -Infinity)
+							.sort((a, b) => b.score - a.score)
+							.map(({ file }) => file);
+					}
 
-			getControlValue(): string {
-				return draft.path;
-			}
-
-			setControlValue(_key: string, path: string): void {
-				draft.path = path;
-				errorEl.setText("");
-			}
-		})(this.app, this.plugin);
-		picker.containerEl = pickerEl;
-		// The detached tab renders the native file control inside the modal.
-		picker.settingItems = picker.getSettingDefinitions();
-		picker.display();
+					renderSuggestion(file: TFile, el: HTMLElement): void {
+						el.setText(file.path);
+					}
+				})(this.app, input.inputEl);
+				const setPath = (path: string) => {
+					draft.path = path;
+					errorEl.setText("");
+				};
+				this.pathSuggest = suggest;
+				input.setValue(draft.path).onChange((value) => {
+					if (!value) setPath("");
+				});
+				input.inputEl.addEventListener("blur", () => input.setValue(draft.path));
+				suggest.onSelect((file) => {
+					setPath(file.path);
+					input.setValue(file.path);
+					suggest.close();
+				});
+			});
 
 		new Setting(this.contentEl)
 			.setName(t("setting.events.vault.calendarLabel"))
@@ -107,6 +116,8 @@ export default class VaultEventModal extends Modal {
 	}
 
 	onClose(): void {
+		this.pathSuggest?.close();
+		this.pathSuggest = undefined;
 		this.contentEl.empty();
 	}
 }

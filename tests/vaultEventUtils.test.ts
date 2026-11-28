@@ -272,11 +272,14 @@ describe("vault event repositories", () => {
 					}),
 			),
 			refreshViews: vi.fn(),
-		} as unknown as PersianCalendarPlugin;
-		const applySetting = createSettingChangeHandler(plugin, vi.fn());
+		};
+		const applySetting = createSettingChangeHandler(
+			plugin as unknown as PersianCalendarPlugin,
+			vi.fn(),
+		);
 
 		const change = applySetting("liveExpressionNumeralLanguage", "fa");
-		expect(plugin.liveExpression?.refresh).toHaveBeenCalledOnce();
+		expect(plugin.liveExpression.refresh).toHaveBeenCalledOnce();
 		expect(plugin.saveSetting).toHaveBeenCalledOnce();
 
 		if (!finishSave) throw new Error("save did not start");

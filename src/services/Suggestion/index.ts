@@ -37,6 +37,7 @@ export default class Suggestion extends EditorSuggest<string> {
 			const match = line.match(provider.trigger);
 
 			if (!match) continue;
+			const trigger = match[1] ?? match[0];
 
 			const activeFile = this.app.workspace.getActiveFile();
 
@@ -47,10 +48,10 @@ export default class Suggestion extends EditorSuggest<string> {
 			const ctx: EditorSuggestContext = {
 				start: {
 					line: cursor.line,
-					ch: match.index ?? 0,
+					ch: line.length - trigger.length,
 				},
 				end: cursor,
-				query: match[0].replace(/^(@|\{\{|\{\+)/, ""),
+				query: trigger.replace(/^(@|\{\{|\{\+)/, ""),
 				editor,
 				file: activeFile,
 			};

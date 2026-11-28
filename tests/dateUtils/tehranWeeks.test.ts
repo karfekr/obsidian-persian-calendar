@@ -41,6 +41,16 @@ function makePlugin(overrides: Partial<TSetting> = {}) {
 	const template = Object.assign(new TFile(), { path: "template.md", basename: "template" });
 	files.set(template.path, template);
 	contents.set(template.path, "{{تاریخ میلادی یادداشت}} | {{هفته یادداشت}}");
+	const createFile = vi.fn(async (path: string, content: string) => {
+		const file = Object.assign(new TFile(), {
+			path,
+			basename: path.split("/").pop()?.replace(/\.md$/, ""),
+		});
+		files.set(path, file);
+		contents.set(path, content);
+		return file;
+	});
+	const saveSetting = vi.fn().mockResolvedValue(undefined);
 	const plugin = {
 		setting: { ...DEFAULT_SETTING, ...overrides },
 		app: {
@@ -51,15 +61,7 @@ function makePlugin(overrides: Partial<TSetting> = {}) {
 					files.set(path, folder);
 					return folder;
 				}),
-				create: vi.fn(async (path: string, content: string) => {
-					const file = Object.assign(new TFile(), {
-						path,
-						basename: path.split("/").pop()?.replace(/\.md$/, ""),
-					});
-					files.set(path, file);
-					contents.set(path, content);
-					return file;
-				}),
+				create: createFile,
 				read: async (file: TFile) => contents.get(file.path) ?? "",
 				modify: vi.fn(async (file: TFile, content: string) => {
 					contents.set(file.path, content);
@@ -72,11 +74,11 @@ function makePlugin(overrides: Partial<TSetting> = {}) {
 				getMostRecentLeaf: () => ({ openFile: vi.fn().mockResolvedValue(undefined) }),
 			},
 		},
-		saveSetting: vi.fn().mockResolvedValue(undefined),
+		saveSetting,
 		refreshViews: vi.fn(),
 	} as unknown as PersianCalendarPlugin;
 	plugin.noteService = new NoteService(plugin.app, plugin);
-	return plugin;
+	return { plugin, createFile, saveSetting };
 }
 
 beforeAll(() => setAdapter(setDefaultEventAdapter()));
@@ -107,7 +109,7 @@ describe("Tehran calendar interpretation", () => {
 		expect(nowTehran().toDate().getTime()).toBe(Date.now());
 		expect(todayTehran().toString()).toBe("2025-03-21");
 		expect(dateToJalali(todayTehran())).toEqual({ jy: 1404, jm: 1, jd: 1 });
-		const plugin = makePlugin();
+		const { plugin } = makePlugin();
 		const placeholders = new Placeholder(plugin);
 		expect(
 			placeholders.processPlaceholders(
@@ -132,7 +134,7 @@ describe("Tehran calendar interpretation", () => {
 	});
 
 	it("initializes the picker, rendered grid and periodic paths from the same Tehran day", () => {
-		const plugin = makePlugin();
+		const { plugin } = makePlugin();
 		const picker = new DatePicker(plugin.app, plugin.setting, "2025-03-21", () => {});
 		expect((picker as unknown as { currentJalali: unknown }).currentJalali).toMatchObject({
 			year: 1404,
@@ -178,7 +180,7 @@ describe.each(modes)("shared week identity: %s", (mode) => {
 		expect(getWeekStartCalculator(mode).getWeekNumber(calendarDateFromDate(evening))).toEqual(
 			result,
 		);
-		const plugin = makePlugin({ weekCalculation: mode });
+		const { plugin } = makePlugin({ weekCalculation: mode });
 		const placeholders = new Placeholder(plugin);
 		const map = placeholders.getPlaceholderMap({
 			currentDate: date,
@@ -192,7 +194,7 @@ describe.each(modes)("shared week identity: %s", (mode) => {
 	});
 
 	it("agrees across paths, mentions, calendar rows and daily/weekly placeholders", () => {
-		const plugin = makePlugin({ weekCalculation: mode, dailyNotesPath: "[jYYYY]/W[ww]" });
+		const { plugin } = makePlugin({ weekCalculation: mode, dailyNotesPath: "[jYYYY]/W[ww]" });
 		const paths = new NotePathBuilder(plugin);
 		const placeholders = new Placeholder(plugin);
 		const linker = new SmartDateLinker(plugin);
@@ -235,7 +237,7 @@ describe.each(modes)("shared week identity: %s", (mode) => {
 });
 
 it("reads week-mode changes without reconstructing consumers", async () => {
-	const plugin = makePlugin({ dailyNotesPath: "[jYYYY]/W[ww]" });
+	const { plugin, saveSetting } = makePlugin({ dailyNotesPath: "[jYYYY]/W[ww]" });
 	const paths = new NotePathBuilder(plugin);
 	const linker = new SmartDateLinker(plugin);
 	const placeholders = new Placeholder(plugin);
@@ -256,7 +258,7 @@ it("reads week-mode changes without reconstructing consumers", async () => {
 			),
 		).toBe(`${expected} | ${week}`);
 	}
-	expect(plugin.saveSetting).toHaveBeenCalledTimes(4);
+	expect(saveSetting).toHaveBeenCalledTimes(4);
 	expect(dateToDash(date, "gregorian")).toBe("2025-03-20");
 });
 
@@ -276,11 +278,14 @@ it.each([
 		expect(date).toBeInstanceOf(CalendarDate);
 		expect(date.toString()).toBe(expected);
 		expect(dateToJalali(date)).toEqual({ jy, jm, jd });
-		const plugin = makePlugin({ askForCreateNote: false, dailyTemplatePath: "template.md" });
+		const { plugin, createFile } = makePlugin({
+			askForCreateNote: false,
+			dailyTemplatePath: "template.md",
+		});
 		plugin.placeholder = new Placeholder(plugin);
 		await plugin.noteService.openOrCreateDailyNote(jy, jm, jd);
 		const path = `Journal/${jy}/Daily/${expected}.md`;
-		expect(plugin.app.vault.create).toHaveBeenCalledExactlyOnceWith(path, "");
+		expect(createFile).toHaveBeenCalledExactlyOnceWith(path, "");
 		const file = plugin.app.vault.getAbstractFileByPath(path) as TFile;
 		const id = new SmartDateLinker(plugin).formatSmartDate("این هفته", date, "fa", false);
 		expect(await plugin.app.vault.read(file)).toBe(`${expected} | ${id}`);
@@ -321,7 +326,7 @@ it.each([
 ] as const)(
 	"navigates DatePicker from %s by %s using calendar constraints",
 	(initial, unit, delta, year, month, day) => {
-		const plugin = makePlugin();
+		const { plugin } = makePlugin();
 		const picker = new DatePicker(plugin.app, plugin.setting, initial, () => {});
 		const view = picker as unknown as {
 			currentJalali: CalendarDate;

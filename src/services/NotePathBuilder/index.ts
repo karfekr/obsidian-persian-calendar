@@ -22,7 +22,8 @@ export default class NotePathBuilder {
 	}
 
 	public buildEngineContext(parts: TDateEngineContext): TDateEngineContext {
-		let { gy, gm, gd, jy, jm, jd, week, season, quarter, dow } = parts;
+		const { week } = parts;
+		let { gy, gm, gd, jy, jm, jd, season, quarter, dow } = parts;
 
 		if (jm === undefined && season !== undefined) {
 			jm = 3 * (season - 1) + 1;

@@ -55,7 +55,7 @@ export class MarkdownRenderChild {
 	}
 }
 
-export class EditorSuggest<_T> {
+export class EditorSuggest {
 	constructor(public app: unknown) {}
 }
 

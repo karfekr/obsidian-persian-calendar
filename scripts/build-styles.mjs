@@ -124,7 +124,9 @@ async function build() {
 	let existing = null;
 	try {
 		existing = await fs.readFile(outputPath, "utf8");
-	} catch {}
+	} catch (error) {
+		if (error.code !== "ENOENT") throw error;
+	}
 
 	if (existing !== finalCSS) {
 		await fs.writeFile(outputPath, finalCSS, "utf8");

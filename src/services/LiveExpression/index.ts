@@ -343,7 +343,7 @@ export default class LiveExpression {
 
 	public toProvider(): TSuggestProvider {
 		return {
-			trigger: /(?<!\{)\{\+[^}]*$/,
+			trigger: /(?:^|[^{])(\{\+[^}]*$)/,
 			getSuggestions: (query: string) => {
 				const search = query.trim();
 				return LIVE_EXPRESSION_KEYS.filter((key) => key.includes(search)).map((key) => `{+${key}}`);

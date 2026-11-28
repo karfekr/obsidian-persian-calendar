@@ -1,4 +1,7 @@
-import { writeFileSync } from "fs";
+/// <reference types="node" />
+
+import { writeFileSync } from "node:fs";
+import process from "node:process";
 import { RELEASE_NOTES } from "../src/constants/releaseNotes/index";
 
 const version = process.env.GITHUB_REF_NAME;

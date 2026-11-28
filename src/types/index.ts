@@ -179,6 +179,7 @@ export type TMonthGridCell = TJalali & {
 };
 
 export type TSuggestProvider = {
+	/** Match the trigger at the end of the line, optionally capturing it after a boundary. */
 	trigger: RegExp;
 	getSuggestions: (query: string) => string[];
 	onSelect: (value: string, ctx: EditorSuggestContext) => string;

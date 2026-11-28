@@ -6,16 +6,17 @@ import { describe, expect, it, vi } from "vitest";
 
 describe("in-note navigation setting", () => {
 	it("offers the toggle in General settings", () => {
-		expect(getGeneralSettings()[0]).toMatchObject({
-			type: "group",
-			items: expect.arrayContaining([
-				{
-					name: expect.any(String),
-					desc: expect.any(String),
-					control: { type: "toggle", key: "showInNoteNavigation" },
-				},
-			]),
-		});
+		const [general] = getGeneralSettings();
+		if (!("items" in general) || general.type !== "group") {
+			throw new Error("General settings group is missing");
+		}
+		const toggle = general.items?.find(
+			(item) => "control" in item && item.control?.key === "showInNoteNavigation",
+		);
+		if (!toggle || !("control" in toggle)) throw new Error("Note navigation toggle is missing");
+		expect(typeof toggle.name).toBe("string");
+		expect(typeof toggle.desc).toBe("string");
+		expect(toggle.control?.type).toBe("toggle");
 	});
 
 	it("refreshes open notes immediately and saves both toggle states", async () => {

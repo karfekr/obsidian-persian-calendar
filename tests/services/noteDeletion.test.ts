@@ -1,4 +1,5 @@
 import type { App, TAbstractFile } from "obsidian";
+import type * as Obsidian from "obsidian";
 import { TFile } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
 import { setLocal } from "src/languages";
@@ -8,8 +9,8 @@ import CalendarBodyRender from "src/templates/CalendarView/CalendarRenderer/Cale
 import { openNoteContextMenu } from "src/templates/CalendarView/CalendarRenderer/noteContextMenu";
 import type { TSetting } from "src/types";
 
-const confirmModalMock = vi.fn();
-const noticeMock = vi.fn();
+const confirmModalMock = vi.fn<(...args: unknown[]) => Promise<boolean>>();
+const noticeMock = vi.fn<(...args: unknown[]) => void>();
 
 vi.mock("src/components", () => ({
 	createNoteModal: (...args: unknown[]) => confirmModalMock(...args),
@@ -26,7 +27,7 @@ const separatorCalls = vi.fn();
 const showAtMouseEventMock = vi.fn();
 
 vi.mock("obsidian", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("obsidian")>();
+	const actual = await importOriginal<typeof Obsidian>();
 
 	class MenuItemMock {
 		private record: (typeof menuItems)[number] = {};
@@ -115,14 +116,15 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	};
 	setLocal(setting.language);
 
+	const refreshViews = vi.fn();
 	const plugin = {
 		app,
 		setting,
-		refreshViews: vi.fn(),
+		refreshViews,
 	} as unknown as PersianCalendarPlugin;
 
 	const service = new NoteService(app, plugin);
-	return { service, plugin, files, addFile, trashFile };
+	return { service, plugin, files, addFile, trashFile, refreshViews };
 }
 
 beforeEach(() => {
@@ -135,7 +137,7 @@ beforeEach(() => {
 
 describe("NoteService periodic note deletion", () => {
 	it("finds and deletes a weekly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness();
+		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
 		const file = addFile("Weekly/1403-W05.md");
 		confirmModalMock.mockResolvedValue(true);
 
@@ -148,7 +150,7 @@ describe("NoteService periodic note deletion", () => {
 			message: "Delete weekly note for week 05 of 1403?",
 		});
 		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(plugin.refreshViews).toHaveBeenCalledTimes(1);
+		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes legacy unpadded weekly notes", async () => {
@@ -162,7 +164,7 @@ describe("NoteService periodic note deletion", () => {
 	});
 
 	it("finds and deletes a monthly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness();
+		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
 		const file = addFile("Monthly/1403-01.md");
 		confirmModalMock.mockResolvedValue(true);
 
@@ -175,11 +177,11 @@ describe("NoteService periodic note deletion", () => {
 			message: "Delete monthly note for Farvardin 1403?",
 		});
 		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(plugin.refreshViews).toHaveBeenCalledTimes(1);
+		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
 	it("finds and deletes a seasonal note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness();
+		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
 		const file = addFile("Seasonal/1403-S2.md");
 		confirmModalMock.mockResolvedValue(true);
 
@@ -192,11 +194,11 @@ describe("NoteService periodic note deletion", () => {
 			message: "Delete seasonal note for Summer 1403?",
 		});
 		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(plugin.refreshViews).toHaveBeenCalledTimes(1);
+		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
 	it("finds and deletes a yearly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness();
+		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
 		const file = addFile("Yearly/1403.md");
 		confirmModalMock.mockResolvedValue(true);
 
@@ -209,29 +211,31 @@ describe("NoteService periodic note deletion", () => {
 			message: "Delete yearly note for 1403?",
 		});
 		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(plugin.refreshViews).toHaveBeenCalledTimes(1);
+		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not trash note when confirmation is cancelled", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness();
+		const { service, addFile, trashFile, refreshViews } = createHarness();
 		addFile("Yearly/1403.md");
 		confirmModalMock.mockResolvedValue(false);
 
 		await service.deleteYearlyNote(1403);
 
 		expect(trashFile).not.toHaveBeenCalled();
-		expect(plugin.refreshViews).not.toHaveBeenCalled();
+		expect(refreshViews).not.toHaveBeenCalled();
 	});
 
 	it("shows an error notice if trashing fails", async () => {
-		const { service, plugin, addFile, trashFile } = createHarness({ askForDeleteNote: false });
+		const { service, addFile, trashFile, refreshViews } = createHarness({
+			askForDeleteNote: false,
+		});
 		addFile("Monthly/1403-01.md");
 		trashFile.mockRejectedValueOnce(new Error("boom"));
 
 		await service.deleteMonthlyNote(1403, 1);
 
 		expect(noticeMock).toHaveBeenCalledWith("Failed to delete the monthly note.");
-		expect(plugin.refreshViews).not.toHaveBeenCalled();
+		expect(refreshViews).not.toHaveBeenCalled();
 	});
 });
 
