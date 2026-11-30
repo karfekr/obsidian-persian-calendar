@@ -25,6 +25,12 @@ export default class Suggestion extends EditorSuggest<string> {
 			return;
 		}
 
+		if (value.startsWith("{{") && value.endsWith("}}")) {
+			const placeholder = container.createEl("bdi", { text: value });
+			placeholder.dir = "ltr";
+			return;
+		}
+
 		container.createDiv({
 			text: value,
 		});
