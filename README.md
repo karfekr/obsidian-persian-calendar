@@ -133,9 +133,9 @@ Type `{{` for suggestions. Add placeholders to a template under **Calendar Note 
 <div dir="ltr">
 
 ```text
-{{تاریخ شمسی یادداشت}}
-{{روز هفته یادداشت}}
-{{مناسبت یادداشت}}
+{{note:jYYYY-jMM-jDD}}
+{{note:DDDD}}
+{{note:events}}
 ```
 
 </div>
@@ -149,35 +149,35 @@ Type `{{` for suggestions. Add placeholders to a template under **Calendar Note 
 <details>
 <summary>Placeholder reference</summary>
 
-Choose keys for the note's date or period, or use the current-date keys to capture today's values when you replace them. Elapsed and remaining days use the note's date when it can be resolved and today's date otherwise.
+Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the current date and time, or `{{HH:mm:ss}}` for current Tehran time.
 
 #### Daily Note Placeholders
 
-`{{تاریخ شمسی یادداشت}}`, `{{تاریخ میلادی یادداشت}}`, `{{تاریخ قمری یادداشت}}`, `{{روز هفته یادداشت}}`, `{{روز ماه یادداشت}}`, `{{مناسبت یادداشت}}`
+`{{note:jYYYY-jMM-jDD}}`, `{{note:YYYY-MM-DD}}`, `{{note:iYYYY-iMM-iDD}}`, `{{note:DDDD}}`, `{{note:jD}}`, `{{note:events}}`
 
 #### Weekly Placeholders
 
-`{{هفته یادداشت}}`, `{{شماره هفته یادداشت}}`, `{{اول هفته}}`, `{{آخر هفته}}`
+`{{note:week.id}}`, `{{note:w}}`, `{{note:week.start:YYYY-MM-DD}}`, `{{note:week.end:YYYY-MM-DD}}`
 
 #### Monthly Placeholders
 
-`{{ماه یادداشت}}`, `{{نام ماه یادداشت}}`, `{{اول ماه}}`, `{{آخر ماه}}`
+`{{note:jYYYY-jMM}}`, `{{note:jMMMM}}`, `{{note:month.start:YYYY-MM-DD}}`, `{{note:month.end:YYYY-MM-DD}}`
 
 #### Seasonal Placeholders
 
-`{{فصل یادداشت}}`, `{{نام فصل یادداشت}}`, `{{اول فصل}}`, `{{آخر فصل}}`
+`{{note:jYYYY-[S]jQ}}`, `{{note:jQQQQ}}`, `{{note:season.start:YYYY-MM-DD}}`, `{{note:season.end:YYYY-MM-DD}}`
 
 #### Yearly Placeholders
 
-`{{سال یادداشت}}`, `{{اول سال}}`, `{{آخر سال}}`
-
-#### Current Time Placeholders
-
-`{{تاریخ شمسی جاری}}`, `{{تاریخ میلادی جاری}}`, `{{تاریخ قمری جاری}}`, `{{روز هفته جاری}}`, `{{روز ماه جاری}}`, `{{هفته جاری}}`, `{{شماره هفته جاری}}`, `{{نام ماه جاری}}`, `{{ماه جاری}}`, `{{نام فصل جاری}}`, `{{فصل جاری}}`, `{{سال جاری}}`, `{{مناسبت جاری}}`
+`{{note:jYYYY}}`, `{{note:year.start:YYYY-MM-DD}}`, `{{note:year.end:YYYY-MM-DD}}`
 
 #### Elapsed and Remaining Days
 
-`{{روزهای گذشته سال}}`, `{{روزهای باقیمانده سال}}`, `{{روزهای گذشته فصل}}`, `{{روزهای باقیمانده فصل}}`, `{{روزهای گذشته ماه}}`, `{{روزهای باقیمانده ماه}}`
+`{{note:year.elapsed}}`, `{{note:year.remaining}}`, `{{note:season.elapsed}}`, `{{note:season.remaining}}`, `{{note:month.elapsed}}`, `{{note:month.remaining}}`
+
+#### Current Date & Time
+
+`{{now:jYYYY-jMM-jDD}}`, `{{now:YYYY-MM-DD}}`, `{{now:iYYYY-iMM-iDD}}`, `{{now:DDDD}}`, `{{now:events}}`, `{{HH:mm:ss}}`, `{{HH:mm}}`
 
 </details>
 

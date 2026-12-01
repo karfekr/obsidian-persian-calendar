@@ -41,14 +41,6 @@
 					"en": "En"
 				}
 			},
-			"placeholderFormat": {
-				"name": "Date format for natural dates and placeholders",
-				"desc": "Controls date output for natural dates and placeholders. Daily note filenames are configured separately under naming.",
-				"options": {
-					"jalali": "Jalali",
-					"gregorian": "Gregorian"
-				}
-			},
 			"askBeforeCreate": {
 				"name": "Confirm Before Creating Notes",
 				"desc": "Show a confirmation dialog before creating a note."

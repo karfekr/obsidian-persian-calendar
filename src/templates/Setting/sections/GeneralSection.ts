@@ -19,18 +19,6 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					},
 				},
 				{
-					name: t("setting.general.placeholderFormat.name"),
-					desc: t("setting.general.placeholderFormat.desc"),
-					control: {
-						type: "dropdown",
-						key: "dateFormat",
-						options: {
-							jalali: t("setting.general.placeholderFormat.options.jalali"),
-							gregorian: t("setting.general.placeholderFormat.options.gregorian"),
-						},
-					},
-				},
-				{
 					name: t("setting.general.askBeforeCreate.name"),
 					desc: t("setting.general.askBeforeCreate.desc"),
 					control: { type: "toggle", key: "askForCreateNote" },

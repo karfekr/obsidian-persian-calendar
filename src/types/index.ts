@@ -107,6 +107,8 @@ export type TSetting = {
 	lastSeenVersion?: string;
 	legacyPathPatternsMigrated?: boolean;
 	bracketedPathPatternsMigrated?: boolean;
+	legacyPlaceholdersMigrationSeen?: boolean;
+	legacyPlaceholdersMigrated?: boolean;
 	language: TLocale;
 	liveExpressionNumeralLanguage: TLiveExpressionNumeralLanguage;
 	liveExpressionOutputLanguage: TLocale;
@@ -199,7 +201,7 @@ export type TSocialLink = {
 	icon: string;
 };
 
-export type TCalendarFamily = "gregorian" | "jalali" | "between";
+export type TCalendarFamily = "gregorian" | "jalali" | "hijri" | "between";
 
 export type TDateEngineContext = {
 	gy?: number;
@@ -208,10 +210,16 @@ export type TDateEngineContext = {
 	jy?: number;
 	jm?: number;
 	jd?: number;
+	hy?: number;
+	hm?: number;
+	hd?: number;
 	week?: number;
 	season?: number;
 	quarter?: number;
 	dow?: number;
+	hour?: number;
+	minute?: number;
+	second?: number;
 };
 
 export type TTokenField = keyof TDateEngineContext;
@@ -220,7 +228,7 @@ export type TTokenDefinition = {
 	token: string;
 	family: TCalendarFamily;
 	field: TTokenField;
-	format: (ctx: TDateEngineContext) => string | null;
+	format: (ctx: TDateEngineContext, locale?: TLocale) => string | null;
 	regexFragment: (locale: TLocale) => string;
 	parseValue: (raw: string) => number | null;
 };
