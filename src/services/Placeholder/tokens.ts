@@ -1,23 +1,7 @@
-import { HIJRI_MONTHS_NAME, WEEKDAYS_NAME } from "src/constants";
+import { HIJRI_MONTHS_NAME } from "src/constants";
 import type { TDateEngineContext, TLocale, TTokenDefinition } from "src/types";
 import { defaultTokenRegistry, TokenRegistry, tokenize } from "src/utils/dateEngine";
 import { createNameToken, createNumericToken } from "src/utils/dateEngine/tokens/tokenFactories";
-
-const extraWeekdayTokens: TTokenDefinition[] = [
-	createNameToken({
-		token: "dddd",
-		family: "gregorian",
-		field: "dow",
-		namesByLocale: WEEKDAYS_NAME,
-	}),
-	createNameToken({
-		token: "ddd",
-		family: "gregorian",
-		field: "dow",
-		namesByLocale: WEEKDAYS_NAME,
-		abbreviate: true,
-	}),
-];
 
 const hijriTokens: TTokenDefinition[] = [
 	createNumericToken({ token: "iYYYY", family: "hijri", field: "hy", digits: 4, pad: true }),
@@ -107,12 +91,7 @@ export const timeTokens: TTokenDefinition[] = [
 function createPlaceholderTokenRegistry(): TokenRegistry {
 	const registry = new TokenRegistry();
 
-	for (const definition of [
-		...defaultTokenRegistry.all(),
-		...extraWeekdayTokens,
-		...hijriTokens,
-		...timeTokens,
-	]) {
+	for (const definition of [...defaultTokenRegistry.all(), ...hijriTokens, ...timeTokens]) {
 		registry.register(definition);
 	}
 

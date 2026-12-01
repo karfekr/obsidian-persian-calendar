@@ -151,7 +151,7 @@ pc-links:
 <details>
 <summary>فهرست عبارت‌های معنادار</summary>
 
-از <code dir="ltr">{{note:FORMAT}}</code> برای تاریخ یا دورهٔ یادداشت، از <code dir="ltr">{{now:FORMAT}}</code> برای تاریخ و زمان جاری و از <code dir="ltr">{{HH:mm:ss}}</code> برای ساعت جاری تهران استفاده کنید. عبارت‌های استاندارد Daily Notes ابسیدین (<code dir="ltr">{{date}}</code>، <code dir="ltr">{{date:FORMAT}}</code>، <code dir="ltr">{{time}}</code>، <code dir="ltr">{{time:FORMAT}}</code> و <code dir="ltr">{{title}}</code>) نیز پشتیبانی می‌شوند.
+از <code dir="ltr">{{note:FORMAT}}</code> برای تاریخ یا دورهٔ یادداشت، از <code dir="ltr">{{now:FORMAT}}</code> برای تاریخ و زمان جاری و از <code dir="ltr">{{HH:mm:ss}}</code> برای ساعت جاری تهران استفاده کنید.
 
 #### عبارات وابسته به روزنوشت
 
@@ -177,9 +177,9 @@ pc-links:
 
 <code dir="ltr">{{note:year.elapsed}}</code>، <code dir="ltr">{{note:year.remaining}}</code>، <code dir="ltr">{{note:season.elapsed}}</code>، <code dir="ltr">{{note:season.remaining}}</code>، <code dir="ltr">{{note:month.elapsed}}</code>، <code dir="ltr">{{note:month.remaining}}</code>
 
-#### تاریخ و زمان جاری و سازگار با Daily Notes
+#### تاریخ و زمان جاری
 
-<code dir="ltr">{{now:jYYYY-jMM-jDD}}</code>، <code dir="ltr">{{now:YYYY-MM-DD}}</code>، <code dir="ltr">{{now:iYYYY-iMM-iDD}}</code>، <code dir="ltr">{{now:DDDD}}</code>، <code dir="ltr">{{now:events}}</code>، <code dir="ltr">{{HH:mm:ss}}</code>، <code dir="ltr">{{HH:mm}}</code>، <code dir="ltr">{{date}}</code>، <code dir="ltr">{{date:dddd}}</code>، <code dir="ltr">{{time}}</code>، <code dir="ltr">{{title}}</code>
+<code dir="ltr">{{now:jYYYY-jMM-jDD}}</code>، <code dir="ltr">{{now:YYYY-MM-DD}}</code>، <code dir="ltr">{{now:iYYYY-iMM-iDD}}</code>، <code dir="ltr">{{now:DDDD}}</code>، <code dir="ltr">{{now:events}}</code>، <code dir="ltr">{{HH:mm:ss}}</code>، <code dir="ltr">{{HH:mm}}</code>
 
 </details>
 

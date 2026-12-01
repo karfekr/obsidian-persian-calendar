@@ -46,10 +46,4 @@ export const PLACEHOLDER_SUGGESTIONS: readonly string[] = [
 	"{{now:events}}",
 	"{{HH:mm:ss}}",
 	"{{HH:mm}}",
-
-	// Obsidian Daily Notes compatible placeholders
-	"{{date}}",
-	"{{date:dddd}}",
-	"{{time}}",
-	"{{title}}",
 ];

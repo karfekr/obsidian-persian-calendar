@@ -219,23 +219,13 @@ export default class Placeholder {
 
 		const monthMatch = extractMonthFormat(fileName);
 		if (monthMatch) {
-			const isJalali =
-				monthMatch.year >= 1200 && monthMatch.year < 1700
-					? true
-					: monthMatch.year >= 1800 && monthMatch.year <= 2200
-						? false
-						: this.plugin.setting.dateFormat === "jalali";
+			const isJalali = this.plugin.setting.monthlyNoteNaming === "jalali";
 			return { type: "monthly", year: monthMatch.year, month: monthMatch.month, isJalali };
 		}
 
 		const yearMatch = extractYearFormat(fileName);
 		if (yearMatch !== null) {
-			const isJalali =
-				yearMatch >= 1200 && yearMatch < 1700
-					? true
-					: yearMatch >= 1800 && yearMatch <= 2200
-						? false
-						: this.plugin.setting.dateFormat === "jalali";
+			const isJalali = this.plugin.setting.yearlyNoteNaming === "jalali";
 			return { type: "yearly", year: yearMatch, isJalali };
 		}
 
@@ -536,42 +526,6 @@ export default class Placeholder {
 				notePeriod,
 				locale,
 			);
-		}
-
-		// Obsidian Daily Notes / Core Templates compatibility: {{date}} and {{date:FORMAT}}
-		if (expression === "date") {
-			const date = context.fileDate ?? context.currentDate;
-			const format = this.plugin.setting.dailyNoteFormat || DEFAULT_BOUNDARY_FORMAT;
-			return formatPlaceholderPattern(format, this.buildDateEngineContext(date, time), locale);
-		}
-		if (expression.startsWith("date:")) {
-			const format = expression.slice(5).trim();
-			if (!format) return null;
-			const date = context.fileDate ?? context.currentDate;
-			return formatPlaceholderPattern(format, this.buildDateEngineContext(date, time), locale);
-		}
-
-		// Obsidian Daily Notes / Core Templates compatibility: {{time}} and {{time:FORMAT}}
-		if (expression === "time") {
-			return formatPlaceholderPattern(
-				"HH:mm",
-				this.buildDateEngineContext(context.currentDate, time),
-				locale,
-			);
-		}
-		if (expression.startsWith("time:")) {
-			const format = expression.slice(5).trim();
-			if (!format) return null;
-			return formatPlaceholderPattern(
-				format,
-				this.buildDateEngineContext(context.currentDate, time),
-				locale,
-			);
-		}
-
-		// Obsidian Core Templates compatibility: {{title}}
-		if (expression === "title") {
-			return context.fileName || null;
 		}
 
 		// Bare time-only expressions (always evaluated against current Tehran time), e.g. {{HH:mm:ss}}

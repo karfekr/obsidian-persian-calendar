@@ -278,42 +278,40 @@ describe("Token-based placeholders ({{note:...}} and {{now:...}})", () => {
 	});
 });
 
-describe("Issue #130: Obsidian Daily Notes compatible placeholders", () => {
-	it("supports {{date}}, {{date:dddd}}, {{date:FORMAT}}, {{time}}, {{time:FORMAT}}, and {{title}}", () => {
+describe("Periodic note naming settings & Daily Notes isolation", () => {
+	it("uses monthlyNoteNaming and yearlyNoteNaming settings for monthly/yearly notes", () => {
+		const { placeholder } = createMockPlugin({
+			language: "en",
+			monthlyNoteNaming: "gregorian",
+			yearlyNoteNaming: "gregorian",
+		});
+
+		const monthlyFile = { path: "Journal/2024/Monthly/2024-11.md", basename: "2024-11" } as TFile;
+		expect(
+			placeholder.processPlaceholders(
+				monthlyFile,
+				"{{note:YYYY-MM}} | {{note:MMMM}} | {{note:month.start:YYYY-MM-DD}} | {{note:month.end:YYYY-MM-DD}}",
+			),
+		).toBe("2024-11 | November | 2024-11-01 | 2024-11-30");
+
+		const yearlyFile = { path: "Journal/2024/2024.md", basename: "2024" } as TFile;
+		expect(
+			placeholder.processPlaceholders(
+				yearlyFile,
+				"{{note:YYYY}} | {{note:year.start:YYYY-MM-DD}} | {{note:year.end:YYYY-MM-DD}}",
+			),
+		).toBe("2024 | 2024-01-01 | 2024-12-31");
+	});
+
+	it("leaves Obsidian core Daily Notes placeholders untouched", () => {
 		const { placeholder } = createMockPlugin({
 			language: "en",
 			dailyNoteFormat: "YYYY-MM-DD",
 		});
 
-		// 2024-11-05 is Tuesday (1403-08-15)
-		const noteFile = {
-			path: "2024-11-05.md",
-			basename: "2024-11-05",
-		} as TFile;
-
-		const result = placeholder.processPlaceholders(
-			noteFile,
-			"{{date}} | {{date:dddd}} | {{date:ddd}} | {{date:jYYYY/jMM/jDD}} | {{time}} | {{time:HH:mm:ss}} | {{title}}",
-		);
-
-		const parts = result.split(" | ");
-		expect(parts[0]).toBe("2024-11-05");
-		expect(parts[1]).toBe("Tuesday");
-		expect(parts[2]).toBe("Tue");
-		expect(parts[3]).toBe("1403/08/15");
-		expect(parts[4]).toMatch(/^\d{2}:\d{2}$/);
-		expect(parts[5]).toMatch(/^\d{2}:\d{2}:\d{2}$/);
-		expect(parts[6]).toBe("2024-11-05");
-	});
-
-	it("renders {{date:dddd}} in Persian when plugin language is fa", () => {
-		const { placeholder } = createMockPlugin({
-			language: "fa",
-			dailyNoteFormat: "YYYY-MM-DD",
-		});
-
 		const noteFile = { path: "2024-11-05.md", basename: "2024-11-05" } as TFile;
-		expect(placeholder.processPlaceholders(noteFile, "{{date:dddd}}")).toBe("سه‌شنبه");
+		const input = "{{date}} | {{date:dddd}} | {{time}} | {{time:HH:mm:ss}} | {{title}}";
+		expect(placeholder.processPlaceholders(noteFile, input)).toBe(input);
 	});
 });
 
@@ -325,18 +323,19 @@ describe("Autocomplete suggestions & settings cleanup", () => {
 		expect(keys).toContain("{{note:jYYYY-jMM-jDD}}");
 		expect(keys).toContain("{{note:week.start:YYYY-MM-DD}}");
 		expect(keys).toContain("{{HH:mm:ss}}");
-		expect(keys).toContain("{{date:dddd}}");
-		expect(keys).toContain("{{time}}");
 
-		// Legacy Persian placeholders must NOT appear in autocomplete
+		// Legacy Persian placeholders and Daily Notes core placeholders must NOT appear in autocomplete
 		expect(keys).not.toContain("{{تاریخ شمسی یادداشت}}");
 		expect(keys).not.toContain("{{اول هفته}}");
 		expect(keys).not.toContain("{{روزهای گذشته سال}}");
+		expect(keys).not.toContain("{{date}}");
+		expect(keys).not.toContain("{{date:dddd}}");
+		expect(keys).not.toContain("{{time}}");
 
 		// Case-insensitive filtering via provider
 		const provider = placeholder.toProvider();
 		expect(provider.getSuggestions("jyyyy")).toContain("{{note:jYYYY-jMM-jDD}}");
-		expect(provider.getSuggestions("date:dddd")).toEqual(["{{date:dddd}}"]);
+		expect(provider.getSuggestions("week.start")).toEqual(["{{note:week.start:YYYY-MM-DD}}"]);
 	});
 
 	it("removes the placeholderFormat (dateFormat) setting from General settings UI", () => {

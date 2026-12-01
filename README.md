@@ -149,7 +149,7 @@ Type `{{` for suggestions. Add placeholders to a template under **Calendar Note 
 <details>
 <summary>Placeholder reference</summary>
 
-Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the current date and time, or `{{HH:mm:ss}}` for current Tehran time. Standard Obsidian Daily Notes placeholders (`{{date}}`, `{{date:FORMAT}}`, `{{time}}`, `{{time:FORMAT}}`, `{{title}}`) are also supported.
+Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the current date and time, or `{{HH:mm:ss}}` for current Tehran time.
 
 #### Daily Note Placeholders
 
@@ -175,9 +175,9 @@ Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the cu
 
 `{{note:year.elapsed}}`, `{{note:year.remaining}}`, `{{note:season.elapsed}}`, `{{note:season.remaining}}`, `{{note:month.elapsed}}`, `{{note:month.remaining}}`
 
-#### Current Date, Time & Daily Notes Compatible
+#### Current Date & Time
 
-`{{now:jYYYY-jMM-jDD}}`, `{{now:YYYY-MM-DD}}`, `{{now:iYYYY-iMM-iDD}}`, `{{now:DDDD}}`, `{{now:events}}`, `{{HH:mm:ss}}`, `{{HH:mm}}`, `{{date}}`, `{{date:dddd}}`, `{{time}}`, `{{title}}`
+`{{now:jYYYY-jMM-jDD}}`, `{{now:YYYY-MM-DD}}`, `{{now:iYYYY-iMM-iDD}}`, `{{now:DDDD}}`, `{{now:events}}`, `{{HH:mm:ss}}`, `{{HH:mm}}`
 
 </details>
 
