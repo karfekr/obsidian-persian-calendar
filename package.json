@@ -62,7 +62,7 @@
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
 		"iran-estehlal": "^1.0.1",
-		"persian-holidays": "^1.6.1"
+		"persian-holidays": "^1.7.0"
 	},
 	"devDependencies": {
 		"@codemirror/state": "6.7.6",

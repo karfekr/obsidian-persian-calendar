@@ -192,8 +192,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       persian-holidays:
-        specifier: ^1.6.1
-        version: 1.6.1
+        specifier: ^1.7.0
+        version: 1.7.0
     devDependencies:
       '@codemirror/state':
         specifier: 6.7.6
@@ -1662,8 +1662,8 @@ packages:
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
 
-  persian-holidays@1.6.1:
-    resolution: {integrity: sha512-87Vs4x/VdIG/VAa6lUh/2mjYloOlO4rDIFLJQVKuhrghQ2vX1ZlKxgUYK6zDf4tPLNVW0EokNdBK35xIQGHQtg==}
+  persian-holidays@1.7.0:
+    resolution: {integrity: sha512-AWkdsFpo1TRPv4N+RW544MkIEu85VVleJUh5RVE9E7+RgU94dNRWmN4tNwPWb5pyT9x0PEA1raMp3aeVCjqI+Q==}
     engines: {node: '>=18.0.0'}
 
   picocolors@1.1.1:
@@ -3564,7 +3564,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  persian-holidays@1.6.1: {}
+  persian-holidays@1.7.0: {}
 
   picocolors@1.1.1: {}
 

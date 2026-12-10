@@ -3,5 +3,5 @@ allowBuilds:
   simple-git-hooks: true
 
 minimumReleaseAgeExclude:
-  - persian-holidays@1.6.1
+  - persian-holidays@1.7.0
   - iran-estehlal@1.0.1
