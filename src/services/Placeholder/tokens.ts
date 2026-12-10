@@ -88,69 +88,39 @@ export const timeTokens: TTokenDefinition[] = [
 	},
 ];
 
-function createPlaceholderTokenRegistry(): TokenRegistry {
+function createTokenRegistry(definitions: TTokenDefinition[]): TokenRegistry {
 	const registry = new TokenRegistry();
 
-	for (const definition of [...defaultTokenRegistry.all(), ...hijriTokens, ...timeTokens]) {
+	for (const definition of definitions) {
 		registry.register(definition);
 	}
 
 	return registry;
 }
 
-function createTimeOnlyTokenRegistry(): TokenRegistry {
-	const registry = new TokenRegistry();
+export const placeholderTokenRegistry = createTokenRegistry([
+	...defaultTokenRegistry.all(),
+	...hijriTokens,
+	...timeTokens,
+]);
+export const timeOnlyTokenRegistry = createTokenRegistry(timeTokens);
 
-	for (const definition of timeTokens) {
-		registry.register(definition);
-	}
-
-	return registry;
-}
-
-export const placeholderTokenRegistry = createPlaceholderTokenRegistry();
-export const timeOnlyTokenRegistry = createTimeOnlyTokenRegistry();
-
-export function formatPlaceholderPattern(
+function formatPatternWithRegistry(
 	pattern: string,
+	registry: TokenRegistry,
 	context: TDateEngineContext,
-	locale: TLocale = "en",
+	locale: TLocale,
+	rejectUnescapedLetters: boolean,
 ): string | null {
 	if (!pattern.trim()) return null;
 
-	const segments = tokenize(pattern, placeholderTokenRegistry, "standard");
+	const segments = tokenize(pattern, registry, "standard");
 	let hasToken = false;
 	let result = "";
 
 	for (const segment of segments) {
 		if (segment.type === "literal") {
-			result += segment.value;
-			continue;
-		}
-
-		hasToken = true;
-		const value = segment.token.format(context, locale);
-		if (value === null) return null;
-		result += value;
-	}
-
-	return hasToken ? result : null;
-}
-
-export function formatTimeOnlyPattern(
-	pattern: string,
-	context: TDateEngineContext,
-	locale: TLocale = "en",
-): string | null {
-	if (!pattern.trim()) return null;
-
-	const segments = tokenize(pattern, timeOnlyTokenRegistry, "standard");
-	let hasToken = false;
-	let result = "";
-
-	for (const segment of segments) {
-		if (segment.type === "literal") {
-			if (!segment.escaped && /[A-Za-z]/.test(segment.value)) {
+			if (rejectUnescapedLetters && !segment.escaped && /[A-Za-z]/.test(segment.value)) {
 				return null;
 			}
 			result += segment.value;
@@ -164,4 +134,20 @@ export function formatTimeOnlyPattern(
 	}
 
 	return hasToken ? result : null;
+}
+
+export function formatPlaceholderPattern(
+	pattern: string,
+	context: TDateEngineContext,
+	locale: TLocale = "en",
+): string | null {
+	return formatPatternWithRegistry(pattern, placeholderTokenRegistry, context, locale, false);
+}
+
+export function formatTimeOnlyPattern(
+	pattern: string,
+	context: TDateEngineContext,
+	locale: TLocale = "en",
+): string | null {
+	return formatPatternWithRegistry(pattern, timeOnlyTokenRegistry, context, locale, true);
 }

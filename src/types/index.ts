@@ -267,30 +267,6 @@ export type TWeekCalculator = {
 	getEndOfWeek(jYear: number, jWeekNumber: number, weekStart?: TWeekStart): TJalali & TGregorian;
 };
 
-export type TToken =
-	| "YYYY"
-	| "YY"
-	| "jYYYY"
-	| "jYY"
-	| "jQQQQ"
-	| "jQQ"
-	| "jQ"
-	| "MMMM"
-	| "MMM"
-	| "MM"
-	| "M"
-	| "jMMMM"
-	| "jMMM"
-	| "jMM"
-	| "jM"
-	| "DDDD"
-	| "DD"
-	| "D"
-	| "jDD"
-	| "jD"
-	| "ww"
-	| "w";
-
 export type TOpenNoteMode = "current" | "tab" | "split-horizontal" | "split-vertical";
 
 export type TNoteNavTarget =
