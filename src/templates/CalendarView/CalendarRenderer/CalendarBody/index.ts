@@ -7,13 +7,9 @@ import type { NoteService } from "src/services";
 import type CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TCustomEvent, TLocale, TSetting } from "src/types";
 import { jalaliToSeason } from "src/utils/dateUtils";
-import {
-	formatCalendarNumber,
-	formatWeekLabel,
-	resolvePrimaryCalendar,
-} from "src/utils/calendarLayout";
+import { formatWeekLabel, resolvePrimaryCalendar } from "src/utils/calendarLayout";
 import { dateToEvents } from "src/utils/eventUtils";
-import { toArNumber } from "src/utils/formatters";
+import { toFaNumber } from "src/utils/formatters";
 
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
@@ -240,9 +236,7 @@ export default class CalendarBodyRender {
 
 			const persianDateEl = dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
-				text: isGregorianPrimary
-					? String(cell.gregorian.gd)
-					: formatCalendarNumber(cell.jd, this.setting.language),
+				text: isGregorianPrimary ? String(cell.gregorian.gd) : toFaNumber(cell.jd),
 			});
 
 			if (!cell.isInCurrentMonth) {
@@ -267,9 +261,7 @@ export default class CalendarBodyRender {
 
 					dayEl.createDiv({
 						cls,
-						text: isGregorianPrimary
-							? formatCalendarNumber(cell.jd, this.setting.language)
-							: cell.gregorian.gd.toString(),
+						text: isGregorianPrimary ? toFaNumber(cell.jd) : cell.gregorian.gd.toString(),
 					});
 				}
 
@@ -280,7 +272,7 @@ export default class CalendarBodyRender {
 
 					dayEl.createDiv({
 						cls,
-						text: toArNumber(cell.hijri.hd),
+						text: toFaNumber(cell.hijri.hd),
 					});
 				}
 			}

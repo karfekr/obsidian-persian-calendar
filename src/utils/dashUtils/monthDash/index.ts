@@ -18,7 +18,7 @@ import {
 	extractMonthFormat,
 	isDayFormat,
 	isMonthFormat,
-	toArNumber,
+	toFaNumber,
 	toMonthFormat,
 } from "src/utils/formatters";
 
@@ -143,13 +143,13 @@ export function jalaliMonthToRangeDash(
 		const { firstDay, lastDay } = jalaliMonthToHijriRange(jy, jm, { base: hijriBase });
 
 		first = {
-			year: local === "fa" ? toArNumber(firstDay.hy) : firstDay.hy,
+			year: local === "fa" ? toFaNumber(firstDay.hy) : firstDay.hy,
 			month: firstDay.hm,
 			monthName: HIJRI_MONTHS_NAME[local][firstDay.hm],
 		};
 
 		last = {
-			year: local === "fa" ? toArNumber(firstDay.hy) : firstDay.hy,
+			year: local === "fa" ? toFaNumber(firstDay.hy) : firstDay.hy,
 			month: lastDay.hm,
 			monthName: HIJRI_MONTHS_NAME[local][lastDay.hm],
 		};

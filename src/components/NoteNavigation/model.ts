@@ -1,10 +1,16 @@
 import type { CalendarDate } from "@internationalized/date";
-import { JALALI_MONTHS_NAME, SEASONS_NAME, WEEKDAYS_NAME } from "src/constants";
+import {
+	GREGORIAN_MONTHS_NAME,
+	JALALI_MONTHS_NAME,
+	SEASONS_NAME,
+	WEEKDAYS_NAME,
+} from "src/constants";
 import type {
 	TJalali,
 	TLocale,
 	TNoteNavTarget,
 	TPeriodicNoteInfo,
+	TPrimaryCalendar,
 	TWeekCalculationMode,
 } from "src/types";
 import {
@@ -48,14 +54,20 @@ function formatDay({ jm, jd }: TJalali, locale: TLocale): string {
 	return `${formatNum(jd, locale)} ${JALALI_MONTHS_NAME[locale][jm]}`;
 }
 
+function formatGregorianDay(date: CalendarDate, locale: TLocale): string {
+	return `${formatNum(date.day, locale)} ${GREGORIAN_MONTHS_NAME[locale][date.month]}`;
+}
+
 export function buildNoteNavigationModel(
 	info: TPeriodicNoteInfo,
 	weekCalculation: TWeekCalculationMode,
 	today: CalendarDate,
 	locale: TLocale = "fa",
+	primaryCalendar: TPrimaryCalendar = "jalali",
 ): TNoteNavModel {
 	const todayJalali = dateToJalali(today);
 	const isFa = locale === "fa";
+	const isGregorian = primaryCalendar === "gregorian";
 	const common = {
 		mode: info.type,
 		locale,
@@ -75,23 +87,25 @@ export function buildNoteNavigationModel(
 
 		const jp = dateToJalali(prevDate);
 		const jn = dateToJalali(nextDate);
+		const dayLabel = (date: CalendarDate, jalali: TJalali) =>
+			isGregorian ? formatGregorianDay(date, locale) : formatDay(jalali, locale);
 
 		return {
 			...common,
-			year: formatNum(jy, locale),
+			year: formatNum(isGregorian ? selectedDate.year : jy, locale),
 			isCurrent: selectedDate.compare(today) === 0,
 			noteTypeLabel: isFa ? "روزنوشت" : "Daily Note",
 			currentButtonLabel: isFa ? "امروز" : "Today",
 			todayTarget: { mode: "daily", ...todayJalali },
 			prev: {
 				kicker: weekday(prevDate),
-				main: formatDay(jp, locale),
+				main: dayLabel(prevDate, jp),
 				target: { mode: "daily", ...jp },
 			},
-			center: { kicker: weekday(selectedDate), main: formatDay(info, locale) },
+			center: { kicker: weekday(selectedDate), main: dayLabel(selectedDate, info) },
 			next: {
 				kicker: weekday(nextDate),
-				main: formatDay(jn, locale),
+				main: dayLabel(nextDate, jn),
 				target: { mode: "daily", ...jn },
 			},
 		};
@@ -109,14 +123,25 @@ export function buildNoteNavigationModel(
 		const nextWeek = calculator.getWeekNumber(addCalendarDays(weekEndDate, 7));
 		const jalaliWeeks = weekCalculation.startsWith("jalali-");
 		const weekLabel = (number: number) => (isFa ? `هفته ${toFaNumber(number)}` : `Week ${number}`);
-		const endLabel = formatDay(weekEnd, locale);
-		const startLabel =
-			weekStart.jm === weekEnd.jm ? formatNum(weekStart.jd, locale) : formatDay(weekStart, locale);
-		const separator = isFa ? " تا " : weekStart.jm === weekEnd.jm ? "–" : " – ";
+		const endLabel = isGregorian
+			? formatGregorianDay(weekEndDate, locale)
+			: formatDay(weekEnd, locale);
+		const sameMonth = isGregorian
+			? weekStartDate.month === weekEndDate.month
+			: weekStart.jm === weekEnd.jm;
+		const startLabel = sameMonth
+			? formatNum(isGregorian ? weekStartDate.day : weekStart.jd, locale)
+			: isGregorian
+				? formatGregorianDay(weekStartDate, locale)
+				: formatDay(weekStart, locale);
+		const separator = isFa ? " تا " : sameMonth ? "–" : " – ";
 
 		return {
 			...common,
-			year: formatNum(jalaliWeeks ? weekYear : weekStart.jy, locale),
+			year: formatNum(
+				isGregorian ? weekStartDate.year : jalaliWeeks ? weekYear : weekStart.jy,
+				locale,
+			),
 			isCurrent: weekYear === todayWeek.jy && weekNumber === todayWeek.weekNumber,
 			noteTypeLabel: isFa ? "هفته‌نوشت" : "Weekly Note",
 			currentButtonLabel: isFa ? "این هفته" : "This Week",

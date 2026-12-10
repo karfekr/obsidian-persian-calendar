@@ -28,3 +28,20 @@ export function formatCalendarNumber(value: number | string, locale: TLocale): s
 export function formatWeekLabel(weekNumber: number, locale: TLocale): string {
 	return locale === "fa" ? toFaNumber(weekNumber) : `W${weekNumber}`;
 }
+
+/**
+ * Direction of the in-note navigation bar.
+ * An explicit "ltr"/"rtl" setting wins; otherwise a Gregorian primary calendar is always
+ * left-to-right and a Jalali primary calendar follows the plugin language.
+ */
+export function resolveNoteNavDirection(
+	setting: Pick<TSetting, "calendarDirection" | "language" | "primaryCalendar">,
+): TDirection {
+	if (setting.calendarDirection === "ltr" || setting.calendarDirection === "rtl") {
+		return setting.calendarDirection;
+	}
+
+	if (setting.primaryCalendar === "gregorian") return "ltr";
+
+	return setting.language === "fa" ? "rtl" : "ltr";
+}

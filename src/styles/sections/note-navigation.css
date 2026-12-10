@@ -1,7 +1,6 @@
 .persian-calendar-note-nav {
 	container-name: persian-calendar-note-nav;
 	container-type: inline-size;
-	direction: rtl;
 	flex: 0 0 auto;
 	padding: 10px 16px 6px;
 	width: 100%;
@@ -42,15 +41,10 @@ body:not(.is-mobile) .persian-calendar-note-nav {
 .persian-calendar-note-nav__top-bar {
 	align-items: center;
 	border-bottom: 1px solid var(--background-modifier-border, rgba(255, 255, 255, 0.075));
-	direction: rtl;
 	display: grid;
 	gap: 8px;
 	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	padding-bottom: 10px;
-}
-
-.persian-calendar-note-nav[data-locale="en"] .persian-calendar-note-nav__top-bar {
-	direction: ltr;
 }
 
 .persian-calendar-note-nav__type-badge {
@@ -106,7 +100,6 @@ body:not(.is-mobile) .persian-calendar-note-nav {
 
 .persian-calendar-note-nav__stage {
 	align-items: center;
-	direction: rtl;
 	display: grid;
 	gap: 8px;
 	grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -222,11 +215,6 @@ body:not(.is-mobile) .persian-calendar-note-nav {
 	cursor: default;
 	grid-column: 2;
 	padding: 12px;
-}
-
-.persian-calendar-note-nav[data-locale="en"] .persian-calendar-note-nav__side-text,
-.persian-calendar-note-nav[data-locale="en"] .persian-calendar-note-nav__slot--center {
-	direction: ltr;
 }
 
 .persian-calendar-note-nav__slot--center.is-current {
