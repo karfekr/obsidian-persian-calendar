@@ -90,7 +90,7 @@ export const HIJRI_MONTHS_NAME: Record<TLocale, Record<number, string>> = {
 		9: "رمضان",
 		10: "شوال",
 		11: "ذی‌القعده",
-		12: "ذی‌الحجّه ",
+		12: "ذی‌الحجّه",
 	},
 	en: {
 		1: "Muharram",
