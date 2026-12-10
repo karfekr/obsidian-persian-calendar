@@ -96,8 +96,7 @@ export default class CalendarBodyRender {
 
 		setIcon(weekHeader, "refresh-ccw");
 
-		const iconEl = weekHeader.querySelector("svg");
-		iconEl?.addEventListener("click", (e) => {
+		weekHeader.addEventListener("click", (e) => {
 			e.stopPropagation();
 			void this.onRefresh();
 			Notice(t("notice.success.refreshView"), getDirection());

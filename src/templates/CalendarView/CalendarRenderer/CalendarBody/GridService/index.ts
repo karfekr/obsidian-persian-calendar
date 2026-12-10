@@ -104,6 +104,7 @@ export default class GridService {
 			totalCells,
 		);
 
+		const today = dateToJalali(todayTehran());
 		const cells: TMonthGridCell[] = [];
 
 		for (let index = 0; index < totalCells; index++) {
@@ -146,7 +147,6 @@ export default class GridService {
 				}
 			}
 
-			const today = dateToJalali(todayTehran());
 			const isToday = isInCurrentMonth && today.jy === jy && today.jm === jm && today.jd === cellJd;
 
 			const row = Math.floor(index / 7);
