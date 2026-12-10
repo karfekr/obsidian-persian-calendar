@@ -1,0 +1,150 @@
+.persian-calendar__placeholder-modal .modal-content {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.persian-calendar__migration-body p {
+	margin: 0 0 0.5rem;
+	line-height: 1.6;
+}
+
+.persian-calendar__migration-deadline {
+	padding: 0.5rem 0.75rem;
+	border-radius: 6px;
+	background-color: var(--background-secondary);
+	border-inline-start: 3px solid var(--interactive-accent);
+	font-weight: 600;
+}
+
+.persian-calendar__migration-hint {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	margin: 0;
+}
+
+.persian-calendar__migration-warning {
+	color: var(--text-warning);
+	font-size: var(--font-ui-small);
+	margin: 0;
+}
+
+.persian-calendar__migration-examples h4,
+.persian-calendar__migration-files h4 {
+	margin: 0.25rem 0 0.5rem;
+	font-size: var(--font-ui-medium);
+}
+
+.persian-calendar__migration-example-list,
+.persian-calendar__migration-file-list {
+	direction: ltr;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.persian-calendar__migration-example-item,
+.persian-calendar__migration-file-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+	padding: 0.4rem 0.6rem;
+	border-radius: 6px;
+	background-color: var(--background-secondary);
+	font-size: var(--font-ui-small);
+}
+
+.persian-calendar__migration-arrow {
+	color: var(--text-muted);
+}
+
+.persian-calendar__deprecation-dismiss {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	cursor: pointer;
+	user-select: none;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	margin-top: 0.25rem;
+}
+
+.persian-calendar__deprecation-checkbox {
+	margin: 0;
+	cursor: pointer;
+}
+
+.persian-calendar__migration-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+	gap: 0.5rem;
+}
+
+.persian-calendar__migration-stat {
+	padding: 0.6rem 0.75rem;
+	border-radius: 6px;
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	text-align: center;
+}
+
+.persian-calendar__migration-stat--error {
+	border-color: var(--text-error);
+}
+
+.persian-calendar__migration-stat-value {
+	font-size: 1.25rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.persian-calendar__migration-stat-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.persian-calendar__migration-file-count {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.persian-calendar__migration-file-item--failed {
+	border-inline-start: 3px solid var(--text-error);
+}
+
+.persian-calendar__migration-file-error {
+	color: var(--text-error);
+	font-size: var(--font-ui-smaller);
+}
+
+.persian-calendar__migration-progress {
+	width: 100%;
+	height: 10px;
+}
+
+.persian-calendar__migration-status {
+	margin: 0;
+}
+
+.persian-calendar__migration-current-file {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+}
+
+.persian-calendar__migration-summary-title {
+	margin: 0;
+}
+
+.persian-calendar__migration-summary-title--partial-failure {
+	color: var(--text-warning);
+}
+
+.persian-calendar__migration-summary-title--failed {
+	color: var(--text-error);
+}

@@ -86,6 +86,9 @@ type LegacyWeekendDays = "thursday-friday" | "friday" | "friday-saturday";
 
 export type RawStoredSettings = Omit<Partial<TSetting>, "weekendDays"> & {
 	weekendDays?: TWeekDays | LegacyWeekendDays;
+	legacyPlaceholdersMigrationSeen?: unknown;
+	legacyPlaceholdersMigrated?: unknown;
+	placeholderDeprecationNoticeSeen?: unknown;
 };
 
 function migrateWeekendDays(rawStoredData: RawStoredSettings, merged: TSetting): TSetting {
@@ -131,7 +134,13 @@ function migrateWeekendDays(rawStoredData: RawStoredSettings, merged: TSetting):
 }
 
 export function applySettingsMigrations(rawStoredData: RawStoredSettings | null): TSetting {
-	const { weekendDays, ...stored } = rawStoredData ?? {};
+	const {
+		weekendDays,
+		legacyPlaceholdersMigrationSeen: _legacySeen,
+		legacyPlaceholdersMigrated: _legacyMigrated,
+		placeholderDeprecationNoticeSeen: _noticeSeen,
+		...stored
+	} = rawStoredData ?? {};
 	let result = {
 		...DEFAULT_SETTING,
 		...stored,
@@ -141,21 +150,12 @@ export function applySettingsMigrations(rawStoredData: RawStoredSettings | null)
 	if (rawStoredData === null) {
 		result.legacyPathPatternsMigrated = true;
 		result.bracketedPathPatternsMigrated = true;
-		result.legacyPlaceholdersMigrationSeen = true;
-		result.legacyPlaceholdersMigrated = true;
+		result.dismissPlaceholderDeprecationNotice = false;
 		return result;
 	}
 
-	if (rawStoredData.legacyPlaceholdersMigrated === true) {
-		result.legacyPlaceholdersMigrationSeen = true;
-		result.legacyPlaceholdersMigrated = true;
-	} else if (rawStoredData.legacyPlaceholdersMigrationSeen !== true) {
-		result.legacyPlaceholdersMigrationSeen = true;
-		result.legacyPlaceholdersMigrated = false;
-	} else {
-		result.legacyPlaceholdersMigrationSeen = true;
-		result.legacyPlaceholdersMigrated = false;
-	}
+	result.dismissPlaceholderDeprecationNotice =
+		rawStoredData.dismissPlaceholderDeprecationNotice === true;
 
 	const storedPathKeys = LEGACY_PATH_KEYS.filter((key) => rawStoredData[key] !== undefined);
 

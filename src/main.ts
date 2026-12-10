@@ -1,7 +1,12 @@
 import type { App, PluginManifest, WorkspaceLeaf } from "obsidian";
 import { Plugin, setIcon } from "obsidian";
 import { setAdapter } from "persian-holidays";
-import { DatePicker, NoteNavigation } from "src/components";
+import {
+	DatePicker,
+	NoteNavigation,
+	PlaceholderDeprecationModal,
+	PlaceholderMigrationModal,
+} from "src/components";
 
 import { DEFAULT_SETTING } from "./constants";
 import { onLocalChange, setLocal, t } from "./languages";
@@ -20,7 +25,6 @@ import {
 	VersionChecker,
 } from "./services";
 import type { RawStoredSettings } from "./services/SettingsMigration";
-import { migrateVaultLegacyPlaceholders } from "./services/Placeholder/migration";
 import CalendarView from "./templates/CalendarView";
 import CalendarSettingTab from "./templates/Setting";
 import type { TCustomEvent, TSetting } from "./types";
@@ -46,7 +50,9 @@ export default class PersianCalendarPlugin extends Plugin {
 	versionChecker!: VersionChecker;
 
 	private apiService!: ApiService;
-	private shouldRunLegacyPlaceholderMigration = false;
+	private hasShownPlaceholderDeprecationModalThisSession = false;
+	private activePlaceholderDeprecationModal: PlaceholderDeprecationModal | null = null;
+	private activePlaceholderMigrationModal: PlaceholderMigrationModal | null = null;
 
 	constructor(app: App, manifest: PluginManifest) {
 		super(app, manifest);
@@ -86,9 +92,11 @@ export default class PersianCalendarPlugin extends Plugin {
 			});
 			this.noteNavigation.refreshAll();
 
-			if (this.shouldRunLegacyPlaceholderMigration) {
-				this.shouldRunLegacyPlaceholderMigration = false;
-				void this.runLegacyPlaceholderMigration();
+			if (
+				!this.setting.dismissPlaceholderDeprecationNotice &&
+				!this.hasShownPlaceholderDeprecationModalThisSession
+			) {
+				this.showPlaceholderDeprecationModal();
 			}
 
 			if (this.app.workspace.getLeavesOfType("persian-calendar").length === 0) {
@@ -231,25 +239,55 @@ export default class PersianCalendarPlugin extends Plugin {
 		});
 	}
 
-	private async runLegacyPlaceholderMigration() {
-		await migrateVaultLegacyPlaceholders(this.app, this.setting.dateFormat);
-		this.setting.legacyPlaceholdersMigrated = true;
-		await this.saveSetting();
+	public showPlaceholderDeprecationModal(): void {
+		if (
+			this.hasShownPlaceholderDeprecationModalThisSession ||
+			this.activePlaceholderDeprecationModal
+		) {
+			return;
+		}
+		this.hasShownPlaceholderDeprecationModalThisSession = true;
+
+		const modal = new PlaceholderDeprecationModal(
+			this.app,
+			this.setting.dateFormat,
+			() => {
+				this.openPlaceholderMigrationModal();
+			},
+			() => {
+				this.setting.dismissPlaceholderDeprecationNotice = true;
+				void this.saveSetting();
+			},
+			() => {
+				this.activePlaceholderDeprecationModal = null;
+			},
+		);
+		this.activePlaceholderDeprecationModal = modal;
+		modal.open();
+	}
+
+	public openPlaceholderMigrationModal(): void {
+		if (this.activePlaceholderMigrationModal) {
+			return;
+		}
+
+		const modal = new PlaceholderMigrationModal(this, () => {
+			this.activePlaceholderMigrationModal = null;
+		});
+		this.activePlaceholderMigrationModal = modal;
+		modal.open();
 	}
 
 	async loadSetting() {
 		const data = (await this.loadData()) as RawStoredSettings | null;
 
-		this.shouldRunLegacyPlaceholderMigration =
-			data?.legacyPlaceholdersMigrationSeen === true && data?.legacyPlaceholdersMigrated !== true;
-
 		this.setting = applySettingsMigrations(data);
 		setLocal(this.setting.language);
 
 		if (
-			data?.legacyPathPatternsMigrated !== true ||
-			data?.bracketedPathPatternsMigrated !== true ||
-			data?.legacyPlaceholdersMigrationSeen !== true
+			data === null ||
+			data.legacyPathPatternsMigrated !== true ||
+			data.bracketedPathPatternsMigrated !== true
 		) {
 			await this.saveSetting();
 		}
@@ -290,6 +328,8 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.activePlaceholderDeprecationModal?.close();
+		this.activePlaceholderMigrationModal?.close();
 		this.periodicLinks?.stop();
 		this.liveExpression.destroy();
 		this.noteNavigation?.destroy();

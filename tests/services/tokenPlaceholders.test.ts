@@ -402,31 +402,41 @@ describe("Legacy placeholder vault migration", () => {
 		expect(files.get("Notes/Plain.md")).toBe("# Just a regular note without placeholders");
 	});
 
-	it("tracks the two-launch migration lifecycle in applySettingsMigrations", () => {
-		// Fresh install: no migration needed
+	it("defaults dismissPlaceholderDeprecationNotice to false and ignores legacy seen flags", () => {
+		// Fresh install: defaults to false (shown until explicitly dismissed)
 		const fresh = applySettingsMigrations(null);
-		expect(fresh.legacyPlaceholdersMigrationSeen).toBe(true);
-		expect(fresh.legacyPlaceholdersMigrated).toBe(true);
+		expect(fresh.dismissPlaceholderDeprecationNotice).toBe(false);
+		expect("legacyPlaceholdersMigrationSeen" in fresh).toBe(false);
+		expect("legacyPlaceholdersMigrated" in fresh).toBe(false);
+		expect("placeholderDeprecationNoticeSeen" in fresh).toBe(false);
 
-		// 1st launch after upgrading from older version: marks seen=true, migrated=false
-		const firstLaunch = applySettingsMigrations({
+		// Existing user upgrading from older version: defaults to false
+		const firstUpgradeLaunch = applySettingsMigrations({
+			dateFormat: "jalali",
 			legacyPathPatternsMigrated: true,
 			bracketedPathPatternsMigrated: true,
 		});
-		expect(firstLaunch.legacyPlaceholdersMigrationSeen).toBe(true);
-		expect(firstLaunch.legacyPlaceholdersMigrated).toBe(false);
+		expect(firstUpgradeLaunch.dismissPlaceholderDeprecationNotice).toBe(false);
+		expect(firstUpgradeLaunch.dateFormat).toBe("jalali");
 
-		// 2nd launch: already seen=true, migrated=false -> ready for main.ts to run vault migration
-		const secondLaunch = applySettingsMigrations(firstLaunch);
-		expect(secondLaunch.legacyPlaceholdersMigrationSeen).toBe(true);
-		expect(secondLaunch.legacyPlaceholdersMigrated).toBe(false);
-
-		// 3rd launch (after main.ts completes migration): stays migrated=true
-		const afterMigration = applySettingsMigrations({
-			...secondLaunch,
-			legacyPlaceholdersMigrated: true,
+		// Previously seen notice (placeholderDeprecationNoticeSeen: true) must NOT suppress reminders
+		const fromPreviouslySeenBuild = applySettingsMigrations({
+			legacyPathPatternsMigrated: true,
+			bracketedPathPatternsMigrated: true,
+			legacyPlaceholdersMigrationSeen: true,
+			legacyPlaceholdersMigrated: false,
+			placeholderDeprecationNoticeSeen: true,
 		});
-		expect(afterMigration.legacyPlaceholdersMigrationSeen).toBe(true);
-		expect(afterMigration.legacyPlaceholdersMigrated).toBe(true);
+		expect(fromPreviouslySeenBuild.dismissPlaceholderDeprecationNotice).toBe(false);
+		expect("legacyPlaceholdersMigrationSeen" in fromPreviouslySeenBuild).toBe(false);
+		expect("legacyPlaceholdersMigrated" in fromPreviouslySeenBuild).toBe(false);
+		expect("placeholderDeprecationNoticeSeen" in fromPreviouslySeenBuild).toBe(false);
+
+		// Explicit user opt-out stays true
+		const explicitlyDismissed = applySettingsMigrations({
+			...firstUpgradeLaunch,
+			dismissPlaceholderDeprecationNotice: true,
+		});
+		expect(explicitlyDismissed.dismissPlaceholderDeprecationNotice).toBe(true);
 	});
 });

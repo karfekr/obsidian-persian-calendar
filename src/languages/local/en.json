@@ -282,6 +282,47 @@
 			"tooltip": "Choose Jalali Date",
 			"jalali": "Jalali",
 			"gregorian": "Gregorian"
+		},
+		"placeholderDeprecation": {
+			"title": "Legacy Placeholders Deprecation",
+			"intro": "Legacy Persian placeholders have been replaced by a more flexible standard syntax (such as {{note:...}} and {{now:...}}).",
+			"transition": "Both old and new syntaxes remain supported during the 30-day transition period.",
+			"deadline": "Scheduled removal of legacy support: January 9, 2027 (19 Dey 1405)",
+			"toolHint": "We recommend running the vault-wide migration tool now.",
+			"examplesHeading": "Examples of legacy placeholders and their new equivalents",
+			"dontShowAgain": "Don't show this again",
+			"migrateBtn": "Migrate All Placeholders",
+			"laterBtn": "Later"
+		},
+		"placeholderMigration": {
+			"title": "Migrate Legacy Placeholders",
+			"scanning": "Scanning notes...",
+			"alreadyRunning": "A migration is already running. Please wait for it to finish.",
+			"emptyDesc": "{scanned} notes scanned. All your notes and templates are up to date.",
+			"scanWarnings": "{count} file(s) could not be read during scanning.",
+			"scannedFilesLabel": "Scanned notes",
+			"affectedFilesLabel": "Affected notes",
+			"detectedPlaceholdersLabel": "Detected placeholders",
+			"boundaryFormatName": "Date format",
+			"boundaryFormatOptions": {
+				"gregorian": "Gregorian (YYYY-MM-DD)",
+				"jalali": "Jalali (jYYYY-jMM-jDD)"
+			},
+			"boundaryFormatMismatchHint": "Your daily note naming format is Jalali, while the default boundary format is Gregorian. Review your format before migrating.",
+			"previewFilesHeading": "Files with legacy placeholders",
+			"previewMoreFiles": "and {count} more file(s)...",
+			"confirmBtn": "Confirm & Migrate",
+			"cancelBtn": "Cancel",
+			"runningTitle": "Migrating placeholders...",
+			"progressText": "Processing file {processed} of {total}",
+			"summaryCompletedTitle": "Migration completed",
+			"summaryPartialTitle": "Migration completed with errors",
+			"summaryFailedTitle": "Migration failed",
+			"modifiedFilesLabel": "Modified files",
+			"replacedPlaceholdersLabel": "Replaced placeholders",
+			"failedFilesLabel": "Failed files",
+			"failedFilesHeading": "Unprocessed files",
+			"closeBtn": "Close"
 		}
 	},
 	"notice": {

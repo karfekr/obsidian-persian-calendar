@@ -280,6 +280,47 @@
 			"tooltip": "انتخاب تاریخ به هجری شمسی",
 			"jalali": "شمسی",
 			"gregorian": "میلادی"
+		},
+		"placeholderDeprecation": {
+			"title": "اطلاعیه منسوخی عبارت معنادار",
+			"intro": "عبارات معنادار فارسی قدیمی با نوشتار قدرتمندتر و انعطاف‌پذیرتر استاندارد (مانند {{note:...}} و {{now:...}}) جایگزین شده‌اند.",
+			"transition": "در طول دوره‌ی انتقال ۳۰ روزه، هر دو نوشتار قدیمی و جدید همچنان پشتیبانی می‌شوند.",
+			"deadline": "زمان‌بندی حذف پشتیبانی قدیمی: ۱۹ دی ۱۴۰۵ (۹ ژانویه ۲۰۲۷)",
+			"toolHint": "پیشنهاد می‌شود همین حالا ابزار مهاجرت سراسری را اجرا کنید.",
+			"examplesHeading": "نمونه‌هایی از عبارات معنادار قدیمی و معادل جدید آن‌ها",
+			"dontShowAgain": "دیگر نمایش داده نشود",
+			"migrateBtn": "مهاجرت سراسری عبارات معنادار",
+			"laterBtn": "در زمانی دیگر"
+		},
+		"placeholderMigration": {
+			"title": "مهاجرت عبارات معنادار قدیمی",
+			"scanning": "در حال اسکن یادداشت‌ها...",
+			"alreadyRunning": "یک فرایند مهاجرت هم‌اکنون در حال اجراست. لطفاً تا پایان آن صبر کنید.",
+			"emptyDesc": "{scanned} یادداشت بررسی شد. همه‌ی یادداشت‌ها و قالب‌های شما به‌روز هستند.",
+			"scanWarnings": "{count} فایل هنگام اسکن قابل خواندن نبود.",
+			"scannedFilesLabel": "یادداشت‌های اسکن‌شده",
+			"affectedFilesLabel": "یادداشت‌های مشمول",
+			"detectedPlaceholdersLabel": "عبارات معنادار شناسایی‌شده",
+			"boundaryFormatName": "فرمت مورد استفاده",
+			"boundaryFormatOptions": {
+				"gregorian": "میلادی (YYYY-MM-DD)",
+				"jalali": "هجری شمسی (jYYYY-jMM-jDD)"
+			},
+			"boundaryFormatMismatchHint": "فرمت نام‌گذاری روزنوشت شما شمسی است، اما پیش‌فرض فرمت بازه‌ها میلادی است. پیش از مهاجرت فرمت مورد نظر خود را بررسی کنید.",
+			"previewFilesHeading": "یادداشت‌های دارای عبارت معنادار قدیمی",
+			"previewMoreFiles": "و {count} فایل دیگر...",
+			"confirmBtn": "تأیید و مهاجرت",
+			"cancelBtn": "انصراف",
+			"runningTitle": "در حال مهاجرت عبارات معنادار...",
+			"progressText": "در حال پردازش فایل {processed} از {total}",
+			"summaryCompletedTitle": "مهاجرت با موفقیت انجام شد",
+			"summaryPartialTitle": "مهاجرت با خطا همراه بود",
+			"summaryFailedTitle": "مهاجرت ناموفق بود",
+			"modifiedFilesLabel": "یادداشت‌های ویرایش‌شده",
+			"replacedPlaceholdersLabel": "عبارات معنادار جایگزین‌شده",
+			"failedFilesLabel": "یادداشت‌های ناموفق",
+			"failedFilesHeading": "یادداشت‌هایی که پردازش نشدند",
+			"closeBtn": "بستن"
 		}
 	},
 	"notice": {

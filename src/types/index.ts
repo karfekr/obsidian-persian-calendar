@@ -107,8 +107,7 @@ export type TSetting = {
 	lastSeenVersion?: string;
 	legacyPathPatternsMigrated?: boolean;
 	bracketedPathPatternsMigrated?: boolean;
-	legacyPlaceholdersMigrationSeen?: boolean;
-	legacyPlaceholdersMigrated?: boolean;
+	dismissPlaceholderDeprecationNotice: boolean;
 	language: TLocale;
 	liveExpressionNumeralLanguage: TLiveExpressionNumeralLanguage;
 	liveExpressionOutputLanguage: TLocale;
