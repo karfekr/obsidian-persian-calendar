@@ -7,8 +7,13 @@ import type { NoteService } from "src/services";
 import type CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TCustomEvent, TLocale, TSetting } from "src/types";
 import { jalaliToSeason } from "src/utils/dateUtils";
+import {
+	formatCalendarNumber,
+	formatWeekLabel,
+	resolvePrimaryCalendar,
+} from "src/utils/calendarLayout";
 import { dateToEvents } from "src/utils/eventUtils";
-import { toArNumber, toFaNumber } from "src/utils/formatters";
+import { toArNumber } from "src/utils/formatters";
 
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
@@ -132,7 +137,7 @@ export default class CalendarBodyRender {
 
 			const weekEl = weekNumbersEl.createDiv({
 				cls: "persian-calendar__week-number",
-				text: toFaNumber(weekNumber),
+				text: formatWeekLabel(weekNumber, this.setting.language),
 			});
 
 			if (!getWeeksWithNotes(weekYear).includes(weekNumber)) {
@@ -161,6 +166,10 @@ export default class CalendarBodyRender {
 	}
 
 	private renderDaysGrid(contentEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
+		contentEl.toggleClass(
+			"persian-calendar__content--compact-weekdays",
+			this.setting.compactWeekdays,
+		);
 		const weekdaysHeader = contentEl.createDiv({
 			cls: "persian-calendar__weekday--container",
 		});
@@ -222,7 +231,8 @@ export default class CalendarBodyRender {
 		});
 
 		const activeDate = this.calendarState.getActiveJDate();
-
+		const isGregorianPrimary = resolvePrimaryCalendar(this.setting) === "gregorian";
+		
 		for (const cell of cells) {
 			const dayEl = gridEl.createDiv({
 				cls: "persian-calendar__day",
@@ -230,7 +240,9 @@ export default class CalendarBodyRender {
 
 			const persianDateEl = dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
-				text: toFaNumber(cell.jd),
+				text: isGregorianPrimary
+					? String(cell.gregorian.gd)
+					: formatCalendarNumber(cell.jd, this.setting.language),
 			});
 
 			if (!cell.isInCurrentMonth) {
@@ -255,7 +267,9 @@ export default class CalendarBodyRender {
 
 					dayEl.createDiv({
 						cls,
-						text: cell.gregorian.gd.toString(),
+						text: isGregorianPrimary
+							? formatCalendarNumber(cell.jd, this.setting.language)
+							: cell.gregorian.gd.toString(),
 					});
 				}
 

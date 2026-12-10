@@ -47,7 +47,10 @@
 	visibility: hidden;
 }
 
-.persian-calendar__header .persian-calendar__go-current > svg.svg-icon {
+.persian-calendar__calendar[dir="rtl"]
+	.persian-calendar__header
+	.persian-calendar__go-current
+	> svg.svg-icon {
 	transform: scaleX(-1);
 }
 
@@ -111,7 +114,6 @@
 
 .persian-calendar__state-control {
 	align-items: center;
-	direction: rtl;
 	display: grid;
 	gap: 6px;
 	grid-template-areas: "previous label next";

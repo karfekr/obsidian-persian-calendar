@@ -55,6 +55,36 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					desc: t("setting.general.showSeasons.desc"),
 					control: { type: "toggle", key: "showSeasonalNotes" },
 				},
+				{
+					name: t("setting.general.calendarDirection.name"),
+					desc: t("setting.general.calendarDirection.desc"),
+					control: {
+						type: "dropdown",
+						key: "calendarDirection",
+						options: {
+							auto: t("setting.general.calendarDirection.options.auto"),
+							ltr: t("setting.general.calendarDirection.options.ltr"),
+							rtl: t("setting.general.calendarDirection.options.rtl"),
+						},
+					},
+				},
+				{
+					name: t("setting.general.primaryCalendar.name"),
+					desc: t("setting.general.primaryCalendar.desc"),
+					control: {
+						type: "dropdown",
+						key: "primaryCalendar",
+						options: {
+							jalali: t("setting.general.primaryCalendar.options.jalali"),
+							gregorian: t("setting.general.primaryCalendar.options.gregorian"),
+						},
+					},
+				},
+				{
+					name: t("setting.general.compactWeekdays.name"),
+					desc: t("setting.general.compactWeekdays.desc"),
+					control: { type: "toggle", key: "compactWeekdays" },
+				},
 			],
 		},
 		{

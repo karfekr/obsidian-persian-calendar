@@ -190,6 +190,7 @@ it("normalizes legacy week identifiers without changing separators or numeric we
 
 it.each(modes)("renders unpadded calendar labels in %s", (mode) => {
 	const { plugin } = harness(mode);
+	plugin.setting.language = "fa";
 	const state = new CalendarState({ jYear: 1404, jMonth: 1 });
 	const labels: string[] = [];
 	const node = {

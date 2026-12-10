@@ -3,7 +3,6 @@
 }
 
 .persian-calendar__calendar {
-	direction: rtl;
 	display: flex;
 	flex-direction: column;
 	height: 100%;
@@ -12,6 +11,14 @@
 	padding: 0 5px;
 	width: 100%;
 	overflow: auto;
+}
+
+.persian-calendar__calendar[dir="rtl"] {
+	direction: rtl;
+}
+
+.persian-calendar__calendar[dir="ltr"] {
+	direction: ltr;
 }
 
 .persian-calendar__render-error {
@@ -49,7 +56,9 @@
 	grid-column-gap: var(--persian-calendar-spacing-sm);
 	display: grid;
 	grid-template-columns: 50px minmax(0, 1fr);
-	grid-template-rows: 40px repeat(var(--persian-calendar-weeks-count, 6), 40px);
+	grid-template-rows:
+		var(--persian-calendar-weekday-height, 40px)
+		repeat(var(--persian-calendar-weeks-count, 6), 40px);
 	padding: 0 var(--persian-calendar-spacing-md);
 	grid-row-gap: var(--persian-calendar-gap-y-days);
 }
@@ -62,7 +71,7 @@
 	grid-column: 2;
 	grid-row: 1;
 	grid-template-columns: repeat(7, minmax(0, 1fr));
-	height: 40px;
+	height: var(--persian-calendar-weekday-height, 40px);
 	padding: 0 5px;
 }
 
@@ -70,17 +79,17 @@
 	align-items: center;
 	display: flex;
 	grid-column-start: auto;
-	height: 40px;
+	height: var(--persian-calendar-weekday-height, 40px);
 	justify-content: center;
 	text-align: center;
 }
 
 .persian-calendar__week-numbers {
-	border-left: 1px dashed var(--persian-calendar-color-base-1);
+	border-inline-end: 1px dashed var(--persian-calendar-color-base-1);
 	display: grid;
 	grid-column: 1;
 	grid-row: 1 / -1;
-	grid-template-rows: 40px;
+	grid-template-rows: var(--persian-calendar-weekday-height, 40px);
 	grid-auto-rows: 40px;
 	grid-row-gap: var(--persian-calendar-gap-y-days);
 	text-align: center;
@@ -121,4 +130,14 @@
 
 .menu.persian-calendar-note-context-menu {
 	text-align: start;
+}
+
+.persian-calendar__content--compact-weekdays {
+	--persian-calendar-weekday-height: 26px;
+}
+
+.persian-calendar__content--compact-weekdays .persian-calendar__weekday--name {
+	color: var(--persian-calendar-color-base-2);
+	font-size: 12px;
+	font-weight: 500;
 }

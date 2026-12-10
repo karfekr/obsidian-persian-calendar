@@ -1,5 +1,6 @@
 import type { NoteService } from "src/services";
 import type { TCustomEvent, TSetting } from "src/types";
+import { resolveCalendarDirection } from "src/utils/calendarLayout";
 import type CalendarState from "../CalendarState";
 import CalendarBodyRender from "./CalendarBody";
 import CalendarHeaderRender from "./CalendarHeader";
@@ -46,7 +47,7 @@ export default class CalendarRenderer {
 		this.containerEl.classList.add("persian-calendar__sidebar");
 		const containerEl = this.containerEl.createDiv({
 			cls: "persian-calendar persian-calendar__calendar",
-			attr: { dir: this.setting.language === "fa" ? "rtl" : "ltr" },
+			attr: { dir: resolveCalendarDirection(this.setting) },
 		});
 
 		safeRender(containerEl, "header", () => {
