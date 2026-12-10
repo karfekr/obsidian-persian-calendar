@@ -20,6 +20,7 @@ import {
 	VersionChecker,
 } from "./services";
 import type { RawStoredSettings } from "./services/SettingsMigration";
+import { migrateVaultLegacyPlaceholders } from "./services/Placeholder/migration";
 import CalendarView from "./templates/CalendarView";
 import CalendarSettingTab from "./templates/Setting";
 import type { TCustomEvent, TSetting } from "./types";
@@ -45,6 +46,7 @@ export default class PersianCalendarPlugin extends Plugin {
 	versionChecker!: VersionChecker;
 
 	private apiService!: ApiService;
+	private shouldRunLegacyPlaceholderMigration = false;
 
 	constructor(app: App, manifest: PluginManifest) {
 		super(app, manifest);
@@ -83,6 +85,11 @@ export default class PersianCalendarPlugin extends Plugin {
 				this.refreshCalendarViews();
 			});
 			this.noteNavigation.refreshAll();
+
+			if (this.shouldRunLegacyPlaceholderMigration) {
+				this.shouldRunLegacyPlaceholderMigration = false;
+				void this.runLegacyPlaceholderMigration();
+			}
 
 			if (this.app.workspace.getLeavesOfType("persian-calendar").length === 0) {
 				void this.activateView();
@@ -224,13 +231,26 @@ export default class PersianCalendarPlugin extends Plugin {
 		});
 	}
 
+	private async runLegacyPlaceholderMigration() {
+		await migrateVaultLegacyPlaceholders(this.app, this.setting.dateFormat);
+		this.setting.legacyPlaceholdersMigrated = true;
+		await this.saveSetting();
+	}
+
 	async loadSetting() {
 		const data = (await this.loadData()) as RawStoredSettings | null;
+
+		this.shouldRunLegacyPlaceholderMigration =
+			data?.legacyPlaceholdersMigrationSeen === true && data?.legacyPlaceholdersMigrated !== true;
 
 		this.setting = applySettingsMigrations(data);
 		setLocal(this.setting.language);
 
-		if (data?.legacyPathPatternsMigrated !== true || data?.bracketedPathPatternsMigrated !== true) {
+		if (
+			data?.legacyPathPatternsMigrated !== true ||
+			data?.bracketedPathPatternsMigrated !== true ||
+			data?.legacyPlaceholdersMigrationSeen !== true
+		) {
 			await this.saveSetting();
 		}
 	}

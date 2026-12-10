@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@internationalized/date";
+import { CalendarDate, toCalendarDate } from "@internationalized/date";
 import { TFile } from "obsidian";
 import { Notice } from "src/components";
 import { getDirection, t } from "src/languages";
@@ -9,6 +9,7 @@ import type {
 	TDateEngineContext,
 	TDateFormat,
 	TJalali,
+	TLocale,
 	TSuggestProvider,
 } from "src/types";
 import {
@@ -46,6 +47,7 @@ import {
 	dateToDaysRemainingSeason,
 	dateToEndDayOfJMonthCalendarDate,
 	dateToEndDayOfSeasonCalendarDate,
+	dateToHijri,
 	dateToJalali,
 	dateToMonthName,
 	dateToSeasonName,
@@ -53,12 +55,44 @@ import {
 	dateToStartDayOfSeasonCalendarDate,
 	dateToWeekdayName,
 	getWeekStartCalculator,
+	gregorianDayOfWeek,
 	gregorianToJalali,
 	jalaliToCalendarDate,
+	jalaliToSeason,
+	nowTehran,
 	todayTehran,
 } from "src/utils/dateUtils";
 import { dashToEvents, dateToEvents, eventsToString } from "src/utils/eventUtils";
-import { extractWeekFormat, extractYearFormat, toDayFormat } from "src/utils/formatters";
+import {
+	extractMonthFormat,
+	extractSeasonFormat,
+	extractWeekFormat,
+	extractYearFormat,
+	toDayFormat,
+	toWeekFormat,
+} from "src/utils/formatters";
+import { PLACEHOLDER_SUGGESTIONS } from "./suggestions";
+import { formatPlaceholderPattern, formatTimeOnlyPattern } from "./tokens";
+
+type TPeriodBoundaryKey =
+	| "week.start"
+	| "week.end"
+	| "month.start"
+	| "month.end"
+	| "season.start"
+	| "season.end"
+	| "year.start"
+	| "year.end";
+
+type TNotePeriod =
+	| { type: "weekly"; year: number; week: number }
+	| { type: "seasonal"; year: number; season: number }
+	| { type: "monthly"; year: number; month: number; isJalali: boolean }
+	| { type: "yearly"; year: number; isJalali: boolean };
+
+const DYNAMIC_PLACEHOLDER_REGEX = /\{\{([^{}]+)\}\}/g;
+const PERIOD_BOUNDARY_REGEX = /^(week|month|season|year)\.(start|end)(?::(.*))?$/;
+const DEFAULT_BOUNDARY_FORMAT = "YYYY-MM-DD";
 
 export default class Placeholder {
 	plugin: PersianCalendarPlugin;
@@ -68,13 +102,8 @@ export default class Placeholder {
 		this.plugin = plugin;
 	}
 
-	public getAllPlaceholderKeys(file?: TFile): string[] {
-		const activeFile = file ?? this.plugin.app.workspace.getActiveFile();
-		const context = activeFile
-			? this.buildContext(activeFile)
-			: { currentDate: todayTehran(), fileDate: null, fileName: "", baseDate: "" as TDateFormat };
-
-		return Array.from(this.getPlaceholderMap(context).keys());
+	public getAllPlaceholderKeys(): string[] {
+		return [...PLACEHOLDER_SUGGESTIONS];
 	}
 
 	public async getTemplateContent(templatePath: string, targetFile: TFile): Promise<string | null> {
@@ -112,7 +141,8 @@ export default class Placeholder {
 	}
 
 	public processPlaceholders(file: TFile, content: string): string {
-		const context = this.buildContext(file);
+		const now = nowTehran();
+		const context = this.buildContext(file, toCalendarDate(now));
 
 		let result = content;
 		for (const [placeholder, value] of this.getPlaceholderMap(context).entries()) {
@@ -121,7 +151,385 @@ export default class Placeholder {
 			result = result.replace(this.getOrCreatePattern(placeholder), String(value));
 		}
 
-		return result;
+		if (!result.includes("{{")) {
+			return result;
+		}
+
+		const locale: TLocale = this.plugin.setting.language ?? "en";
+		const timeParts = { hour: now.hour, minute: now.minute, second: now.second };
+		const notePeriod = context.fileDate ? null : this.resolveNotePeriod(context.fileName);
+
+		return result.replace(DYNAMIC_PLACEHOLDER_REGEX, (match, rawExpression: string) => {
+			const evaluated = this.evaluateDynamicPlaceholder(
+				rawExpression.trim(),
+				context,
+				timeParts,
+				notePeriod,
+				locale,
+			);
+			return evaluated !== null ? evaluated : match;
+		});
+	}
+
+	private buildDateEngineContext(
+		date: CalendarDate,
+		time?: { hour: number; minute: number; second: number },
+	): TDateEngineContext {
+		const { jy, jm, jd } = dateToJalali(date);
+		const { hy, hm, hd } = dateToHijri(date, { base: this.plugin.setting.hijriBase });
+		const week = getWeekStartCalculator(this.plugin.setting.weekCalculation).getWeekNumber(
+			date,
+		).weekNumber;
+		const season = jalaliToSeason(jm);
+		const quarter = Math.floor((date.month - 1) / 3) + 1;
+		const dow = gregorianDayOfWeek(date.year, date.month, date.day);
+
+		return {
+			gy: date.year,
+			gm: date.month,
+			gd: date.day,
+			jy,
+			jm,
+			jd,
+			hy,
+			hm,
+			hd,
+			week,
+			season,
+			quarter,
+			dow,
+			hour: time?.hour,
+			minute: time?.minute,
+			second: time?.second,
+		};
+	}
+
+	private resolveNotePeriod(fileName: string): TNotePeriod | null {
+		if (!fileName) return null;
+
+		const weekMatch = extractWeekFormat(fileName);
+		if (weekMatch) {
+			return { type: "weekly", year: weekMatch.year, week: weekMatch.week };
+		}
+
+		const seasonMatch = extractSeasonFormat(fileName);
+		if (seasonMatch) {
+			return { type: "seasonal", year: seasonMatch.year, season: seasonMatch.season };
+		}
+
+		const monthMatch = extractMonthFormat(fileName);
+		if (monthMatch) {
+			const isJalali = this.plugin.setting.monthlyNoteNaming === "jalali";
+			return { type: "monthly", year: monthMatch.year, month: monthMatch.month, isJalali };
+		}
+
+		const yearMatch = extractYearFormat(fileName);
+		if (yearMatch !== null) {
+			const isJalali = this.plugin.setting.yearlyNoteNaming === "jalali";
+			return { type: "yearly", year: yearMatch, isJalali };
+		}
+
+		return null;
+	}
+
+	private buildPeriodEngineContext(period: TNotePeriod): TDateEngineContext {
+		switch (period.type) {
+			case "weekly": {
+				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+				const start = calculator.getStartOfWeek(period.year, period.week, "sat");
+				return {
+					week: period.week,
+					jy: start.jy,
+					jm: start.jm,
+					gy: start.gy,
+					gm: start.gm,
+					season: jalaliToSeason(start.jm),
+				};
+			}
+			case "seasonal":
+				return {
+					jy: period.year,
+					season: period.season,
+				};
+			case "monthly":
+				if (period.isJalali) {
+					return {
+						jy: period.year,
+						jm: period.month,
+						season: jalaliToSeason(period.month),
+					};
+				}
+				return {
+					gy: period.year,
+					gm: period.month,
+					quarter: Math.floor((period.month - 1) / 3) + 1,
+				};
+			case "yearly":
+				return period.isJalali ? { jy: period.year } : { gy: period.year };
+		}
+	}
+
+	private getBoundaryDateForCalendarDate(
+		date: CalendarDate,
+		boundary: TPeriodBoundaryKey,
+	): CalendarDate {
+		switch (boundary) {
+			case "week.start": {
+				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+				const { jy: jYear, weekNumber } = calculator.getWeekNumber(date, "sat");
+				const { jy, jm, jd } = calculator.getStartOfWeek(jYear, weekNumber, "sat");
+				return jalaliToCalendarDate(jy, jm, jd);
+			}
+			case "week.end": {
+				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+				const { jy: jYear, weekNumber } = calculator.getWeekNumber(date, "sat");
+				const { jy, jm, jd } = calculator.getEndOfWeek(jYear, weekNumber, "sat");
+				return jalaliToCalendarDate(jy, jm, jd);
+			}
+			case "month.start":
+				return dateToStartDayOfJMonthCalendarDate(date);
+			case "month.end":
+				return dateToEndDayOfJMonthCalendarDate(date);
+			case "season.start":
+				return dateToStartDayOfSeasonCalendarDate(date);
+			case "season.end":
+				return dateToEndDayOfSeasonCalendarDate(date);
+			case "year.start": {
+				const { jy } = dateToJalali(date);
+				return jalaliToCalendarDate(jy, 1, 1);
+			}
+			case "year.end": {
+				const { jy } = dateToJalali(date);
+				return jalaliToCalendarDate(jy, 12, checkKabiseh(jy) ? 30 : 29);
+			}
+		}
+	}
+
+	private getBoundaryDateForPeriod(
+		period: TNotePeriod,
+		boundary: TPeriodBoundaryKey,
+	): CalendarDate | null {
+		switch (boundary) {
+			case "week.start": {
+				if (period.type !== "weekly") return null;
+				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+				const { jy, jm, jd } = calculator.getStartOfWeek(period.year, period.week, "sat");
+				return jalaliToCalendarDate(jy, jm, jd);
+			}
+			case "week.end": {
+				if (period.type !== "weekly") return null;
+				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+				const { jy, jm, jd } = calculator.getEndOfWeek(period.year, period.week, "sat");
+				return jalaliToCalendarDate(jy, jm, jd);
+			}
+			case "month.start": {
+				if (period.type !== "monthly") return null;
+				if (period.isJalali) {
+					return jalaliToCalendarDate(period.year, period.month, 1);
+				}
+				return new CalendarDate(period.year, period.month, 1);
+			}
+			case "month.end": {
+				if (period.type !== "monthly") return null;
+				if (period.isJalali) {
+					return dateToEndDayOfJMonthCalendarDate(
+						jalaliToCalendarDate(period.year, period.month, 1),
+					);
+				}
+				const start = new CalendarDate(period.year, period.month, 1);
+				return start.set({ day: start.calendar.getDaysInMonth(start) });
+			}
+			case "season.start": {
+				if (period.type === "seasonal") {
+					const startMonth = (period.season - 1) * 3 + 1;
+					return jalaliToCalendarDate(period.year, startMonth, 1);
+				}
+				if (period.type === "monthly" && period.isJalali) {
+					return dateToStartDayOfSeasonCalendarDate(
+						jalaliToCalendarDate(period.year, period.month, 1),
+					);
+				}
+				return null;
+			}
+			case "season.end": {
+				if (period.type === "seasonal") {
+					const startMonth = (period.season - 1) * 3 + 1;
+					return dateToEndDayOfSeasonCalendarDate(jalaliToCalendarDate(period.year, startMonth, 1));
+				}
+				if (period.type === "monthly" && period.isJalali) {
+					return dateToEndDayOfSeasonCalendarDate(
+						jalaliToCalendarDate(period.year, period.month, 1),
+					);
+				}
+				return null;
+			}
+			case "year.start": {
+				if (period.type === "yearly") {
+					return period.isJalali
+						? jalaliToCalendarDate(period.year, 1, 1)
+						: new CalendarDate(period.year, 1, 1);
+				}
+				if (period.type === "seasonal") {
+					return jalaliToCalendarDate(period.year, 1, 1);
+				}
+				if (period.type === "monthly") {
+					return period.isJalali
+						? jalaliToCalendarDate(period.year, 1, 1)
+						: new CalendarDate(period.year, 1, 1);
+				}
+				return null;
+			}
+			case "year.end": {
+				if (period.type === "yearly") {
+					return period.isJalali
+						? jalaliToCalendarDate(period.year, 12, checkKabiseh(period.year) ? 30 : 29)
+						: new CalendarDate(period.year, 12, 31);
+				}
+				if (period.type === "seasonal") {
+					return jalaliToCalendarDate(period.year, 12, checkKabiseh(period.year) ? 30 : 29);
+				}
+				if (period.type === "monthly") {
+					return period.isJalali
+						? jalaliToCalendarDate(period.year, 12, checkKabiseh(period.year) ? 30 : 29)
+						: new CalendarDate(period.year, 12, 31);
+				}
+				return null;
+			}
+		}
+	}
+
+	private evaluateScopedExpression(
+		scope: "now" | "note",
+		expression: string,
+		context: TBuildContext,
+		time: { hour: number; minute: number; second: number },
+		notePeriod: TNotePeriod | null,
+		locale: TLocale,
+	): string | null {
+		if (!expression) return null;
+
+		const targetDate = scope === "now" ? context.currentDate : context.fileDate;
+
+		if (expression === "events") {
+			if (targetDate) {
+				return eventsToString(
+					dateToEvents(targetDate, {
+						showEvents: this.plugin.setting,
+						hijriBase: this.plugin.setting.hijriBase,
+						customEvents: this.plugin.getAllCustomEvents?.(),
+					}),
+				);
+			}
+			return eventsToString(
+				dashToEvents(context.fileName, context.baseDate, {
+					showEvents: this.plugin.setting,
+					hijriBase: this.plugin.setting.hijriBase,
+					customEvents: this.plugin.getAllCustomEvents?.(),
+				}),
+			);
+		}
+
+		if (expression === "week.id") {
+			if (targetDate) {
+				return dateToJWeekDash(targetDate, undefined, {
+					mode: this.plugin.setting.weekCalculation,
+				});
+			}
+			if (notePeriod?.type === "weekly") {
+				return toWeekFormat(notePeriod.year, notePeriod.week);
+			}
+			return null;
+		}
+
+		// Elapsed and remaining day counters
+		const counterDate =
+			scope === "now" ? context.currentDate : (context.fileDate ?? context.currentDate);
+		switch (expression) {
+			case "year.elapsed":
+				return String(dateToDaysPassedJYear(counterDate));
+			case "year.remaining":
+				return String(dateToDaysRemainingJYear(counterDate));
+			case "season.elapsed":
+				return String(dateToDaysPassedSeason(counterDate));
+			case "season.remaining":
+				return String(dateToDaysRemainingSeason(counterDate));
+			case "month.elapsed":
+				return String(dateToDaysPassedJMonth(counterDate));
+			case "month.remaining":
+				return String(dateToDaysRemainingJMonth(counterDate));
+		}
+
+		// Period start/end boundaries: e.g. week.start:YYYY-MM-DD
+		const boundaryMatch = expression.match(PERIOD_BOUNDARY_REGEX);
+		if (boundaryMatch) {
+			const boundaryKey = `${boundaryMatch[1]}.${boundaryMatch[2]}` as TPeriodBoundaryKey;
+			const format = boundaryMatch[3]?.trim() || DEFAULT_BOUNDARY_FORMAT;
+
+			const boundaryDate = targetDate
+				? this.getBoundaryDateForCalendarDate(targetDate, boundaryKey)
+				: notePeriod
+					? this.getBoundaryDateForPeriod(notePeriod, boundaryKey)
+					: null;
+
+			if (!boundaryDate) return null;
+			return formatPlaceholderPattern(format, this.buildDateEngineContext(boundaryDate), locale);
+		}
+
+		// Direct token formatting
+		if (targetDate) {
+			return formatPlaceholderPattern(
+				expression,
+				this.buildDateEngineContext(targetDate, scope === "now" ? time : undefined),
+				locale,
+			);
+		}
+
+		if (scope === "note" && notePeriod) {
+			return formatPlaceholderPattern(
+				expression,
+				this.buildPeriodEngineContext(notePeriod),
+				locale,
+			);
+		}
+
+		return null;
+	}
+
+	private evaluateDynamicPlaceholder(
+		expression: string,
+		context: TBuildContext,
+		time: { hour: number; minute: number; second: number },
+		notePeriod: TNotePeriod | null,
+		locale: TLocale,
+	): string | null {
+		if (!expression) return null;
+
+		// Scoped {{now:...}}
+		if (expression.startsWith("now:")) {
+			return this.evaluateScopedExpression(
+				"now",
+				expression.slice(4).trim(),
+				context,
+				time,
+				notePeriod,
+				locale,
+			);
+		}
+
+		// Scoped {{note:...}}
+		if (expression.startsWith("note:")) {
+			return this.evaluateScopedExpression(
+				"note",
+				expression.slice(5).trim(),
+				context,
+				time,
+				notePeriod,
+				locale,
+			);
+		}
+
+		// Bare time-only expressions (always evaluated against current Tehran time), e.g. {{HH:mm:ss}}
+		return formatTimeOnlyPattern(expression, time, locale);
 	}
 
 	private resolveJalaliFromContext(ctx: TDateEngineContext): TJalali | null {
@@ -216,12 +624,12 @@ export default class Placeholder {
 		}
 	}
 
-	public buildContext(file: TFile): TBuildContext {
+	public buildContext(file: TFile, currentDate: CalendarDate = todayTehran()): TBuildContext {
 		const fileName = file.basename;
 		const baseDate = this.plugin.setting.dateFormat;
 
 		return {
-			currentDate: todayTehran(),
+			currentDate,
 			fileDate: this.resolveNoteDate(file),
 			fileName,
 			baseDate,
@@ -408,10 +816,12 @@ export default class Placeholder {
 	public toProvider(): TSuggestProvider {
 		return {
 			trigger: /\{\{[^}]*$/,
-			getSuggestions: (query: string) =>
-				this.getAllPlaceholderKeys().filter((key) =>
-					key.replace(/^\{\{|\}\}$/g, "").includes(query),
-				),
+			getSuggestions: (query: string) => {
+				const normalizedQuery = query.toLowerCase();
+				return this.getAllPlaceholderKeys().filter((key) =>
+					key.slice(2, -2).toLowerCase().includes(normalizedQuery),
+				);
+			},
 			onSelect: (value: string) => value,
 		};
 	}

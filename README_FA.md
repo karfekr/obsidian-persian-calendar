@@ -135,9 +135,9 @@ pc-links:
 <div dir="ltr">
 
 ```text
-{{تاریخ شمسی یادداشت}}
-{{روز هفته یادداشت}}
-{{مناسبت یادداشت}}
+{{note:jYYYY-jMM-jDD}}
+{{note:DDDD}}
+{{note:events}}
 ```
 
 </div>
@@ -151,35 +151,35 @@ pc-links:
 <details>
 <summary>فهرست عبارت‌های معنادار</summary>
 
-از عبارت‌های مربوط به تاریخ یا دورهٔ یادداشت استفاده کنید، یا با عبارت‌های زمان جاری مقدارهای امروز را هنگام جایگزینی ثبت کنید. مبنای محاسبهٔ روزهای گذشته و باقی‌مانده، تاریخ یادداشت است و اگر تاریخ یادداشت قابل تشخیص نباشد، تاریخ امروز به کار می‌رود.
+از <code dir="ltr">{{note:FORMAT}}</code> برای تاریخ یا دورهٔ یادداشت، از <code dir="ltr">{{now:FORMAT}}</code> برای تاریخ و زمان جاری و از <code dir="ltr">{{HH:mm:ss}}</code> برای ساعت جاری تهران استفاده کنید.
 
 #### عبارات وابسته به روزنوشت
 
-<code dir="ltr">{{تاریخ شمسی یادداشت}}</code>، <code dir="ltr">{{تاریخ میلادی یادداشت}}</code>، <code dir="ltr">{{تاریخ قمری یادداشت}}</code>، <code dir="ltr">{{روز هفته یادداشت}}</code>، <code dir="ltr">{{روز ماه یادداشت}}</code>، <code dir="ltr">{{مناسبت یادداشت}}</code>
+<code dir="ltr">{{note:jYYYY-jMM-jDD}}</code>، <code dir="ltr">{{note:YYYY-MM-DD}}</code>، <code dir="ltr">{{note:iYYYY-iMM-iDD}}</code>، <code dir="ltr">{{note:DDDD}}</code>، <code dir="ltr">{{note:jD}}</code>، <code dir="ltr">{{note:events}}</code>
 
 #### عبارات وابسته به هفته
 
-<code dir="ltr">{{هفته یادداشت}}</code>، <code dir="ltr">{{شماره هفته یادداشت}}</code>، <code dir="ltr">{{اول هفته}}</code>، <code dir="ltr">{{آخر هفته}}</code>
+<code dir="ltr">{{note:week.id}}</code>، <code dir="ltr">{{note:w}}</code>، <code dir="ltr">{{note:week.start:YYYY-MM-DD}}</code>، <code dir="ltr">{{note:week.end:YYYY-MM-DD}}</code>
 
 #### عبارات وابسته به ماه
 
-<code dir="ltr">{{ماه یادداشت}}</code>، <code dir="ltr">{{نام ماه یادداشت}}</code>، <code dir="ltr">{{اول ماه}}</code>، <code dir="ltr">{{آخر ماه}}</code>
+<code dir="ltr">{{note:jYYYY-jMM}}</code>، <code dir="ltr">{{note:jMMMM}}</code>، <code dir="ltr">{{note:month.start:YYYY-MM-DD}}</code>، <code dir="ltr">{{note:month.end:YYYY-MM-DD}}</code>
 
 #### عبارات وابسته به فصل
 
-<code dir="ltr">{{فصل یادداشت}}</code>، <code dir="ltr">{{نام فصل یادداشت}}</code>، <code dir="ltr">{{اول فصل}}</code>، <code dir="ltr">{{آخر فصل}}</code>
+<code dir="ltr">{{note:jYYYY-[S]jQ}}</code>، <code dir="ltr">{{note:jQQQQ}}</code>، <code dir="ltr">{{note:season.start:YYYY-MM-DD}}</code>، <code dir="ltr">{{note:season.end:YYYY-MM-DD}}</code>
 
 #### عبارات وابسته به سال
 
-<code dir="ltr">{{سال یادداشت}}</code>، <code dir="ltr">{{اول سال}}</code>، <code dir="ltr">{{آخر سال}}</code>
-
-#### عبارات زمان جاری
-
-<code dir="ltr">{{تاریخ شمسی جاری}}</code>، <code dir="ltr">{{تاریخ میلادی جاری}}</code>، <code dir="ltr">{{تاریخ قمری جاری}}</code>، <code dir="ltr">{{روز هفته جاری}}</code>، <code dir="ltr">{{روز ماه جاری}}</code>، <code dir="ltr">{{هفته جاری}}</code>، <code dir="ltr">{{شماره هفته جاری}}</code>، <code dir="ltr">{{نام ماه جاری}}</code>، <code dir="ltr">{{ماه جاری}}</code>، <code dir="ltr">{{نام فصل جاری}}</code>، <code dir="ltr">{{فصل جاری}}</code>، <code dir="ltr">{{سال جاری}}</code>، <code dir="ltr">{{مناسبت جاری}}</code>
+<code dir="ltr">{{note:jYYYY}}</code>، <code dir="ltr">{{note:year.start:YYYY-MM-DD}}</code>، <code dir="ltr">{{note:year.end:YYYY-MM-DD}}</code>
 
 #### روزهای گذشته و باقی‌مانده
 
-<code dir="ltr">{{روزهای گذشته سال}}</code>، <code dir="ltr">{{روزهای باقیمانده سال}}</code>، <code dir="ltr">{{روزهای گذشته فصل}}</code>، <code dir="ltr">{{روزهای باقیمانده فصل}}</code>، <code dir="ltr">{{روزهای گذشته ماه}}</code>، <code dir="ltr">{{روزهای باقیمانده ماه}}</code>
+<code dir="ltr">{{note:year.elapsed}}</code>، <code dir="ltr">{{note:year.remaining}}</code>، <code dir="ltr">{{note:season.elapsed}}</code>، <code dir="ltr">{{note:season.remaining}}</code>، <code dir="ltr">{{note:month.elapsed}}</code>، <code dir="ltr">{{note:month.remaining}}</code>
+
+#### تاریخ و زمان جاری
+
+<code dir="ltr">{{now:jYYYY-jMM-jDD}}</code>، <code dir="ltr">{{now:YYYY-MM-DD}}</code>، <code dir="ltr">{{now:iYYYY-iMM-iDD}}</code>، <code dir="ltr">{{now:DDDD}}</code>، <code dir="ltr">{{now:events}}</code>، <code dir="ltr">{{HH:mm:ss}}</code>، <code dir="ltr">{{HH:mm}}</code>
 
 </details>
 

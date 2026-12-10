@@ -1,8 +1,8 @@
-import type { TCalendarFamily, TLocale, TToken, TTokenDefinition, TTokenField } from "src/types";
+import type { TCalendarFamily, TLocale, TTokenDefinition, TTokenField } from "src/types";
 import { escapeRegex } from "../utils";
 
 export function createNumericToken(opts: {
-	token: TToken;
+	token: string;
 	family: TCalendarFamily;
 	field: TTokenField;
 	digits: number;
@@ -39,19 +39,19 @@ export function createNameToken(opts: {
 }): TTokenDefinition {
 	const reverseMapCache = new Map<TLocale, Map<string, number>>();
 
-	const getNames = opts.namesByLocale.en;
-
-	const toLabel = (name: string) => (opts.abbreviate ? name.slice(0, 3) : name);
+	const toLabel = (name: string, locale: TLocale) =>
+		opts.abbreviate && locale === "en" ? name.slice(0, 3) : name;
 
 	const getReverseMap = (locale: TLocale): Map<string, number> => {
 		const cached = reverseMapCache.get(locale);
 		if (cached) return cached;
 
+		const names = opts.namesByLocale[locale];
 		const map = new Map<string, number>();
 
-		for (const key of Object.keys(getNames)) {
+		for (const key of Object.keys(names)) {
 			const index = Number(key);
-			map.set(toLabel(getNames[index]), index);
+			map.set(toLabel(names[index], locale), index);
 		}
 
 		reverseMapCache.set(locale, map);
@@ -63,12 +63,12 @@ export function createNameToken(opts: {
 		family: opts.family,
 		field: opts.field,
 
-		format: (ctx) => {
+		format: (ctx, locale = "en") => {
 			const raw = ctx[opts.field];
 			if (raw === undefined) return null;
 
-			const name = getNames[raw];
-			return name ? toLabel(name) : null;
+			const name = opts.namesByLocale[locale][raw];
+			return name ? toLabel(name, locale) : null;
 		},
 
 		regexFragment: (locale) => {

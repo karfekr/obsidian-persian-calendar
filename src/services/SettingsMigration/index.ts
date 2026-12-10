@@ -141,7 +141,20 @@ export function applySettingsMigrations(rawStoredData: RawStoredSettings | null)
 	if (rawStoredData === null) {
 		result.legacyPathPatternsMigrated = true;
 		result.bracketedPathPatternsMigrated = true;
+		result.legacyPlaceholdersMigrationSeen = true;
+		result.legacyPlaceholdersMigrated = true;
 		return result;
+	}
+
+	if (rawStoredData.legacyPlaceholdersMigrated === true) {
+		result.legacyPlaceholdersMigrationSeen = true;
+		result.legacyPlaceholdersMigrated = true;
+	} else if (rawStoredData.legacyPlaceholdersMigrationSeen !== true) {
+		result.legacyPlaceholdersMigrationSeen = true;
+		result.legacyPlaceholdersMigrated = false;
+	} else {
+		result.legacyPlaceholdersMigrationSeen = true;
+		result.legacyPlaceholdersMigrated = false;
 	}
 
 	const storedPathKeys = LEGACY_PATH_KEYS.filter((key) => rawStoredData[key] !== undefined);

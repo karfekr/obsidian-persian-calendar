@@ -1,4 +1,4 @@
-import type { TDateEngineContext, TPatternMode } from "src/types";
+import type { TDateEngineContext, TLocale, TPatternMode } from "src/types";
 import { compilePattern } from "./compiler";
 import { DatePatternFormatError } from "./errors";
 
@@ -6,6 +6,7 @@ export function formatPattern(
 	pattern: string,
 	context: TDateEngineContext,
 	mode: TPatternMode = "standard",
+	locale: TLocale = "en",
 ): string {
 	const compiled = compilePattern(pattern, mode);
 	let result = "";
@@ -16,7 +17,7 @@ export function formatPattern(
 			continue;
 		}
 
-		const value = segment.token.format(context);
+		const value = segment.token.format(context, locale);
 		if (value === null) {
 			throw new DatePatternFormatError(pattern, segment.token.token);
 		}

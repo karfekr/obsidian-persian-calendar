@@ -403,13 +403,12 @@ describe("week number placeholders", () => {
 			expect(await placeholder.getTemplateContent("template.md", daily)).toBe("1 | 52 | 1404-W01");
 			const weekly = Object.assign(new TFile(), { path: "1404-W09.md", basename: "1404-W09" });
 			expect(placeholder.processPlaceholders(weekly, template)).toBe("9 | 52 | 1404-W09");
-			const keys = placeholder.getAllPlaceholderKeys(daily);
-			expect(keys).toContain("{{شماره هفته یادداشت}}");
-			expect(keys).toContain("{{شماره هفته جاری}}");
-			expect(placeholder.toProvider().getSuggestions("شماره هفته")).toEqual([
-				"{{شماره هفته جاری}}",
-				"{{شماره هفته یادداشت}}",
-			]);
+			const keys = placeholder.getAllPlaceholderKeys();
+			expect(keys).toContain("{{note:w}}");
+			expect(keys).toContain("{{note:week.id}}");
+			expect(keys).not.toContain("{{شماره هفته یادداشت}}");
+			expect(keys).not.toContain("{{شماره هفته جاری}}");
+			expect(placeholder.toProvider().getSuggestions("week.id")).toEqual(["{{note:week.id}}"]);
 		},
 	);
 
