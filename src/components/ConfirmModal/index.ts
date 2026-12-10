@@ -5,13 +5,20 @@ import { getDirection, t } from "src/languages";
 class ConfirmModal extends Modal {
 	private titleText: string;
 	private messageText: string;
-	private resolve!: (value: boolean) => void;
+	private resolve: (value: boolean) => void;
+	private settled = false;
 
 	constructor(app: App, titleText: string, messageText: string, resolve: (value: boolean) => void) {
 		super(app);
 		this.titleText = titleText;
 		this.messageText = messageText;
 		this.resolve = resolve;
+	}
+
+	private settle(value: boolean) {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolve(value);
 	}
 
 	onOpen() {
@@ -44,17 +51,19 @@ class ConfirmModal extends Modal {
 		});
 
 		confirmBtn.onclick = () => {
-			this.resolve(true);
+			this.settle(true);
 			this.close();
 		};
 
 		cancelBtn.onclick = () => {
-			this.resolve(false);
+			this.settle(false);
 			this.close();
 		};
 	}
 
 	onClose() {
+		// Resolve pending callers as cancelled when dismissed via Escape or backdrop click.
+		this.settle(false);
 		this.contentEl.replaceChildren();
 	}
 }

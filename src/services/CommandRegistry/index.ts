@@ -29,10 +29,14 @@ export default class CommandRegistry {
 	destroy() {
 		this.unregisterAll();
 		this.unsubscribeLocale?.();
+		this.unsubscribeLocale = undefined;
 	}
 
 	private register(cmd: Parameters<typeof this.plugin.addCommand>[0]) {
 		this.plugin.addCommand(cmd);
+		this.unregisterCallbacks.push(() => {
+			this.plugin.removeCommand?.(cmd.id);
+		});
 	}
 
 	private unregisterAll() {

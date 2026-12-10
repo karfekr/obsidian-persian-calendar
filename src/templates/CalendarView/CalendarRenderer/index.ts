@@ -41,6 +41,10 @@ export default class CalendarRenderer {
 		);
 	}
 
+	public destroy(): void {
+		this.bodyRenderer.destroy();
+	}
+
 	public render() {
 		this.containerEl.replaceChildren();
 		this.containerEl.classList.add("persian-calendar__sidebar");

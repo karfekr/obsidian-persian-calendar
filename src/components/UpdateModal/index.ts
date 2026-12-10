@@ -8,6 +8,7 @@ export default class UpdateModal extends Modal {
 	private notes: TReleaseNote[];
 	private setting: TSetting;
 	private onCloseCallback?: () => void;
+	private cleanupSocialLinks?: () => void;
 
 	constructor(app: App, setting: TSetting, notes?: TReleaseNote[], onCloseCallback?: () => void) {
 		super(app);
@@ -32,7 +33,12 @@ export default class UpdateModal extends Modal {
 			text: pluginName,
 		});
 
-		SocialLinks(contentEl);
+		this.cleanupSocialLinks?.();
+		SocialLinks(contentEl, {
+			registerCleanup: (cleanup) => {
+				this.cleanupSocialLinks = cleanup;
+			},
+		});
 
 		this.notes.forEach((note) => {
 			const section = contentEl.createDiv();
@@ -64,6 +70,8 @@ export default class UpdateModal extends Modal {
 	}
 
 	onClose() {
+		this.cleanupSocialLinks?.();
+		this.cleanupSocialLinks = undefined;
 		this.contentEl.replaceChildren();
 		if (this.onCloseCallback) {
 			this.onCloseCallback();

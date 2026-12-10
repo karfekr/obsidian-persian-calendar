@@ -31,6 +31,10 @@ export default class CalendarBodyRender {
 		this.gridService = new GridService(calendarState, setting, getCustomEvents);
 	}
 
+	public destroy(): void {
+		this.tooltip.destroy();
+	}
+
 	public renderContent(contentEl: HTMLElement, _local: TLocale = "fa") {
 		const { jYearState, jMonthState } = this.calendarState.getJState();
 		this.renderWeekNumbers(contentEl, { jy: jYearState, jm: jMonthState });

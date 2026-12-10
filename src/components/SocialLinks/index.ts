@@ -6,13 +6,16 @@ export default function SocialLinks(
 	container: HTMLElement,
 	options: {
 		className?: string;
+		registerCleanup?: (cleanup: () => void) => void;
 	} = {},
 ): HTMLElement {
-	const { className = "persian-calendar__social-links" } = options;
+	const { className = "persian-calendar__social-links", registerCleanup } = options;
 
 	const containerEl = container.createDiv({
 		cls: className,
 	});
+
+	const unsubscribers: Array<() => void> = [];
 
 	DEFAULT_SOCIAL_LINKS.forEach((link) => {
 		const a = containerEl.createEl("a", {
@@ -21,9 +24,17 @@ export default function SocialLinks(
 
 		setIcon(a, link.icon);
 
-		onLocalChange(() => {
+		const unsubscribe = onLocalChange(() => {
 			a.title = t(link.title);
 		}, true);
+		unsubscribers.push(unsubscribe);
+	});
+
+	registerCleanup?.(() => {
+		for (const unsubscribe of unsubscribers) {
+			unsubscribe();
+		}
+		unsubscribers.length = 0;
 	});
 
 	return containerEl;

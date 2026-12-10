@@ -9,6 +9,8 @@ export default class Tooltip {
 	private offsetX = 10;
 	private offsetY = 10;
 	private visibleTooltip: HTMLElement | null = null;
+	private readonly wrappers = new Set<HTMLElement>();
+	private activeTouchCleanup: (() => void) | null = null;
 
 	private getOrCreateTooltip(doc: Document, local: TLocale): HTMLElement {
 		let wrapper = doc.querySelector<HTMLElement>(this.tooltipWrapperSelector);
@@ -18,6 +20,7 @@ export default class Tooltip {
 				cls: "persian-calendar persian-calendar--tooltip-wrapper",
 			});
 		}
+		this.wrappers.add(wrapper);
 
 		const dir = local === "fa" ? "rtl" : "ltr";
 		wrapper.setAttribute("dir", dir);
@@ -71,21 +74,22 @@ export default class Tooltip {
 			x = e.touches[0].pageX;
 			y = e.touches[0].pageY;
 
+			this.activeTouchCleanup?.();
 			const hideOnTouch = () => {
 				this.hideTooltip();
 			};
-
-			win.setTimeout(() => {
-				doc.addEventListener("touchstart", hideOnTouch, {
-					once: true,
-				});
-				doc.addEventListener("touchend", hideOnTouch, {
-					once: true,
-				});
-				doc.addEventListener("touchcancel", hideOnTouch, {
-					once: true,
-				});
+			const timer = win.setTimeout(() => {
+				doc.addEventListener("touchstart", hideOnTouch);
+				doc.addEventListener("touchend", hideOnTouch);
+				doc.addEventListener("touchcancel", hideOnTouch);
 			}, 0);
+
+			this.activeTouchCleanup = () => {
+				win.clearTimeout(timer);
+				doc.removeEventListener("touchstart", hideOnTouch);
+				doc.removeEventListener("touchend", hideOnTouch);
+				doc.removeEventListener("touchcancel", hideOnTouch);
+			};
 		}
 
 		if (x === undefined || y === undefined) return;
@@ -127,7 +131,17 @@ export default class Tooltip {
 	}
 
 	public hideTooltip(): void {
+		this.activeTouchCleanup?.();
+		this.activeTouchCleanup = null;
 		this.visibleTooltip?.removeClass("is-visible");
 		this.visibleTooltip = null;
+	}
+
+	public destroy(): void {
+		this.hideTooltip();
+		for (const wrapper of this.wrappers) {
+			wrapper.remove();
+		}
+		this.wrappers.clear();
 	}
 }

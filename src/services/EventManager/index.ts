@@ -4,6 +4,9 @@ import type PersianCalendarPlugin from "src/main";
 
 export default class EventManager {
 	private isLayoutReady = false;
+	private destroyed = false;
+	private layoutReadyTimer: number | null = null;
+	private readonly pendingCreateTimers = new Set<number>();
 	private debouncedRefresh = debounce(() => {
 		this.plugin.refreshCalendarViews();
 	}, 50);
@@ -18,10 +21,29 @@ export default class EventManager {
 
 	constructor(private plugin: PersianCalendarPlugin) {
 		this.plugin.app.workspace.onLayoutReady(() => {
-			window.setTimeout(() => {
-				this.isLayoutReady = true;
+			if (this.destroyed) return;
+			this.layoutReadyTimer = window.setTimeout(() => {
+				this.layoutReadyTimer = null;
+				if (!this.destroyed) {
+					this.isLayoutReady = true;
+				}
 			}, 3000);
 		});
+	}
+
+	public destroy(): void {
+		this.destroyed = true;
+		if (this.layoutReadyTimer !== null) {
+			window.clearTimeout(this.layoutReadyTimer);
+			this.layoutReadyTimer = null;
+		}
+		for (const timer of this.pendingCreateTimers) {
+			window.clearTimeout(timer);
+		}
+		this.pendingCreateTimers.clear();
+		(this.debouncedRefresh as { cancel?: () => void }).cancel?.();
+		(this.debouncedNavigationRefresh as { cancel?: () => void }).cancel?.();
+		(this.debouncedVaultEventsRefresh as { cancel?: () => void }).cancel?.();
 	}
 
 	registerEvents() {
@@ -48,11 +70,15 @@ export default class EventManager {
 						this.debouncedVaultEventsRefresh();
 					}
 					this.debouncedNavigationRefresh();
-					if (!this.isLayoutReady) return;
+					if (!this.isLayoutReady || this.destroyed) return;
 
-					window.setTimeout(() => {
-						void this.plugin.placeholder.insertPersianDate(file);
+					const timer = window.setTimeout(() => {
+						this.pendingCreateTimers.delete(timer);
+						if (!this.destroyed) {
+							void this.plugin.placeholder.insertPersianDate(file);
+						}
 					}, 300);
+					this.pendingCreateTimers.add(timer);
 					this.debouncedRefresh();
 				}
 			}),

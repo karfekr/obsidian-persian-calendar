@@ -82,8 +82,16 @@ export function setNestedValue(obj: Record<string, unknown>, path: string, value
 export function createSettingChangeHandler(
 	plugin: PersianCalendarPlugin,
 	onLocaleChange: () => void,
+	registerCleanup?: (cleanup: () => void) => void,
 ): (key: string, value: unknown) => Promise<void> {
 	let debounceTimer: number | undefined;
+
+	registerCleanup?.(() => {
+		if (debounceTimer) {
+			window.clearTimeout(debounceTimer);
+			debounceTimer = undefined;
+		}
+	});
 
 	return async function applySettingChange(key: string, value: unknown): Promise<void> {
 		const settingKey = key as keyof TSetting;

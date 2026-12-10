@@ -16,12 +16,21 @@ export default class CalendarSettingTab extends PluginSettingTab {
 	readonly plugin: PersianCalendarPlugin;
 
 	private readonly applySettingChange: (key: string, value: unknown) => Promise<void>;
+	private cleanupBannerLinks?: () => void;
 
 	constructor(app: App, plugin: PersianCalendarPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
-		this.applySettingChange = createSettingChangeHandler(plugin, () => this.update());
+		this.applySettingChange = createSettingChangeHandler(
+			plugin,
+			() => this.update(),
+			(cleanup) => this.plugin.register(cleanup),
+		);
 		this.plugin.register(onLocalChange(() => this.update()));
+		this.plugin.register(() => {
+			this.cleanupBannerLinks?.();
+			this.cleanupBannerLinks = undefined;
+		});
 	}
 
 	getControlValue(key: string): unknown {
@@ -40,7 +49,12 @@ export default class CalendarSettingTab extends PluginSettingTab {
 			text: t("setting.banner.title"),
 		});
 
-		SocialLinks(contentEl);
+		this.cleanupBannerLinks?.();
+		SocialLinks(contentEl, {
+			registerCleanup: (cleanup) => {
+				this.cleanupBannerLinks = cleanup;
+			},
+		});
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {

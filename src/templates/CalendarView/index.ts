@@ -81,6 +81,7 @@ export default class CalendarView extends View {
 
 	async onClose() {
 		this.stopDailyCheckInterval();
+		this.calendarRenderer.destroy();
 	}
 
 	public render() {

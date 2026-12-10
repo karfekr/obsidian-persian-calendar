@@ -1,15 +1,15 @@
 import type { App, PluginManifest, WorkspaceLeaf } from "obsidian";
-import { Plugin, setIcon } from "obsidian";
+import { Plugin } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import {
-	DatePicker,
 	NoteNavigation,
 	PlaceholderDeprecationModal,
 	PlaceholderMigrationModal,
 } from "src/components";
+import { registerDatePickerPropertyInjector } from "src/components/DatePicker/propertyInjector";
 
 import { DEFAULT_SETTING } from "./constants";
-import { onLocalChange, setLocal, t } from "./languages";
+import { setLocal } from "./languages";
 import {
 	ApiService,
 	applySettingsMigrations,
@@ -37,10 +37,9 @@ export default class PersianCalendarPlugin extends Plugin {
 	noteService!: NoteService;
 	periodicLinks!: PeriodicNoteLinker;
 	noteNavigation!: NoteNavigation;
-	placeholder: Placeholder;
-	liveExpression: LiveExpression;
+	placeholder!: Placeholder;
+	liveExpression!: LiveExpression;
 	dateSuggester?: SmartDateLinker;
-	datePicker!: DatePicker;
 	api!: ReturnType<ApiService["build"]>;
 
 	// Managers
@@ -50,14 +49,13 @@ export default class PersianCalendarPlugin extends Plugin {
 	versionChecker!: VersionChecker;
 
 	private apiService!: ApiService;
+	private cleanupDatePickerInjector?: () => void;
 	private hasShownPlaceholderDeprecationModalThisSession = false;
 	private activePlaceholderDeprecationModal: PlaceholderDeprecationModal | null = null;
 	private activePlaceholderMigrationModal: PlaceholderMigrationModal | null = null;
 
 	constructor(app: App, manifest: PluginManifest) {
 		super(app, manifest);
-		this.placeholder = new Placeholder(this);
-		this.liveExpression = new LiveExpression(this);
 	}
 
 	async onload() {
@@ -120,19 +118,8 @@ export default class PersianCalendarPlugin extends Plugin {
 			}),
 		);
 
-		// inject DatePicker button for Jalali
-		const observer = new MutationObserver(() => {
-			this.injectDatePickerButton(activeDocument.body);
-		});
-
-		observer.observe(activeDocument.body, {
-			childList: true,
-			subtree: true,
-		});
-
-		this.register(() => {
-			observer.disconnect();
-		});
+		// inject DatePicker button for Jalali properties
+		this.cleanupDatePickerInjector = registerDatePickerPropertyInjector(this);
 
 		// Call parent onload
 		void super.onload();
@@ -169,6 +156,8 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	private initializeServices() {
+		this.placeholder = new Placeholder(this);
+		this.liveExpression = new LiveExpression(this);
 		this.commandRegistry = new CommandRegistry(this);
 		this.eventManager = new EventManager(this);
 		this.vaultEventService = new VaultEventService(this);
@@ -194,49 +183,6 @@ export default class PersianCalendarPlugin extends Plugin {
 			const { jy, jm, jd } = dateToJalali(now);
 			await this.noteService.openOrCreateDailyNote(jy, jm, jd);
 		}
-	}
-
-	private injectDatePickerButton(root: HTMLElement) {
-		const fields = root.querySelectorAll<HTMLDivElement>(
-			'.metadata-property-value[data-property-type="date"]',
-		);
-
-		fields.forEach((field) => {
-			const existingButton = field.querySelector(".persian-calendar__datepicker-button");
-			if (existingButton) return;
-
-			field.dataset.jalaliInjected = "1";
-
-			const input = field.querySelector<HTMLInputElement>('input[type="date"]');
-			if (!input) return;
-
-			field.addClass("persian-calendar__metadata-date");
-
-			const btn = field.createEl("button", {
-				cls: "persian-calendar__datepicker-button persian-calendar",
-				type: "button",
-			});
-
-			setIcon(btn, "calendar-heart");
-
-			const refresh = () => {
-				btn.title = t("modal.datePicker.tooltip");
-			};
-
-			refresh();
-			void onLocalChange(refresh);
-
-			btn.onclick = () => {
-				const val = input.value || null;
-
-				new DatePicker(this.app, this.setting, val, (out) => {
-					input.focus();
-					input.value = out;
-					input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-					input.dispatchEvent(new Event("change", { bubbles: true }));
-				}).open();
-			};
-		});
 	}
 
 	public showPlaceholderDeprecationModal(): void {
@@ -328,10 +274,14 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.cleanupDatePickerInjector?.();
+		this.cleanupDatePickerInjector = undefined;
 		this.activePlaceholderDeprecationModal?.close();
 		this.activePlaceholderMigrationModal?.close();
+		this.commandRegistry?.destroy();
+		this.eventManager?.destroy();
 		this.periodicLinks?.stop();
-		this.liveExpression.destroy();
+		this.liveExpression?.destroy();
 		this.noteNavigation?.destroy();
 		this.app.workspace.getLeavesOfType("persian-calendar").forEach((leaf) => {
 			leaf.detach();

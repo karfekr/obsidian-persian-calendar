@@ -95,7 +95,12 @@ export default class LiveExpression {
 		this.plugin = plugin;
 		this.registerResumeWindow(window);
 		const { workspace } = plugin.app;
-		workspace.iterateAllLeaves((leaf) => this.registerResumeWindow(leaf.view.containerEl.win));
+		workspace.iterateAllLeaves((leaf) => {
+			const win = leaf.view?.containerEl?.win;
+			if (win) {
+				this.registerResumeWindow(win);
+			}
+		});
 		this.resumeWindowEvents = [
 			workspace.on("window-open", (_workspaceWindow, win) => this.registerResumeWindow(win)),
 			workspace.on("window-close", (_workspaceWindow, win) => this.unregisterResumeWindow(win)),
@@ -254,6 +259,7 @@ export default class LiveExpression {
 		for (const event of this.resumeWindowEvents) {
 			this.plugin.app.workspace.offref(event);
 		}
+		this.resumeWindowEvents.length = 0;
 		for (const win of this.resumeListeners.keys()) {
 			this.unregisterResumeWindow(win);
 		}
