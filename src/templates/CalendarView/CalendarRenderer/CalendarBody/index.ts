@@ -130,12 +130,14 @@ export default class CalendarBodyRender {
 			return cached;
 		};
 
+		const isFa = this.setting.language === "fa";
+
 		for (let i = 0; i < weekNumbers.length; i++) {
 			const { jy: weekYear, weekNumber } = weekNumbers[i];
 
 			const weekEl = weekNumbersEl.createDiv({
 				cls: "persian-calendar__week-number",
-				text: toFaNumber(weekNumber),
+				text: isFa ? toFaNumber(weekNumber) : String(weekNumber),
 			});
 
 			if (!getWeeksWithNotes(weekYear).includes(weekNumber)) {

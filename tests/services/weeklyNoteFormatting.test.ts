@@ -188,8 +188,14 @@ it("normalizes legacy week identifiers without changing separators or numeric we
 	}
 });
 
-it.each(modes)("renders unpadded calendar labels in %s", (mode) => {
+it.each(
+	modes.flatMap((mode) => [
+		{ mode, language: "fa" as const },
+		{ mode, language: "en" as const },
+	]),
+)("renders unpadded calendar labels in $mode ($language)", ({ mode, language }) => {
 	const { plugin } = harness(mode);
+	plugin.setting.language = language;
 	const state = new CalendarState({ jYear: 1404, jMonth: 1 });
 	const labels: string[] = [];
 	const node = {
@@ -210,12 +216,20 @@ it.each(modes)("renders unpadded calendar labels in %s", (mode) => {
 		{} as CalendarNavigation,
 	);
 	renderer["renderWeekNumbers"](node, { jy: 1404, jm: 1 });
-	const expected = [
-		["۱", "۲"],
-		["۵۲", "۱"],
-		["۱۲", "۱۳"],
-		["۱۱", "۱۲"],
-	];
+	const expected = {
+		fa: [
+			["۱", "۲"],
+			["۵۲", "۱"],
+			["۱۲", "۱۳"],
+			["۱۱", "۱۲"],
+		],
+		en: [
+			["1", "2"],
+			["52", "1"],
+			["12", "13"],
+			["11", "12"],
+		],
+	}[language];
 	expect(labels.slice(0, 2)).toEqual(expected[modes.indexOf(mode)]);
 	expect(labels.every((label) => !/^[0۰]/.test(label))).toBe(true);
 });
