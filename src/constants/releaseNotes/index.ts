@@ -3,6 +3,25 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.2.0",
+		changes: {
+			fa: [
+				"حالا می‌توانید از عبارات معنادار استاندارد جدید به سادگی استفاده کنید",
+				"بهبود ظاهر سربرگ تقویم در هفته‌نوشت و فصل‌نوشت",
+				"بهبود نمایش تقویم در عرض کوچک سایدبار",
+				"افزودن مناسبت‌های جدید اعلام شده از سمت دولت + مناسبت‌های جهانی جدید",
+				"رفع باگ فارسی بودن شماره هفته در زبان انگلیسی",
+			],
+			en: [
+				"You can now easily use the new standardized semantic expressions",
+				"Improved calendar header appearance in weekly and quarterly notes",
+				"Improved calendar display in narrow sidebars",
+				"Added newly announced official Iranian observances and new international observances",
+				"Fixed week numbers displaying Persian digits in English mode",
+			],
+		},
+	},
+	{
 		version: "5.1.0",
 		changes: {
 			fa: [

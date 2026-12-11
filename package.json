@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-persian-calendar",
-	"version": "5.1.0",
+	"version": "5.2.0",
 	"description": "Persian/Jalali calendar integration featuring dynamic note paths, placeholders, API access, and event display.",
 	"keywords": [
 		"calendar",
@@ -54,7 +54,7 @@
 		"format:check": "oxfmt --check .",
 		"typecheck": "tsc --noEmit --skipLibCheck",
 		"clean": "node scripts/clean.mjs",
-		"version": "node scripts/sync-version.mjs && pnpm run format && pnpm run lint",
+		"version": "node scripts/sync-version.mjs && pnpm run format",
 		"dev": "node esbuild.config.mjs && node scripts/build-styles.mjs --watch",
 		"build": "pnpm run clean && pnpm run build:style && node esbuild.config.mjs production && pnpm run typecheck",
 		"build:style": "node scripts/build-styles.mjs",
