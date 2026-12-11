@@ -5,6 +5,7 @@ import type CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TSetting } from "src/types";
 import { jalaliMonthToRangeDash } from "src/utils/dashUtils";
 import { dateToJalali, jalaliMonthName, todayTehran } from "src/utils/dateUtils";
+import { resolveCalendarDirection } from "src/utils/calendarLayout";
 import { toFaNumber } from "src/utils/formatters";
 
 import type CalendarNavigation from "../CalendarNavigation";
@@ -82,14 +83,18 @@ export default class CalendarHeaderRender {
 			cls: "persian-calendar__state-control",
 		});
 
+		const isRtl = resolveCalendarDirection(this.setting) === "rtl";
+		const backSide = isRtl ? "right" : "left";
+		const forwardSide = isRtl ? "left" : "right";
+
 		const previousEl = stateControlEl.createDiv({
 			cls: "persian-calendar__nav-previous",
 		});
-		this.createNavArrow(previousEl, "chevrons-right", () => {
+		this.createNavArrow(previousEl, `chevrons-${backSide}`, () => {
 			this.navigation.changeYear("prev");
 		});
 
-		this.createNavArrow(previousEl, "chevron-right", () => {
+		this.createNavArrow(previousEl, `chevron-${backSide}`, () => {
 			this.navigation.changeMonth("prev");
 		});
 
@@ -157,11 +162,11 @@ export default class CalendarHeaderRender {
 		const nextEl = stateControlEl.createDiv({
 			cls: "persian-calendar__nav-next",
 		});
-		this.createNavArrow(nextEl, "chevron-left", () => {
+		this.createNavArrow(nextEl, `chevron-${forwardSide}`, () => {
 			this.navigation.changeMonth("next");
 		});
 
-		this.createNavArrow(nextEl, "chevrons-left", () => {
+		this.createNavArrow(nextEl, `chevrons-${forwardSide}`, () => {
 			this.navigation.changeYear("next");
 		});
 	}

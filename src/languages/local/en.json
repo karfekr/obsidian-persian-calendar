@@ -60,6 +60,27 @@
 			"showSeasons": {
 				"name": "Show Seasons in Calendar",
 				"desc": "* This setting is ignored when the sidebar is too narrow."
+			},
+			"calendarDirection": {
+				"name": "Calendar direction",
+				"desc": "Controls the layout direction of the sidebar calendar (weekdays, seasons, week numbers and navigation arrows). Auto follows the plugin language.",
+				"options": {
+					"auto": "Auto",
+					"ltr": "Left to right",
+					"rtl": "Right to left"
+				}
+			},
+			"primaryCalendar": {
+				"name": "Primary calendar in day cells",
+				"desc": "Choose which calendar shows the large number in each day. The other calendar appears as the small secondary number.",
+				"options": {
+					"jalali": "Jalali",
+					"gregorian": "Gregorian"
+				}
+			},
+			"compactWeekdays": {
+				"name": "Compact weekday header",
+				"desc": "Use smaller, lighter weekday letters above the days."
 			}
 		},
 		"liveExpressions": {
@@ -159,7 +180,7 @@
 		"extraCalendars": {
 			"showGregorian": {
 				"name": "Show Gregorian Calendar",
-				"desc": "* This setting is ignored when the sidebar is too narrow."
+				"desc": "When Gregorian is the primary calendar, this shows the secondary Jalali date instead. * This setting is ignored when the sidebar is too narrow."
 			},
 			"showHijri": {
 				"name": "Show Hijri Calendar",
