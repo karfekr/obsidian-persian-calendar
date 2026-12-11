@@ -4,66 +4,66 @@
 
 </div>
 
-# Contribution Guide
+# Contributing Guide
 
-Welcome to the community that keeps this project alive💚
+Welcome to the community of people who keep this project alive! 💚
 
-As I write this, the project has **over 15,000 downloads** – which means every bug fix, every
-suggestion, every small improvement can enhance the experience of thousands of people.
+At the time of writing, this project has **over 15,000 downloads**. This means that every bug fix, every suggestion, and every small improvement can make a difference in the experience of thousands of users.
 
-Contributing is not just about writing code. Reporting bugs, suggesting new features, improving
-documentation, answering user questions, introducing the plugin to friends, or even giving simple
-feedback are all part of this project's growth.
+Contributing is not just about writing code. Reporting bugs, suggesting new features, improving documentation, answering users' questions, recommending the plugin to friends, and even sharing simple feedback are all valuable contributions to the growth of this project.
 
-If you would like to join us in developing this plugin, please read the following notes.
+If you would like to contribute to the development of this plugin, please read the following guidelines.
 
 ## How to Contribute
 
 1. **Fork** the repository.
-2. Create a **branch** with a clear name (e.g., `fix/calendar-header` or `feature/shortcut`).
-3. Apply your changes and write small, meaningful commits.
-4. Specify the version via `git tag` and the `manifest.json` file, and run the command
-   `pnpm run version`.
-5. Finally, open a Pull Request and describe precisely what problem it solves in the description.
+2. Create a **branch** with a descriptive name (e.g., `fix/calendar-header` or `feat/shortcut`).
+3. Make your changes and write small, meaningful commits.
+4. Specify the version using `git tag` and the `manifest.json` file, then run `pnpm run version`.
+5. Open a Pull Request and clearly describe the problem your changes address.
 
-> The architecture of this project is inspired by successful plugins such as
-> [notebook-navigator](https://github.com/johansan/notebook-navigator),
+> The architecture of this project draws inspiration from successful Obsidian plugins such as
+> [Notebook Navigator](https://github.com/johansan/notebook-navigator),
 > [Templater](https://github.com/SilentVoid13/Templater), and
-> [Journals](https://github.com/srg-kostyrko/obsidian-journal). If you wish to improve this
-> structure, please consult us first.
+> [Journals](https://github.com/srg-kostyrko/obsidian-journal).
+> If you would like to improve the architecture, please discuss your proposed changes with us before proceeding.
+>
+> Run `pnpm run lint` before submitting your changes. Tooling configurations and validation commands are documented in the [Development Guide](docs/development-and-testing.md).
 
-> Run `pnpm run format` to apply the project's Prettier formatting and `pnpm run lint` to check ESLint rules.
-> See the [development guide](docs/development-and-testing.md) for the configuration and verification commands.
+> The only external runtime dependency of this plugin is
+> [`@internationalized/date`](https://www.npmjs.com/package/@internationalized/date),
+> part of Adobe's React Aria ecosystem. Please avoid introducing new dependencies without discussing them with us first.
 
-> The only external dependency of this plugin on the user side is the
-> [`@internationalized/date`](https://www.npmjs.com/package/@internationalized/date) library from
-> Adobe's React-Aria suite. Please avoid adding new libraries without consulting us.
+## New to Obsidian Plugin Development?
 
-## For newcomers to Obsidian plugin development
+If you have no experience developing Obsidian plugins but are eager to contribute, we recommend the following learning path:
 
-If you have no experience developing Obsidian plugins but are eager to join us, we suggest the
-following path:
+**Learning TypeScript**:
+[Recommended video](https://www.youtube.com/watch?v=BCg4U1FzODs)
 
-**Learn TypeScript**: [I recommend this video](https://www.youtube.com/watch?v=BCg4U1FzODs)
+**Understanding the structure of Obsidian plugins**:
+[Recommended video](https://www.youtube.com/watch?v=AgXa03ZxJ88)
 
-**Get familiar with the structure of Obsidian plugins**:
-[I recommend this video](https://www.youtube.com/watch?v=AgXa03ZxJ88)
+**Creating Pull Requests on GitHub**:
+[Recommended video](https://www.youtube.com/watch?v=nCKdihvneS0)
 
-**Understand the basic functions of this plugin**: You can learn about these functions by referring
-to [this note](src/utils/README.md) and use them in development.
+**Understanding the plugin's core utility functions**:
+Read the [utility functions documentation](src/utils/README.md) to familiarize yourself with these functions and learn how to use them in your contributions.
 
-**For challenges**: You can refer to the
-[official Obsidian plugin development documentation](https://docs.obsidian.md) or get help from
-language models like [Claude](https://claude.ai), [ChatGPT](https://chatgpt.com),
-[Gemini](https://gemini.google.com), and [DeepSeek](https://chat.deepseek.com).
+**Getting help when facing challenges**:
+You can refer to the [official Obsidian developer documentation](https://docs.obsidian.md) or seek assistance from large language models such as
+[Claude](https://claude.ai),
+[ChatGPT](https://chatgpt.com),
+[Gemini](https://gemini.google.com), and
+[DeepSeek](https://chat.deepseek.com).
 
-## Communication
+## Get in Touch
 
-You can reach us via GitHub Issues on this page or through the following Accounts:
+You can reach us by opening an issue in this GitHub repository or through the following channels:
 
 <div align="center">
 
 [![Telegram](https://img.shields.io/badge/Telegram-@HMalek-26A5E4?logo=telegram&logoColor=white)](https://t.me/HMalek)
-[![Telegram](https://img.shields.io/badge/Telegram-@NedaManiOfficial-26A5E4?logo=telegram&logoColor=white)](https://t.me/NedaManiOfficial)
+[![Telegram](https://img.shields.io/badge/Telegram-@NedaManiam-26A5E4?logo=telegram&logoColor=white)](https://t.me/NedaManiam)
 
 </div>

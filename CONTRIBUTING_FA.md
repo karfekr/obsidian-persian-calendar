@@ -21,7 +21,7 @@
 ## نحوه‌ی مشارکت
 
 1. مخزن را **fork** کنید.
-2. یک **branch** با نام واضح (مثلاً `fix/calendar-header` یا `feature/shortcut`) ایجاد کنید.
+2. یک **branch** با نام واضح (مثلاً `fix/calendar-header` یا `feat/shortcut`) ایجاد کنید.
 3. تغییرات خود را اعمال کنید و commit‌های کوچک و معنادار بنویسید.
 4. ورژن را از طریق `git tag` و فایل `manifest.json` مشخص کنید و دستور `pnpm run version` را بزنید.
 5. در نهایت Pull Request را باز کنید و در توضیحات آن دقیقاً بنویسید چه مسئله‌ای را حل می‌کند.
@@ -31,8 +31,6 @@
 > [Templater](https://github.com/SilentVoid13/Templater) و
 > [Journals](https://github.com/srg-kostyrko/obsidian-journal) استفاده کردیم. اگر مایلید این ساختار
 > را بهبود ببخشید، پیش از هر کاری با ما مشورت کنید.
-
-> برای قالب‌بندی کد با Prettier، دستور `pnpm run format` و برای بررسی قوانین ESLint، دستور
 > `pnpm run lint` را اجرا کنید. تنظیمات و دستورهای بررسی در [راهنمای توسعه](docs/development-and-testing.md) آمده‌اند.
 
 > تنها وابستگی خارجی این پلاگین در سمت کاربر، کتابخانه‌ی
@@ -49,6 +47,8 @@
 **آشنایی با ساختار پلاگین‌های ابسیدین**:
 [این ویدیو را پیشنهاد می‌کنم](https://www.youtube.com/watch?v=AgXa03ZxJ88)
 
+**درخواست ادغام در گیتهاب**: [این ویدیو را پیشنهاد می‌کنم](https://www.youtube.com/watch?v=nCKdihvneS0)
+
 **درک فانکشن‌های پایه‌ی این پلاگین**: می‌توانید با مراجعه به [این یادداشت](src/utils/README.md) با
 این توابع آشنا شوید و در توسعه از آن‌ها بهره ببرید.
 
@@ -63,7 +63,7 @@
 <div align=center>
 
 [![Telegram](https://img.shields.io/badge/Telegram-@HMalek-26A5E4?logo=telegram&logoColor=white)](https://t.me/HMalek)
-[![Telegram](https://img.shields.io/badge/Telegram-@NedaManiOfficial-26A5E4?logo=telegram&logoColor=white)](https://t.me/NedaManiOfficial)
+[![Telegram](https://img.shields.io/badge/Telegram-@NedaManiam-26A5E4?logo=telegram&logoColor=white)](https://t.me/NedaManiam)
 
 </div>
 
