@@ -1,9 +1,3 @@
-@container persian-calendar-sidebar (width < 300px) {
-	.persian-calendar__header .persian-calendar__go-current {
-		display: none;
-	}
-}
-
 @container persian-calendar (max-width: 300px) {
 	.persian-calendar__gmonth-gyear,
 	.persian-calendar__gregorian-day--center,
@@ -12,7 +6,8 @@
 	.persian-calendar__hijri-day--corner,
 	.persian-calendar__hmonth-hyear,
 	.persian-calendar__seasons-row,
-	.persian-calendar__datepicker .persian-calendar__go-current,
+	.persian-calendar__datepicker,
+	.persian-calendar__go-current,
 	.persian-calendar__week-numbers {
 		display: none;
 	}

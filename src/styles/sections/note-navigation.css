@@ -258,7 +258,7 @@ body:not(.is-mobile) .persian-calendar-note-nav {
 	white-space: nowrap;
 }
 
-@container persian-calendar-note-nav (max-width: 320px) {
+@container persian-calendar-note-nav (max-width: 300px) {
 	.persian-calendar-note-nav button.persian-calendar-note-nav__today-btn {
 		padding-inline: 5px;
 	}
