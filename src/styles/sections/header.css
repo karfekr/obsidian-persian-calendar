@@ -138,7 +138,6 @@
 	cursor: pointer;
 	font-size: 16px;
 	padding: 5px 10px;
-	border-bottom: solid var(--persian-calendar-color-base-1);
 	color: var(--persian-calendar-color-base-3);
 	font-weight: 600;
 	transition:
@@ -155,7 +154,6 @@
 
 .persian-calendar__season--current {
 	color: var(--persian-calendar-color-primary);
-	border-color: var(--persian-calendar-color-primary);
 }
 
 .persian-calendar__seasons-row {
