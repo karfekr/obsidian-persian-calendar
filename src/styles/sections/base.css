@@ -22,6 +22,8 @@
 	--persian-calendar-duration: 0.2s;
 	--persian-calendar-gap-x-days: 5px;
 	--persian-calendar-gap-y-days: 7px;
+	--persian-calendar-weekday-height: 26px;
+	--persian-calendar-day-row-height: 40px;
 }
 
 .persian-calendar,
