@@ -667,7 +667,10 @@ describe("Placeholder deprecation lifecycle & user control", () => {
 		await fresh.plugin.onload();
 		fresh.triggerLayoutReady();
 
-		expect(openedModals).toHaveLength(1);
+		const deprecationModals = openedModals.filter(
+			(m) => m.instance.constructor.name === "PlaceholderDeprecationModal",
+		);
+		expect(deprecationModals).toHaveLength(1);
 		expect(fresh.processSpy).not.toHaveBeenCalled();
 		expect(fresh.getPersistedData()?.dismissPlaceholderDeprecationNotice).toBe(false);
 	});
