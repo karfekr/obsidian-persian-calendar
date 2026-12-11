@@ -160,13 +160,12 @@ it("uses native theme variables on individual custom tooltip borders and preserv
 			showEvents: { showIROfficialEvents: true },
 		});
 		const tooltip = new Tooltip();
-		const mouseEvent = {
+		const mouseEvent = Object.assign(new MouseEvent("mousemove"), {
 			doc: { querySelector: () => wrapper },
 			win: { innerWidth: 280, innerHeight: 200, scrollY: 0 },
-			instanceOf: (eventType: unknown) => eventType === MouseEvent,
 			pageX: 50,
 			pageY: 180,
-		} as unknown as MouseEvent;
+		});
 		tooltip.showTooltip(mouseEvent, [...events, builtIn], "fa");
 		expect(wrapper.setAttribute).toHaveBeenCalledWith("dir", "rtl");
 		expect(createDiv).toHaveBeenNthCalledWith(1, {
