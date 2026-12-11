@@ -2,6 +2,7 @@ import { Modal, Setting } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import type {
+	TPlaceholderMigrationFailure,
 	TPlaceholderMigrationPreview,
 	TPlaceholderMigrationProgress,
 	TPlaceholderMigrationSummary,
@@ -26,6 +27,7 @@ function formatMessage(template: string, params: Record<string, string | number>
 export default class PlaceholderMigrationModal extends Modal {
 	private closed = false;
 	private executing = false;
+	private scanAbortController: AbortController | null = null;
 	private selectedDateFormat: TDateFormatWithoutHijri;
 	private preview: TPlaceholderMigrationPreview | null = null;
 
@@ -48,12 +50,13 @@ export default class PlaceholderMigrationModal extends Modal {
 			return;
 		}
 
-		this.renderScanning();
 		void this.loadPreview();
 	}
 
 	onClose(): void {
 		this.closed = true;
+		this.scanAbortController?.abort();
+		this.scanAbortController = null;
 		this.contentEl.empty();
 		this.onCloseDone?.();
 	}
@@ -74,37 +77,152 @@ export default class PlaceholderMigrationModal extends Modal {
 		});
 	}
 
-	private renderScanning(): void {
+	private renderProgressView(
+		headingText: string,
+		statusTextKey:
+			"modal.placeholderMigration.scanProgressText" | "modal.placeholderMigration.progressText",
+		totalHint: number,
+		initialStatusText?: string,
+	): (progress: TPlaceholderMigrationProgress) => void {
 		const { contentEl } = this;
 		contentEl.empty();
-		contentEl.createEl("p", {
-			cls: "persian-calendar__migration-status",
-			text: t("modal.placeholderMigration.scanning"),
+
+		contentEl.createEl("h4", {
+			text: headingText,
 		});
+
+		const normalizedHint = Math.max(1, totalHint);
+		const progressEl = contentEl.createEl("progress", {
+			cls: "persian-calendar__migration-progress",
+			attr: { max: String(normalizedHint), value: "0" },
+		});
+		const statusEl = contentEl.createEl("p", {
+			cls: "persian-calendar__migration-status",
+			text:
+				initialStatusText ??
+				formatMessage(t(statusTextKey), {
+					processed: 0,
+					total: normalizedHint,
+				}),
+		});
+		const fileEl = contentEl.createEl("bdi", {
+			cls: "persian-calendar__migration-current-file",
+			text: "",
+			attr: { dir: "auto" },
+		});
+
+		return (progress: TPlaceholderMigrationProgress) => {
+			progressEl.max = Math.max(1, progress.totalFiles);
+			progressEl.value = progress.processedFiles;
+			statusEl.textContent = formatMessage(t(statusTextKey), {
+				processed: progress.processedFiles,
+				total: progress.totalFiles,
+			});
+			fileEl.textContent = progress.currentPath;
+		};
+	}
+
+	private renderScanning(): (progress: TPlaceholderMigrationProgress) => void {
+		const updateProgress = this.renderProgressView(
+			t("modal.placeholderMigration.scanning"),
+			"modal.placeholderMigration.scanProgressText",
+			1,
+			t("modal.placeholderMigration.scanning"),
+		);
+
+		new Setting(this.contentEl).addButton((button) => {
+			button.setButtonText(t("modal.placeholderMigration.cancelBtn")).onClick(() => {
+				this.close();
+			});
+		});
+
+		return updateProgress;
+	}
+
+	private renderFailedFiles(
+		container: HTMLElement,
+		failedFiles: TPlaceholderMigrationFailure[],
+	): void {
+		if (failedFiles.length === 0) return;
+
+		const failedWrap = container.createDiv({
+			cls: "persian-calendar__migration-files",
+		});
+		failedWrap.createEl("h4", {
+			text: t("modal.placeholderMigration.failedFilesHeading"),
+		});
+		const list = failedWrap.createEl("ul", {
+			cls: "persian-calendar__migration-file-list",
+		});
+		for (const failure of failedFiles) {
+			const item = list.createEl("li", {
+				cls: "persian-calendar__migration-file-item persian-calendar__migration-file-item--failed",
+			});
+			item.createEl("bdi", {
+				text: failure.path,
+				attr: { dir: "auto" },
+			});
+			item.createSpan({
+				cls: "persian-calendar__migration-file-error",
+				text: failure.reason,
+			});
+		}
 	}
 
 	private async loadPreview(): Promise<void> {
-		try {
-			const preview = await scanVaultLegacyPlaceholders(this.app);
-			if (this.closed) return;
+		this.scanAbortController?.abort();
+		const abortController = new AbortController();
+		this.scanAbortController = abortController;
+		const updateProgress = this.renderScanning();
 
+		try {
+			const preview = await scanVaultLegacyPlaceholders(this.app, {
+				signal: abortController.signal,
+				onProgress: (progress) => {
+					if (this.closed || abortController.signal.aborted) return;
+					updateProgress(progress);
+				},
+			});
+			if (this.closed || abortController.signal.aborted || preview.cancelled) return;
+
+			this.scanAbortController = null;
 			this.preview = preview;
 			this.renderPreview(preview);
 		} catch (error) {
-			if (this.closed) return;
-			this.renderSummary({
-				status: "failed",
-				scannedFiles: 0,
-				modifiedFiles: 0,
-				replacedPlaceholders: 0,
-				failedFiles: [
-					{
-						path: "/",
-						reason: error instanceof Error ? error.message : String(error),
-					},
-				],
-			});
+			if (this.closed || abortController.signal.aborted) return;
+			this.scanAbortController = null;
+			this.renderScanError(error instanceof Error ? error.message : String(error));
 		}
+	}
+
+	private renderScanError(reason: string): void {
+		const { contentEl } = this;
+		contentEl.empty();
+
+		contentEl.createEl("h4", {
+			cls: "persian-calendar__migration-summary-title persian-calendar__migration-summary-title--failed",
+			text: t("modal.placeholderMigration.scanFailedTitle"),
+		});
+
+		contentEl.createEl("p", {
+			cls: "persian-calendar__migration-warning",
+			text: reason,
+		});
+
+		new Setting(contentEl)
+			.addButton((button) => {
+				button.setButtonText(t("modal.placeholderMigration.closeBtn")).onClick(() => {
+					this.close();
+				});
+			})
+			.addButton((button) => {
+				button
+					.setButtonText(t("modal.placeholderMigration.retryBtn"))
+					.setCta()
+					.onClick(() => {
+						void this.loadPreview();
+					});
+			});
 	}
 
 	private renderStatsGrid(
@@ -176,61 +294,79 @@ export default class PlaceholderMigrationModal extends Modal {
 			});
 		}
 
-		if (preview.affectedFiles.length > 0) {
+		if (preview.affectedFiles.length === 0) {
+			this.renderFailedFiles(contentEl, preview.failedFiles);
+
 			new Setting(contentEl)
-				.setName(t("modal.placeholderMigration.boundaryFormatName"))
-				.addDropdown((dropdown) => {
-					dropdown
-						.addOption("gregorian", t("modal.placeholderMigration.boundaryFormatOptions.gregorian"))
-						.addOption("jalali", t("modal.placeholderMigration.boundaryFormatOptions.jalali"))
-						.setValue(this.selectedDateFormat)
-						.onChange((value) => {
-							this.selectedDateFormat = value === "jalali" ? "jalali" : "gregorian";
+				.addButton((button) => {
+					button.setButtonText(t("modal.placeholderMigration.closeBtn")).onClick(() => {
+						this.close();
+					});
+				})
+				.addButton((button) => {
+					button
+						.setButtonText(t("modal.placeholderMigration.retryBtn"))
+						.setCta()
+						.onClick(() => {
+							void this.loadPreview();
 						});
 				});
+			return;
+		}
 
-			if (
-				this.plugin.setting.dateFormat === "gregorian" &&
-				this.plugin.setting.dailyNoteFormat.includes("jY")
-			) {
-				contentEl.createEl("p", {
-					cls: "persian-calendar__migration-hint",
-					text: t("modal.placeholderMigration.boundaryFormatMismatchHint"),
-				});
-			}
-
-			const filesWrap = contentEl.createDiv({
-				cls: "persian-calendar__migration-files",
-			});
-			filesWrap.createEl("h4", {
-				text: t("modal.placeholderMigration.previewFilesHeading"),
-			});
-			const list = filesWrap.createEl("ul", {
-				cls: "persian-calendar__migration-file-list",
+		new Setting(contentEl)
+			.setName(t("modal.placeholderMigration.boundaryFormatName"))
+			.addDropdown((dropdown) => {
+				dropdown
+					.addOption("gregorian", t("modal.placeholderMigration.boundaryFormatOptions.gregorian"))
+					.addOption("jalali", t("modal.placeholderMigration.boundaryFormatOptions.jalali"))
+					.setValue(this.selectedDateFormat)
+					.onChange((value) => {
+						this.selectedDateFormat = value === "jalali" ? "jalali" : "gregorian";
+					});
 			});
 
-			for (const item of preview.affectedFiles.slice(0, MAX_PREVIEW_FILES)) {
-				const row = list.createEl("li", {
-					cls: "persian-calendar__migration-file-item",
-				});
-				row.createEl("bdi", {
-					text: item.path,
-					attr: { dir: "auto" },
-				});
-				row.createSpan({
-					cls: "persian-calendar__migration-file-count",
-					text: item.count.toString(),
-				});
-			}
+		if (
+			this.plugin.setting.dateFormat === "gregorian" &&
+			this.plugin.setting.dailyNoteFormat.includes("jY")
+		) {
+			contentEl.createEl("p", {
+				cls: "persian-calendar__migration-hint",
+				text: t("modal.placeholderMigration.boundaryFormatMismatchHint"),
+			});
+		}
 
-			if (preview.affectedFiles.length > MAX_PREVIEW_FILES) {
-				filesWrap.createEl("p", {
-					cls: "persian-calendar__migration-hint",
-					text: formatMessage(t("modal.placeholderMigration.previewMoreFiles"), {
-						count: preview.affectedFiles.length - MAX_PREVIEW_FILES,
-					}),
-				});
-			}
+		const filesWrap = contentEl.createDiv({
+			cls: "persian-calendar__migration-files",
+		});
+		filesWrap.createEl("h4", {
+			text: t("modal.placeholderMigration.previewFilesHeading"),
+		});
+		const list = filesWrap.createEl("ul", {
+			cls: "persian-calendar__migration-file-list",
+		});
+
+		for (const item of preview.affectedFiles.slice(0, MAX_PREVIEW_FILES)) {
+			const row = list.createEl("li", {
+				cls: "persian-calendar__migration-file-item",
+			});
+			row.createEl("bdi", {
+				text: item.path,
+				attr: { dir: "auto" },
+			});
+			row.createSpan({
+				cls: "persian-calendar__migration-file-count",
+				text: item.count.toString(),
+			});
+		}
+
+		if (preview.affectedFiles.length > MAX_PREVIEW_FILES) {
+			filesWrap.createEl("p", {
+				cls: "persian-calendar__migration-hint",
+				text: formatMessage(t("modal.placeholderMigration.previewMoreFiles"), {
+					count: preview.affectedFiles.length - MAX_PREVIEW_FILES,
+				}),
+			});
 		}
 
 		new Setting(contentEl)
@@ -243,7 +379,6 @@ export default class PlaceholderMigrationModal extends Modal {
 				button
 					.setButtonText(t("modal.placeholderMigration.confirmBtn"))
 					.setCta()
-					.setDisabled(preview.affectedFiles.length === 0)
 					.onClick(() => {
 						void this.runMigration();
 					});
@@ -257,46 +392,19 @@ export default class PlaceholderMigrationModal extends Modal {
 		}
 
 		this.executing = true;
-		const { contentEl } = this;
-		contentEl.empty();
-
-		contentEl.createEl("h4", {
-			text: t("modal.placeholderMigration.runningTitle"),
-		});
-
-		const totalHint = Math.max(1, this.preview?.scannedFiles ?? 1);
-		const progressEl = contentEl.createEl("progress", {
-			cls: "persian-calendar__migration-progress",
-			attr: { max: String(totalHint), value: "0" },
-		});
-		const statusEl = contentEl.createEl("p", {
-			cls: "persian-calendar__migration-status",
-			text: formatMessage(t("modal.placeholderMigration.progressText"), {
-				processed: 0,
-				total: totalHint,
-			}),
-		});
-		const fileEl = contentEl.createEl("bdi", {
-			cls: "persian-calendar__migration-current-file",
-			text: "",
-			attr: { dir: "auto" },
-		});
-
-		const onProgress = (progress: TPlaceholderMigrationProgress) => {
-			if (this.closed) return;
-			progressEl.max = Math.max(1, progress.totalFiles);
-			progressEl.value = progress.processedFiles;
-			statusEl.textContent = formatMessage(t("modal.placeholderMigration.progressText"), {
-				processed: progress.processedFiles,
-				total: progress.totalFiles,
-			});
-			fileEl.textContent = progress.currentPath;
-		};
+		const updateProgress = this.renderProgressView(
+			t("modal.placeholderMigration.runningTitle"),
+			"modal.placeholderMigration.progressText",
+			this.preview?.scannedFiles ?? 1,
+		);
 
 		try {
 			const summary = await executeVaultLegacyPlaceholderMigration(this.app, {
 				dateFormat: this.selectedDateFormat,
-				onProgress,
+				onProgress: (progress) => {
+					if (this.closed) return;
+					updateProgress(progress);
+				},
 			});
 			if (this.closed) return;
 			this.renderSummary(summary);
@@ -343,30 +451,7 @@ export default class PlaceholderMigrationModal extends Modal {
 			},
 		]);
 
-		if (summary.failedFiles.length > 0) {
-			const failedWrap = contentEl.createDiv({
-				cls: "persian-calendar__migration-files",
-			});
-			failedWrap.createEl("h4", {
-				text: t("modal.placeholderMigration.failedFilesHeading"),
-			});
-			const list = failedWrap.createEl("ul", {
-				cls: "persian-calendar__migration-file-list",
-			});
-			for (const failure of summary.failedFiles) {
-				const item = list.createEl("li", {
-					cls: "persian-calendar__migration-file-item persian-calendar__migration-file-item--failed",
-				});
-				item.createEl("bdi", {
-					text: failure.path,
-					attr: { dir: "auto" },
-				});
-				item.createSpan({
-					cls: "persian-calendar__migration-file-error",
-					text: failure.reason,
-				});
-			}
-		}
+		this.renderFailedFiles(contentEl, summary.failedFiles);
 
 		new Setting(contentEl).addButton((button) => {
 			button

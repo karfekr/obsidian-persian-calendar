@@ -67,7 +67,7 @@ export default class Tooltip {
 		let x: number | undefined;
 		let y: number | undefined;
 
-		if (e.instanceOf(MouseEvent)) {
+		if (e instanceof MouseEvent) {
 			x = e.pageX;
 			y = e.pageY;
 		} else if (Platform.isMobile && e.type === "touchstart") {

@@ -351,7 +351,7 @@ function createLifecycleHarness(
 	let persistedData: Record<string, unknown> | null = storedData ? { ...storedData } : null;
 	let layoutReadyCb: (() => void) | null = null;
 	const registeredCommands: Array<{ id: string; name: string; callback?: () => void }> = [];
-	const { mockApp, files, processSpy, modifySpy } = createVaultHarness(vaultFiles);
+	const { mockApp, files, cachedReadSpy, processSpy, modifySpy } = createVaultHarness(vaultFiles);
 
 	const fullApp = {
 		...mockApp,
@@ -414,6 +414,7 @@ function createLifecycleHarness(
 	return {
 		plugin,
 		files,
+		cachedReadSpy,
 		processSpy,
 		modifySpy,
 		saveDataSpy,
@@ -680,6 +681,156 @@ describe("Placeholder deprecation lifecycle & user control", () => {
 			"Confirm & Migrate",
 		]);
 		openedModals[0].instance.close();
+	});
+
+	it("never scans vault notes during startup and only scans after clicking Migrate All Placeholders", async () => {
+		const harness = createLifecycleHarness(
+			{
+				language: "en",
+				dateFormat: "jalali",
+				legacyPathPatternsMigrated: true,
+				bracketedPathPatternsMigrated: true,
+				lastSeenVersion: "5.2.0",
+			},
+			{
+				"Notes/One.md": "{{تاریخ شمسی یادداشت}}",
+				"Notes/Two.md": "Plain content",
+			},
+		);
+		activeCleanups.push(harness.cleanup);
+
+		await harness.plugin.onload();
+		harness.triggerLayoutReady();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(openedModals).toHaveLength(1);
+		expect(harness.cachedReadSpy).not.toHaveBeenCalled();
+		expect(harness.processSpy).not.toHaveBeenCalled();
+
+		// Clicking "Migrate All Placeholders" starts the scan
+		openedModals[0].instance.buttons[1].click();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(harness.cachedReadSpy).toHaveBeenCalledTimes(2);
+		expect(harness.processSpy).not.toHaveBeenCalled();
+		expect(openedModals).toHaveLength(2);
+		expect(openedModals[1].instance.buttons.map((b) => b.text)).toEqual([
+			"Cancel",
+			"Confirm & Migrate",
+		]);
+	});
+
+	it("displays scan progress modal and cancels scanning gracefully when Cancel is clicked", async () => {
+		let releaseFirstRead!: () => void;
+		const firstReadGate = new Promise<void>((resolve) => {
+			releaseFirstRead = resolve;
+		});
+
+		const harness = createLifecycleHarness(
+			{
+				language: "en",
+				dateFormat: "jalali",
+				legacyPathPatternsMigrated: true,
+				bracketedPathPatternsMigrated: true,
+				lastSeenVersion: "5.2.0",
+			},
+			{
+				"Notes/First.md": "{{تاریخ شمسی یادداشت}}",
+				"Notes/Second.md": "{{سال جاری}}",
+			},
+		);
+		activeCleanups.push(harness.cleanup);
+
+		harness.cachedReadSpy.mockImplementationOnce(async () => {
+			await firstReadGate;
+			return "{{تاریخ شمسی یادداشت}}";
+		});
+
+		await harness.plugin.onload();
+		harness.plugin.openPlaceholderMigrationModal();
+
+		expect(openedModals).toHaveLength(1);
+		const modal = openedModals[0].instance;
+		expect(findNode(modal.contentEl, (n) => n.tag === "progress")).not.toBeNull();
+		expect(modal.buttons.map((b) => b.text)).toEqual(["Cancel"]);
+
+		// User cancels while the first file read is still pending
+		modal.buttons[0].click();
+		releaseFirstRead();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		// Second file must never be read and no files modified
+		expect(harness.cachedReadSpy).toHaveBeenCalledTimes(1);
+		expect(harness.processSpy).not.toHaveBeenCalled();
+	});
+
+	it("handles empty scan results and scan errors with retry gracefully", async () => {
+		const emptyHarness = createLifecycleHarness(
+			{
+				language: "en",
+				dateFormat: "gregorian",
+				legacyPathPatternsMigrated: true,
+				bracketedPathPatternsMigrated: true,
+				lastSeenVersion: "5.2.0",
+			},
+			{ "Notes/Clean.md": "{{note:jYYYY-jMM-jDD}}" },
+		);
+		activeCleanups.push(emptyHarness.cleanup);
+
+		await emptyHarness.plugin.onload();
+		emptyHarness.plugin.openPlaceholderMigrationModal();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(openedModals).toHaveLength(1);
+		expect(openedModals[0].instance.buttons.map((b) => b.text)).toEqual(["Close"]);
+		expect(
+			findNode(openedModals[0].instance.contentEl, (n) =>
+				n.text.includes("All your notes and templates are up to date"),
+			),
+		).not.toBeNull();
+		openedModals[0].instance.close();
+
+		// Now test fatal scan error followed by successful retry
+		openedModals.length = 0;
+		const errorHarness = createLifecycleHarness(
+			{
+				language: "en",
+				dateFormat: "gregorian",
+				legacyPathPatternsMigrated: true,
+				bracketedPathPatternsMigrated: true,
+				lastSeenVersion: "5.2.0",
+			},
+			{ "Notes/Legacy.md": "{{تاریخ شمسی یادداشت}}" },
+		);
+		activeCleanups.push(errorHarness.cleanup);
+
+		const originalGetMarkdownFiles = errorHarness.plugin.app.vault.getMarkdownFiles.bind(
+			errorHarness.plugin.app.vault,
+		);
+		errorHarness.plugin.app.vault.getMarkdownFiles = vi
+			.fn()
+			.mockImplementationOnce(() => {
+				throw new Error("Vault index unavailable");
+			})
+			.mockImplementation(() => originalGetMarkdownFiles());
+
+		await errorHarness.plugin.onload();
+		errorHarness.plugin.openPlaceholderMigrationModal();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		const errorModal = openedModals[0].instance;
+		expect(errorModal.buttons.map((b) => b.text)).toEqual(["Close", "Retry"]);
+		expect(findNode(errorModal.contentEl, (n) => n.text === "Scanning failed")).not.toBeNull();
+		expect(
+			findNode(errorModal.contentEl, (n) => n.text === "Vault index unavailable"),
+		).not.toBeNull();
+
+		// Retry succeeds and shows confirmation modal
+		errorModal.buttons[1].click();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+
+		expect(errorModal.buttons.map((b) => b.text)).toEqual(["Cancel", "Confirm & Migrate"]);
+		expect(errorHarness.processSpy).not.toHaveBeenCalled();
 	});
 });
 

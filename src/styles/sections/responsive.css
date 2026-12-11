@@ -12,21 +12,32 @@
 		display: none;
 	}
 
+	.persian-calendar__content {
+		--persian-calendar-day-row-height: 30px;
+		--persian-calendar-gap-x-days: 4px;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: var(--persian-calendar-weekday-height) auto;
+		row-gap: 5px;
+	}
+
+	.persian-calendar__weekday--container,
+	.persian-calendar__days {
+		grid-column: 1;
+	}
+
 	.persian-calendar__days {
 		border: none;
-		gap: 0 4px;
-		grid-auto-rows: 30px;
+		grid-auto-rows: var(--persian-calendar-day-row-height);
+		grid-template-rows: none;
+		row-gap: 0;
 	}
 
 	.persian-calendar__day {
 		align-items: center;
 		border-radius: 999px;
 		height: 25px;
+		justify-self: center;
 		width: 25px;
-	}
-
-	.persian-calendar__content {
-		grid-template-columns: 0 minmax(0, 1fr);
 	}
 
 	.persian-calendar__jalali-state {
@@ -36,6 +47,13 @@
 	.persian-calendar__jmonth--en,
 	.persian-calendar__jyear--en {
 		font-size: 13px;
+	}
+}
+
+@container persian-calendar (width < 300px) {
+	.persian-calendar__jalali-day {
+		font-size: 14px;
+		line-height: 1.2;
 	}
 }
 

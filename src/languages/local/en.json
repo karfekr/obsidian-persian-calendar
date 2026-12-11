@@ -297,6 +297,9 @@
 		"placeholderMigration": {
 			"title": "Migrate Legacy Placeholders",
 			"scanning": "Scanning notes...",
+			"scanProgressText": "Scanning file {processed} of {total}",
+			"scanFailedTitle": "Scanning failed",
+			"retryBtn": "Retry",
 			"alreadyRunning": "A migration is already running. Please wait for it to finish.",
 			"emptyDesc": "{scanned} notes scanned. All your notes and templates are up to date.",
 			"scanWarnings": "{count} file(s) could not be read during scanning.",

@@ -295,6 +295,9 @@
 		"placeholderMigration": {
 			"title": "مهاجرت عبارات معنادار قدیمی",
 			"scanning": "در حال اسکن یادداشت‌ها...",
+			"scanProgressText": "در حال اسکن فایل {processed} از {total}",
+			"scanFailedTitle": "اسکن یادداشت‌ها ناموفق بود",
+			"retryBtn": "تلاش مجدد",
 			"alreadyRunning": "یک فرایند مهاجرت هم‌اکنون در حال اجراست. لطفاً تا پایان آن صبر کنید.",
 			"emptyDesc": "{scanned} یادداشت بررسی شد. همه‌ی یادداشت‌ها و قالب‌های شما به‌روز هستند.",
 			"scanWarnings": "{count} فایل هنگام اسکن قابل خواندن نبود.",
