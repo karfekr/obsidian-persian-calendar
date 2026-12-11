@@ -1,5 +1,5 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import prettier from "eslint-config-prettier/flat";
+import disableFormattingRules from "eslint-config-prettier/flat";
 import obsidianmd from "eslint-plugin-obsidianmd";
 import globals from "globals";
 
@@ -32,5 +32,5 @@ export default defineConfig(
 			],
 		},
 	},
-	prettier,
+	disableFormattingRules,
 );

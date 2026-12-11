@@ -2,9 +2,18 @@
 	"name": "obsidian-persian-calendar",
 	"version": "5.1.0",
 	"description": "Persian/Jalali calendar integration featuring dynamic note paths, placeholders, API access, and event display.",
+	"keywords": [
+		"calendar",
+		"jalali",
+		"obsidian",
+		"persian",
+		"plugin"
+	],
+	"homepage": "https://github.com/karfekr/obsidian-persian-calendar#readme",
+	"bugs": {
+		"url": "https://github.com/karfekr/obsidian-persian-calendar/issues"
+	},
 	"license": "GPL-3.0-only",
-	"main": "main.js",
-	"type": "module",
 	"author": {
 		"name": "Hossein Maleknejad",
 		"url": "http://karfekr.ir"
@@ -35,25 +44,17 @@
 		"type": "git",
 		"url": "https://github.com/karfekr/obsidian-persian-calendar.git"
 	},
-	"bugs": {
-		"url": "https://github.com/karfekr/obsidian-persian-calendar/issues"
-	},
-	"homepage": "https://github.com/karfekr/obsidian-persian-calendar#readme",
-	"keywords": [
-		"obsidian",
-		"plugin",
-		"persian",
-		"jalali",
-		"calendar"
-	],
+	"type": "module",
+	"main": "main.js",
 	"scripts": {
-		"lint": "eslint . --max-warnings 0",
+		"lint": "eslint . --cache --cache-strategy content --max-warnings 0",
 		"lint:fix": "pnpm run lint --fix",
-		"format": "prettier --write .",
-		"format:check": "prettier --check .",
+		"lint:ci": "eslint . --max-warnings 0",
+		"format": "oxfmt .",
+		"format:check": "oxfmt --check .",
 		"typecheck": "tsc --noEmit --skipLibCheck",
 		"clean": "node scripts/clean.mjs",
-		"version": "node scripts/sync-version.mjs && prettier --write manifest.json versions.json package.json && pnpm run lint",
+		"version": "node scripts/sync-version.mjs && pnpm run format && pnpm run lint",
 		"dev": "node esbuild.config.mjs && node scripts/build-styles.mjs --watch",
 		"build": "pnpm run clean && pnpm run build:style && node esbuild.config.mjs production && pnpm run typecheck",
 		"build:style": "node scripts/build-styles.mjs",
@@ -68,6 +69,8 @@
 	"devDependencies": {
 		"@codemirror/state": "6.7.6",
 		"@codemirror/view": "6.43.13",
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
 		"@types/node": "^26.6.11",
 		"chokidar": "^6.0.0",
 		"esbuild": "0.28.2",
@@ -76,8 +79,9 @@
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "^17.15.0",
 		"lightningcss": "^1.33.0",
+		"nano-staged": "^1.0.2",
 		"obsidian": "^1.14.4",
-		"prettier": "^3.10.2",
+		"oxfmt": "^0.82.0",
 		"simple-git-hooks": "^2.14.0",
 		"tslib": "2.9.1",
 		"tsx": "^4.23.15",
@@ -85,9 +89,17 @@
 		"typescript-eslint": "^8.75.0",
 		"vitest": "^5.1.2"
 	},
-	"packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
 	"simple-git-hooks": {
-		"pre-commit": "pnpm run lint && pnpm run format",
+		"pre-commit": "pnpm exec nano-staged",
+		"commit-msg": "pnpm exec commitlint --edit \"$1\"",
 		"pre-push": "pnpm run build && pnpm run test -- run"
-	}
+	},
+	"nano-staged": {
+		"*.{js,mjs,cjs,ts,mts,cts}": [
+			"eslint --fix --max-warnings 0",
+			"oxfmt"
+		],
+		"*.{json,jsonc,css,md,yaml,yml}": "oxfmt"
+	},
+	"packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
 }

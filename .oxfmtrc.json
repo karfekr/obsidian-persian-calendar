@@ -1,0 +1,7 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"printWidth": 100,
+	"useTabs": true,
+	"tabWidth": 2,
+	"ignorePatterns": ["/data.json", "/main.js", "/pnpm-lock.yaml", "/styles.css"]
+}

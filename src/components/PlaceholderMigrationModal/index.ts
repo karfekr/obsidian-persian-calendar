@@ -80,7 +80,8 @@ export default class PlaceholderMigrationModal extends Modal {
 	private renderProgressView(
 		headingText: string,
 		statusTextKey:
-			"modal.placeholderMigration.scanProgressText" | "modal.placeholderMigration.progressText",
+			| "modal.placeholderMigration.scanProgressText"
+			| "modal.placeholderMigration.progressText",
 		totalHint: number,
 		initialStatusText?: string,
 	): (progress: TPlaceholderMigrationProgress) => void {
