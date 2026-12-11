@@ -60,9 +60,44 @@ function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const ALL_LEGACY_KEYS = Object.keys(getLegacyPlaceholderMigrationMap("gregorian"));
-const LEGACY_PLACEHOLDER_SOURCE = ALL_LEGACY_KEYS.map(escapeRegExp).join("|");
-const LEGACY_PLACEHOLDER_TEST_REGEX = new RegExp(LEGACY_PLACEHOLDER_SOURCE);
+const UI_YIELD_BUDGET_MS = 16;
+
+let cachedLegacyPlaceholderSource: string | null = null;
+let cachedLegacyTestRegex: RegExp | null = null;
+let cachedLegacyReplaceRegex: RegExp | null = null;
+
+function getLegacyPlaceholderSource(): string {
+	if (cachedLegacyPlaceholderSource === null) {
+		cachedLegacyPlaceholderSource = Object.keys(getLegacyPlaceholderMigrationMap("gregorian"))
+			.map(escapeRegExp)
+			.join("|");
+	}
+	return cachedLegacyPlaceholderSource;
+}
+
+function getLegacyTestRegex(): RegExp {
+	if (cachedLegacyTestRegex === null) {
+		cachedLegacyTestRegex = new RegExp(getLegacyPlaceholderSource());
+	}
+	return cachedLegacyTestRegex;
+}
+
+function getLegacyReplaceRegex(): RegExp {
+	if (cachedLegacyReplaceRegex === null) {
+		cachedLegacyReplaceRegex = new RegExp(getLegacyPlaceholderSource(), "g");
+	}
+	return cachedLegacyReplaceRegex;
+}
+
+function yieldToMainThread(): Promise<void> {
+	return new Promise((resolve) => {
+		if (typeof window !== "undefined") {
+			window.setTimeout(resolve, 0);
+			return;
+		}
+		queueMicrotask(resolve);
+	});
+}
 
 const REPRESENTATIVE_LEGACY_KEYS = [
 	"{{تاریخ شمسی یادداشت}}",
@@ -87,12 +122,18 @@ export type TPlaceholderMigrationPreview = {
 	affectedFiles: TPlaceholderMigrationPreviewFile[];
 	totalPlaceholders: number;
 	failedFiles: TPlaceholderMigrationFailure[];
+	cancelled?: boolean;
 };
 
 export type TPlaceholderMigrationProgress = {
 	processedFiles: number;
 	totalFiles: number;
 	currentPath: string;
+};
+
+export type TPlaceholderScanOptions = {
+	onProgress?: (progress: TPlaceholderMigrationProgress) => void;
+	signal?: AbortSignal;
 };
 
 export type TPlaceholderMigrationSummary = {
@@ -120,7 +161,23 @@ export function getRepresentativeMigrationExamples(
 }
 
 export function hasLegacyPlaceholders(content: string): boolean {
-	return LEGACY_PLACEHOLDER_TEST_REGEX.test(content);
+	return content.includes("{{") && getLegacyTestRegex().test(content);
+}
+
+export function countLegacyPlaceholdersInContent(content: string): number {
+	if (!hasLegacyPlaceholders(content)) {
+		return 0;
+	}
+
+	const replaceRegex = getLegacyReplaceRegex();
+	replaceRegex.lastIndex = 0;
+	let count = 0;
+
+	while (replaceRegex.exec(content) !== null) {
+		count += 1;
+	}
+
+	return count;
 }
 
 export function analyzeLegacyPlaceholdersInContent(
@@ -132,7 +189,8 @@ export function analyzeLegacyPlaceholdersInContent(
 	}
 
 	const map = getLegacyPlaceholderMigrationMap(dateFormat);
-	const replaceRegex = new RegExp(LEGACY_PLACEHOLDER_SOURCE, "g");
+	const replaceRegex = getLegacyReplaceRegex();
+	replaceRegex.lastIndex = 0;
 	let count = 0;
 
 	const migratedContent = content.replace(replaceRegex, (match) => {
@@ -152,18 +210,58 @@ export function migrateLegacyPlaceholdersInContent(
 	return analyzeLegacyPlaceholdersInContent(content, dateFormat).migratedContent;
 }
 
-export async function scanVaultLegacyPlaceholders(app: App): Promise<TPlaceholderMigrationPreview> {
+export async function scanVaultLegacyPlaceholders(
+	app: App,
+	options: TPlaceholderScanOptions = {},
+): Promise<TPlaceholderMigrationPreview> {
+	if (options.signal?.aborted) {
+		return {
+			scannedFiles: 0,
+			affectedFiles: [],
+			totalPlaceholders: 0,
+			failedFiles: [],
+			cancelled: true,
+		};
+	}
+
 	const files = app.vault.getMarkdownFiles();
 	const affectedFiles: TPlaceholderMigrationPreviewFile[] = [];
 	const failedFiles: TPlaceholderMigrationFailure[] = [];
 	let scannedFiles = 0;
 	let totalPlaceholders = 0;
+	let lastYieldAt = Date.now();
 
 	for (const file of files) {
+		if (options.signal?.aborted) {
+			return {
+				scannedFiles,
+				affectedFiles,
+				totalPlaceholders,
+				failedFiles,
+				cancelled: true,
+			};
+		}
+
 		scannedFiles += 1;
+		options.onProgress?.({
+			processedFiles: scannedFiles,
+			totalFiles: files.length,
+			currentPath: file.path,
+		});
+
 		try {
 			const content = await app.vault.cachedRead(file);
-			const { count } = analyzeLegacyPlaceholdersInContent(content);
+			if (options.signal?.aborted) {
+				return {
+					scannedFiles: scannedFiles - 1,
+					affectedFiles,
+					totalPlaceholders,
+					failedFiles,
+					cancelled: true,
+				};
+			}
+
+			const count = countLegacyPlaceholdersInContent(content);
 			if (count > 0) {
 				affectedFiles.push({ path: file.path, count });
 				totalPlaceholders += count;
@@ -173,6 +271,11 @@ export async function scanVaultLegacyPlaceholders(app: App): Promise<TPlaceholde
 				path: file.path,
 				reason: error instanceof Error ? error.message : String(error),
 			});
+		}
+
+		if (Date.now() - lastYieldAt >= UI_YIELD_BUDGET_MS) {
+			await yieldToMainThread();
+			lastYieldAt = Date.now();
 		}
 	}
 
@@ -210,6 +313,7 @@ export async function executeVaultLegacyPlaceholderMigration(
 		let scannedFiles = 0;
 		let modifiedFiles = 0;
 		let replacedPlaceholders = 0;
+		let lastYieldAt = Date.now();
 
 		for (const file of files) {
 			scannedFiles += 1;
@@ -221,28 +325,33 @@ export async function executeVaultLegacyPlaceholderMigration(
 
 			try {
 				const cachedContent = await app.vault.cachedRead(file);
-				if (!hasLegacyPlaceholders(cachedContent)) continue;
+				if (hasLegacyPlaceholders(cachedContent)) {
+					let fileReplacedCount = 0;
+					await app.vault.process(file, (current) => {
+						const { count, migratedContent } = analyzeLegacyPlaceholdersInContent(
+							current,
+							dateFormat,
+						);
+						// Assign rather than accumulate in case vault.process retries on concurrent edits.
+						fileReplacedCount = count;
+						return migratedContent;
+					});
 
-				let fileReplacedCount = 0;
-				await app.vault.process(file, (current) => {
-					const { count, migratedContent } = analyzeLegacyPlaceholdersInContent(
-						current,
-						dateFormat,
-					);
-					// Assign rather than accumulate in case vault.process retries on concurrent edits.
-					fileReplacedCount = count;
-					return migratedContent;
-				});
-
-				if (fileReplacedCount > 0) {
-					modifiedFiles += 1;
-					replacedPlaceholders += fileReplacedCount;
+					if (fileReplacedCount > 0) {
+						modifiedFiles += 1;
+						replacedPlaceholders += fileReplacedCount;
+					}
 				}
 			} catch (error) {
 				failedFiles.push({
 					path: file.path,
 					reason: error instanceof Error ? error.message : String(error),
 				});
+			}
+
+			if (Date.now() - lastYieldAt >= UI_YIELD_BUDGET_MS) {
+				await yieldToMainThread();
+				lastYieldAt = Date.now();
 			}
 		}
 
