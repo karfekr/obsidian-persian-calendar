@@ -20,10 +20,7 @@ export default defineConfig(
 		languageOptions: {
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: [
-						"vitest.config.mts",
-						"scripts/get-release-notes.ts",
-					],
+					allowDefaultProject: ["vitest.config.mts", "scripts/get-release-notes.ts"],
 				},
 				tsconfigRootDir: import.meta.dirname,
 			},
