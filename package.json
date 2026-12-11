@@ -4,6 +4,7 @@
 	"description": "Persian/Jalali calendar integration featuring dynamic note paths, placeholders, API access, and event display.",
 	"license": "GPL-3.0-only",
 	"main": "main.js",
+	"type": "module",
 	"author": {
 		"name": "Hossein Maleknejad",
 		"url": "http://karfekr.ir"
