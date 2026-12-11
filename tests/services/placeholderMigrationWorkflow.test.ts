@@ -33,9 +33,12 @@ type MockNode = {
 	onclick?: () => void;
 	addEventListener: (event: string, cb: () => void) => void;
 	empty: () => void;
+	replaceChildren: (...nodes: MockNode[]) => void;
 	appendChild: (child: MockNode) => MockNode;
+	classList: { add: (...cls: string[]) => void };
 	addClass: (...cls: string[]) => void;
 	setAttr: (k: string, v: string) => void;
+	setAttribute: (k: string, v: string) => void;
 	createEl: (
 		tag: string,
 		opts?: {
@@ -104,15 +107,29 @@ function makeMockNode(tag = "div", text = ""): MockNode {
 				activeModal.buttons.length = 0;
 			}
 		},
+		replaceChildren(...nodes: MockNode[]) {
+			node.empty();
+			for (const child of nodes) {
+				node.appendChild(child);
+			}
+		},
 		appendChild(child: MockNode) {
 			node.children.push(child);
 			return child;
+		},
+		classList: {
+			add(...cls: string[]) {
+				node.addClass(...cls);
+			},
 		},
 		addClass(...cls: string[]) {
 			for (const c of cls) node.classes.add(c);
 		},
 		setAttr(k: string, v: string) {
 			node.attrs[k] = v;
+		},
+		setAttribute(k: string, v: string) {
+			node.setAttr(k, v);
 		},
 		createEl(childTag, opts) {
 			const child = makeMockNode(childTag, opts?.text ?? "");
