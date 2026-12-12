@@ -14,7 +14,6 @@
 		"Microsoft YaHei Light", sans-serif;
 	--persian-calendar-color-static: #fdfdfd;
 	--persian-calendar-color-primary: var(--color-accent);
-	--persian-calendar-color-primary-text: var(--color-base-100);
 	--persian-calendar-color-red: var(--color-red);
 	--persian-calendar-color-base-1: var(--color-base-30);
 	--persian-calendar-color-base-2: var(--color-base-60);
@@ -24,16 +23,12 @@
 	--persian-calendar-gap-y-days: 7px;
 	--persian-calendar-weekday-height: 26px;
 	--persian-calendar-day-row-height: 40px;
+	font-family: var(--persian-calendar-font);
 }
 
 .persian-calendar,
 .persian-calendar * {
 	box-sizing: border-box;
-}
-.persian-calendar {
-	container-name: persian-calendar;
-	container-type: inline-size;
-	font-family: var(--persian-calendar-font);
 }
 
 .persian-live-expression {

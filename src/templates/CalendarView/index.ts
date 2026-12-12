@@ -3,10 +3,11 @@ import { MarkdownView, View } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import { NoteService } from "src/services";
 import type { TJalali, TSetting } from "src/types";
-import { dateToJalali, todayTehran } from "src/utils/dateUtils";
+import { dateToJalali, getWeekStartCalculator, todayTehran } from "src/utils/dateUtils";
 
 import CalendarRenderer from "./CalendarRenderer";
 import CalendarNavigation from "./CalendarRenderer/CalendarNavigation";
+import type { TActiveSeason, TActiveWeek } from "./CalendarState";
 import CalendarState from "./CalendarState";
 
 export default class CalendarView extends View {
@@ -66,7 +67,7 @@ export default class CalendarView extends View {
 			}),
 		);
 
-		this.syncActiveDailyNote();
+		this.syncActivePeriodicNote(false);
 
 		this.render();
 	}
@@ -76,7 +77,7 @@ export default class CalendarView extends View {
 			return;
 		}
 
-		this.syncActiveDailyNote();
+		this.syncActivePeriodicNote();
 	}
 
 	async onClose() {
@@ -93,25 +94,80 @@ export default class CalendarView extends View {
 	}
 
 	public refreshCalendar() {
+		this.syncActivePeriodicNote(false);
 		this.render();
 	}
 
-	private syncActiveDailyNote() {
+	private syncActivePeriodicNote(shouldRender = true) {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		const next = view?.file ? this.notesService.getDailyNoteDate(view.file) : null;
-		const current = this.calendarState.getActiveJDate();
+		const info = view?.file ? this.notesService.getPeriodicNoteInfo(view.file) : null;
 
-		if (this.isSameJDate(current, next)) {
+		const nextDate: TJalali | null =
+			info?.type === "daily" ? { jy: info.jy, jm: info.jm, jd: info.jd } : null;
+		const nextWeek: TActiveWeek | null =
+			info?.type === "weekly" ? { jy: info.weekYear, weekNumber: info.weekNumber } : null;
+		const nextSeason: TActiveSeason | null =
+			info?.type === "seasonal" ? { jy: info.jy, seasonNumber: info.seasonNumber } : null;
+
+		const currentDate = this.calendarState.getActiveJDate();
+		const currentWeek = this.calendarState.getActiveWeek();
+		const currentSeason = this.calendarState.getActiveSeason();
+
+		if (
+			this.isSameJDate(currentDate, nextDate) &&
+			this.isSameWeek(currentWeek, nextWeek) &&
+			this.isSameSeason(currentSeason, nextSeason)
+		) {
 			return;
 		}
 
-		this.calendarState.setActiveJDate(next);
+		this.calendarState.setActiveJDate(nextDate);
+		this.calendarState.setActiveWeek(nextWeek);
+		this.calendarState.setActiveSeason(nextSeason);
 
-		if (next) {
-			this.calendarState.setJState(next.jy, next.jm);
+		if (info?.type === "daily") {
+			this.calendarState.setJState(info.jy, info.jm);
+		} else if (info?.type === "weekly") {
+			this.navigateToWeekIfNeeded(info.weekYear, info.weekNumber, info.anchor);
+		} else if (info?.type === "seasonal") {
+			const { jYearState } = this.calendarState.getJState();
+			if (jYearState !== info.jy) {
+				this.calendarState.setJState(info.jy, (info.seasonNumber - 1) * 3 + 1);
+			}
 		}
 
-		this.render();
+		if (shouldRender) {
+			this.render();
+		}
+	}
+
+	private monthDisplaysWeek(jy: number, jm: number, weekYear: number, weekNumber: number): boolean {
+		return this.calendarState
+			.getWeekNumbersForMonth(jy, jm, this.setting.weekCalculation)
+			.some((week) => week.jy === weekYear && week.weekNumber === weekNumber);
+	}
+
+	private navigateToWeekIfNeeded(weekYear: number, weekNumber: number, anchor: TJalali) {
+		const { jYearState, jMonthState } = this.calendarState.getJState();
+		if (this.monthDisplaysWeek(jYearState, jMonthState, weekYear, weekNumber)) {
+			return;
+		}
+
+		if (this.monthDisplaysWeek(anchor.jy, anchor.jm, weekYear, weekNumber)) {
+			this.calendarState.setJState(anchor.jy, anchor.jm);
+			return;
+		}
+
+		const end = getWeekStartCalculator(this.setting.weekCalculation).getEndOfWeek(
+			weekYear,
+			weekNumber,
+		);
+		if (this.monthDisplaysWeek(end.jy, end.jm, weekYear, weekNumber)) {
+			this.calendarState.setJState(end.jy, end.jm);
+			return;
+		}
+
+		this.calendarState.setJState(anchor.jy, anchor.jm);
 	}
 
 	private isSameJDate(a: TJalali | null, b: TJalali | null): boolean {
@@ -120,6 +176,22 @@ export default class CalendarView extends View {
 		}
 
 		return a.jy === b.jy && a.jm === b.jm && a.jd === b.jd;
+	}
+
+	private isSameWeek(a: TActiveWeek | null, b: TActiveWeek | null): boolean {
+		if (!a || !b) {
+			return a === b;
+		}
+
+		return a.jy === b.jy && a.weekNumber === b.weekNumber;
+	}
+
+	private isSameSeason(a: TActiveSeason | null, b: TActiveSeason | null): boolean {
+		if (!a || !b) {
+			return a === b;
+		}
+
+		return a.jy === b.jy && a.seasonNumber === b.seasonNumber;
 	}
 
 	private startDailyCheckInterval() {

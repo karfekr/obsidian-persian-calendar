@@ -9,10 +9,15 @@ import {
 	todayTehran,
 } from "src/utils/dateUtils";
 
+export type TActiveWeek = { jy: number; weekNumber: number };
+export type TActiveSeason = { jy: number; seasonNumber: number };
+
 export default class CalendarState {
 	public jYearState: number;
 	public jMonthState: number;
 	public activeJDate: TJalali | null = null;
+	public activeWeek: TActiveWeek | null = null;
+	public activeSeason: TActiveSeason | null = null;
 
 	constructor(initial?: { jYear: number; jMonth: number }) {
 		if (initial) {
@@ -44,6 +49,22 @@ export default class CalendarState {
 
 	public getActiveJDate(): TJalali | null {
 		return this.activeJDate;
+	}
+
+	public setActiveWeek(week: TActiveWeek | null) {
+		this.activeWeek = week;
+	}
+
+	public getActiveWeek(): TActiveWeek | null {
+		return this.activeWeek;
+	}
+
+	public setActiveSeason(season: TActiveSeason | null) {
+		this.activeSeason = season;
+	}
+
+	public getActiveSeason(): TActiveSeason | null {
+		return this.activeSeason;
 	}
 
 	public changeJMonthState(offset: number) {

@@ -48,7 +48,6 @@ export default class CalendarRenderer {
 
 	public render() {
 		this.containerEl.replaceChildren();
-		this.containerEl.classList.add("persian-calendar__sidebar");
 		const containerEl = this.containerEl.createDiv({
 			cls: "persian-calendar persian-calendar__calendar",
 			attr: { dir: resolveCalendarDirection(this.setting) },

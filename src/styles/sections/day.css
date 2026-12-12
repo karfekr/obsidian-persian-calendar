@@ -19,7 +19,6 @@
 	height: 42px;
 	justify-content: center;
 	position: relative;
-	transform: perspective(1px) translateZ(0);
 	transition:
 		background-color var(--persian-calendar-duration),
 		color var(--persian-calendar-duration),
@@ -28,10 +27,6 @@
 }
 .persian-calendar__day:hover {
 	background-color: var(--persian-calendar-color-base-1);
-}
-
-.persian-calendar__day-grid {
-	grid-column-start: auto;
 }
 
 .persian-calendar__day--holiday {
@@ -65,7 +60,6 @@
 .persian-calendar__day--current.persian-calendar__day--current {
 	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 5%, transparent);
 	border: 1px solid var(--persian-calendar-color-primary);
-	border-radius: 5px;
 	box-shadow: 0 0 0 1px color-mix(in srgb, var(--persian-calendar-color-primary) 50%, transparent);
 }
 .persian-calendar__day--current:hover {
@@ -76,8 +70,8 @@
 	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 50%, transparent);
 	color: var(--persian-calendar-color-static);
 	border: 1px solid var(--persian-calendar-color-primary);
-	border-radius: 5px;
 	font-weight: 600;
+	opacity: 1;
 }
 .persian-calendar__day--active:hover {
 	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 40%, transparent);
@@ -85,19 +79,12 @@
 
 .persian-calendar__gregorian-day--center,
 .persian-calendar__hijri-day--center {
+	bottom: -2%;
 	color: var(--persian-calendar-color-base-2);
 	font-size: 10px;
-	position: absolute;
-}
-.persian-calendar__gregorian-day--center {
-	bottom: -2%;
 	left: 50%;
+	position: absolute;
 	transform: translateX(-50%);
-}
-.persian-calendar__hijri-day--center {
-	bottom: -2%;
-	right: 50%;
-	transform: translateX(50%);
 }
 
 .persian-calendar__gregorian-day--corner,

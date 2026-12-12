@@ -54,6 +54,7 @@ export default class CalendarBodyRender {
 		const { jYearState, jMonthState } = this.calendarState.getJState();
 
 		const seasonState = jalaliToSeason(jMonthState);
+		const activeSeason = this.calendarState.getActiveSeason?.() ?? null;
 
 		const seasonsWithNotes = this.notesService.getSeasonsWithNotes(jYearState);
 		const seasons = SEASONS_NAME[local];
@@ -69,6 +70,14 @@ export default class CalendarBodyRender {
 
 			if (!seasonsWithNotes.includes(seasonNumber)) {
 				seasonEl.addClass("persian-calendar__season--no-note");
+			}
+
+			if (
+				activeSeason &&
+				activeSeason.jy === jYearState &&
+				activeSeason.seasonNumber === seasonNumber
+			) {
+				seasonEl.addClass("persian-calendar__season--active");
 			}
 
 			seasonEl.addEventListener("click", () => {
@@ -136,6 +145,7 @@ export default class CalendarBodyRender {
 		};
 
 		const isFa = this.setting.language === "fa";
+		const activeWeek = this.calendarState.getActiveWeek?.() ?? null;
 
 		for (let i = 0; i < weekNumbers.length; i++) {
 			const { jy: weekYear, weekNumber } = weekNumbers[i];
@@ -147,6 +157,10 @@ export default class CalendarBodyRender {
 
 			if (!getWeeksWithNotes(weekYear).includes(weekNumber)) {
 				weekEl.addClass("persian-calendar__no-note");
+			}
+
+			if (activeWeek && activeWeek.jy === weekYear && activeWeek.weekNumber === weekNumber) {
+				weekEl.addClass("persian-calendar__week-number--active");
 			}
 
 			weekEl.addEventListener("click", () => {
@@ -295,8 +309,6 @@ export default class CalendarBodyRender {
 						el.addClass("persian-calendar__day--holiday");
 					});
 			}
-
-			dayEl.addClass("persian-calendar__day-grid");
 
 			dayEl.setAttribute("data-day", cell.jd.toString());
 

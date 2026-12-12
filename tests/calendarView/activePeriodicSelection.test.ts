@@ -1,0 +1,346 @@
+import type { App, WorkspaceLeaf } from "obsidian";
+import type * as Obsidian from "obsidian";
+import { MarkdownView, TFile } from "obsidian";
+import { setAdapter } from "persian-holidays";
+import { DEFAULT_SETTING } from "src/constants";
+import type PersianCalendarPlugin from "src/main";
+import CalendarView from "src/templates/CalendarView";
+import type { TSetting } from "src/types";
+import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", async (importOriginal) => {
+	const actual = await importOriginal<typeof Obsidian>();
+	class ViewMock {
+		declare containerEl: HTMLElement;
+		constructor(public leaf: WorkspaceLeaf) {}
+	}
+	return {
+		...actual,
+		View: ViewMock,
+	};
+});
+
+type MockNode = {
+	tag: string;
+	classes: Set<string>;
+	textContent: string;
+	attrs: Record<string, string>;
+	children: MockNode[];
+	replaceChildren: () => void;
+	createDiv: (opts?: {
+		cls?: string | string[];
+		text?: string;
+		attr?: Record<string, string>;
+	}) => MockNode;
+	createSpan: (opts?: {
+		cls?: string | string[];
+		text?: string;
+		attr?: Record<string, string>;
+	}) => MockNode;
+	createEl: (
+		tag: string,
+		opts?: { cls?: string | string[]; text?: string; attr?: Record<string, string> },
+	) => MockNode;
+	addClass: (...cls: string[]) => void;
+	setAttribute: (k: string, v: string) => void;
+	setCssProps: (props: Record<string, string>) => void;
+	addEventListener: () => void;
+	querySelector: (selector: string) => MockNode | null;
+	querySelectorAll: (selector: string) => MockNode[];
+	classList: { add: (...cls: string[]) => void };
+};
+
+function createMockNode(tag = "div"): MockNode {
+	const node: MockNode = {
+		tag,
+		classes: new Set<string>(),
+		textContent: "",
+		attrs: {},
+		children: [],
+		replaceChildren() {
+			node.children = [];
+		},
+		createDiv(opts) {
+			return node.createEl("div", opts);
+		},
+		createSpan(opts) {
+			return node.createEl("span", opts);
+		},
+		createEl(childTag, opts) {
+			const child = createMockNode(childTag);
+			if (opts?.cls) {
+				const list = Array.isArray(opts.cls) ? opts.cls : opts.cls.split(/\s+/).filter(Boolean);
+				child.addClass(...list);
+			}
+			if (opts?.text !== undefined) {
+				child.textContent = opts.text;
+			}
+			if (opts?.attr) {
+				Object.assign(child.attrs, opts.attr);
+			}
+			node.children.push(child);
+			return child;
+		},
+		addClass(...cls) {
+			for (const item of cls) {
+				for (const part of item.split(/\s+/).filter(Boolean)) {
+					node.classes.add(part);
+				}
+			}
+		},
+		setAttribute(k, v) {
+			node.attrs[k] = v;
+		},
+		setCssProps() {},
+		addEventListener() {},
+		querySelector(selector) {
+			return node.querySelectorAll(selector)[0] ?? null;
+		},
+		querySelectorAll(selector) {
+			const selectors = selector
+				.split(",")
+				.map((s) => s.trim().replace(/^\./, ""))
+				.filter(Boolean);
+			const matches: MockNode[] = [];
+			const visit = (cur: MockNode) => {
+				for (const child of cur.children) {
+					if (selectors.some((cls) => child.classes.has(cls))) {
+						matches.push(child);
+					}
+					visit(child);
+				}
+			};
+			visit(node);
+			return matches;
+		},
+		classList: {
+			add(...cls) {
+				node.addClass(...cls);
+			},
+		},
+	};
+	return node;
+}
+
+function makeFile(path: string): TFile {
+	const file = new TFile();
+	file.path = path;
+	file.basename =
+		path
+			.split("/")
+			.pop()
+			?.replace(/\.[^/.]+$/, "") ?? "";
+	return file;
+}
+
+function createHarness(settingOverrides: Partial<TSetting> = {}) {
+	let activeMarkdownFile: TFile | null = null;
+	let calendarIsActive = false;
+	const workspaceListeners = new Map<string, Array<() => void>>();
+	const files = new Map<string, TFile>();
+
+	const app = {
+		vault: {
+			getAbstractFileByPath: (path: string) => files.get(path) ?? null,
+		},
+		workspace: {
+			on: (event: string, cb: () => void) => {
+				const list = workspaceListeners.get(event) ?? [];
+				list.push(cb);
+				workspaceListeners.set(event, list);
+				return { event, cb };
+			},
+			getActiveViewOfType: (type: unknown) => {
+				if (type === MarkdownView) {
+					if (!activeMarkdownFile) return null;
+					const mv = new MarkdownView({} as WorkspaceLeaf);
+					mv.file = activeMarkdownFile;
+					return mv;
+				}
+				if (type === CalendarView) {
+					return calendarIsActive ? view : null;
+				}
+				return null;
+			},
+		},
+	} as unknown as App;
+
+	const setting: TSetting = {
+		...DEFAULT_SETTING,
+		language: "en",
+		showSeasonalNotes: true,
+		...settingOverrides,
+	};
+
+	const plugin = {
+		setting,
+		getAllCustomEvents: () => [],
+	} as unknown as PersianCalendarPlugin;
+
+	const containerEl = createMockNode("div");
+	const viewPrototype = Object.getPrototypeOf(CalendarView.prototype) as { containerEl?: unknown };
+	viewPrototype.containerEl = containerEl;
+	const view = new CalendarView({} as WorkspaceLeaf, app, plugin) as CalendarView & {
+		containerEl: HTMLElement;
+		registerEvent: (ref: unknown) => void;
+	};
+	delete viewPrototype.containerEl;
+	view.containerEl = containerEl as unknown as HTMLElement;
+	view.registerEvent = vi.fn();
+
+	vi.stubGlobal("window", {
+		setInterval: vi.fn(() => 1),
+		clearInterval: vi.fn(),
+	});
+
+	const trigger = (event: string) => {
+		for (const cb of workspaceListeners.get(event) ?? []) {
+			cb();
+		}
+	};
+
+	const openMarkdownFile = (file: TFile | null) => {
+		calendarIsActive = false;
+		activeMarkdownFile = file;
+		if (file) files.set(file.path, file);
+		trigger("file-open");
+	};
+
+	const focusCalendar = () => {
+		calendarIsActive = true;
+		trigger("active-leaf-change");
+	};
+
+	return {
+		view,
+		containerEl,
+		openMarkdownFile,
+		focusCalendar,
+		addVaultFile: (path: string) => {
+			const file = makeFile(path);
+			files.set(path, file);
+			return file;
+		},
+	};
+}
+
+beforeAll(() => setAdapter(setDefaultEventAdapter()));
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("CalendarView active periodic selection highlighting", () => {
+	it("highlights the active weekly note and jumps to its month when needed", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness();
+		await view.onOpen();
+		view["calendarState"].setJState(1405, 6);
+		view.render();
+
+		openMarkdownFile(makeFile("Journal/1405/Weekly/1405-W05.md"));
+
+		const activeWeeks = containerEl.querySelectorAll(".persian-calendar__week-number--active");
+		expect(activeWeeks).toHaveLength(1);
+		expect(activeWeeks[0].textContent).toBe("5");
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(0);
+		expect(view["calendarState"].getJState()).toEqual({ jYearState: 1405, jMonthState: 1 });
+
+		// Opening a non-periodic note clears the active week highlight
+		openMarkdownFile(makeFile("Notes/Random.md"));
+		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(0);
+
+		await view.onClose();
+	});
+
+	it("navigates to the end-of-week month for year-boundary week 1 when needed", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness({
+			weekCalculation: "jalali-first-day-of-year",
+		});
+		await view.onOpen();
+		view["calendarState"].setJState(1405, 6);
+		view.render();
+
+		// In jalali-first-day-of-year, 1404-01-01 is Friday, so 1404-W01 starts in 1403-12-25
+		// (folder Journal/1403/Weekly) and is displayed in month 1404-01.
+		openMarkdownFile(makeFile("Journal/1403/Weekly/1404-W01.md"));
+
+		expect(view["calendarState"].getJState()).toEqual({ jYearState: 1404, jMonthState: 1 });
+		const activeWeeks = containerEl.querySelectorAll(".persian-calendar__week-number--active");
+		expect(activeWeeks).toHaveLength(1);
+		expect(activeWeeks[0].textContent).toBe("1");
+
+		await view.onClose();
+	});
+
+	it("keeps the currently displayed month when a boundary weekly note is already visible", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness({
+			weekCalculation: "jalali-first-day-of-year",
+		});
+		await view.onOpen();
+		// 1405-W05 spans month 1 and month 2; start on month 1
+		view["calendarState"].setJState(1405, 1);
+		view.render();
+
+		openMarkdownFile(makeFile("Journal/1405/Weekly/1405-W05.md"));
+
+		expect(view["calendarState"].getJState()).toEqual({ jYearState: 1405, jMonthState: 1 });
+		const activeWeeks = containerEl.querySelectorAll(".persian-calendar__week-number--active");
+		expect(activeWeeks).toHaveLength(1);
+		expect(activeWeeks[0].textContent).toBe("5");
+
+		await view.onClose();
+	});
+
+	it("highlights the active quarterly (seasonal) note and preserves month within the same year", async () => {
+		const { view, containerEl, openMarkdownFile, focusCalendar } = createHarness();
+		await view.onOpen();
+		view["calendarState"].setJState(1405, 5);
+		view.render();
+
+		// Opening Spring (S1) while viewing Mordad (month 5) of 1405 keeps month 5 and highlights Spring
+		openMarkdownFile(makeFile("Journal/1405/Seasonal/1405-S1.md"));
+
+		expect(view["calendarState"].getJState()).toEqual({ jYearState: 1405, jMonthState: 5 });
+		const activeSeasons = containerEl.querySelectorAll(".persian-calendar__season--active");
+		expect(activeSeasons).toHaveLength(1);
+		expect(activeSeasons[0].textContent).toBe("Spring");
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(0);
+
+		// Focusing the calendar view does not clear active selection
+		focusCalendar();
+		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(1);
+
+		// Opening a seasonal note from a different year jumps to that year and the season's first month
+		openMarkdownFile(makeFile("Journal/1404/Seasonal/1404-S3.md"));
+		expect(view["calendarState"].getJState()).toEqual({ jYearState: 1404, jMonthState: 7 });
+		const nextActiveSeasons = containerEl.querySelectorAll(".persian-calendar__season--active");
+		expect(nextActiveSeasons).toHaveLength(1);
+		expect(nextActiveSeasons[0].textContent).toBe("Autumn");
+
+		await view.onClose();
+	});
+
+	it("switches cleanly between daily, weekly, and seasonal active highlights", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness();
+		await view.onOpen();
+
+		openMarkdownFile(makeFile("Journal/1405/Daily/2026-11-24.md"));
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(1);
+		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(0);
+
+		openMarkdownFile(makeFile("Journal/1405/Weekly/1405-W10.md"));
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(1);
+		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(0);
+
+		openMarkdownFile(makeFile("Journal/1405/Seasonal/1405-S4.md"));
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(0);
+		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(1);
+
+		await view.onClose();
+	});
+});

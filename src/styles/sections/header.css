@@ -135,37 +135,3 @@
 .persian-calendar__nav-next {
 	grid-area: next;
 }
-
-.persian-calendar__season {
-	cursor: pointer;
-	font-size: 16px;
-	padding: 5px 10px;
-	color: var(--persian-calendar-color-base-3);
-	font-weight: 600;
-	transition:
-		opacity var(--persian-calendar-duration) ease,
-		border var(--persian-calendar-duration) ease;
-}
-.persian-calendar__season:hover,
-.persian-calendar__season--no-note {
-	opacity: 0.6;
-}
-.persian-calendar__season--no-note {
-	border: hidden;
-}
-
-.persian-calendar__season--current {
-	color: var(--persian-calendar-color-primary);
-}
-
-.persian-calendar__seasons-row {
-	align-items: center;
-	border-top: 1px dashed var(--persian-calendar-color-base-1);
-	display: flex;
-	grid-column: 1 / span 2;
-	grid-row: 2;
-	justify-content: space-evenly;
-	margin-top: var(--persian-calendar-spacing-md);
-	padding-top: var(--persian-calendar-spacing-sm);
-	height: 34px;
-}

@@ -6,7 +6,6 @@
 	.persian-calendar__hijri-day--corner,
 	.persian-calendar__hmonth-hyear,
 	.persian-calendar__seasons-row,
-	.persian-calendar__datepicker,
 	.persian-calendar__go-current,
 	.persian-calendar__week-numbers {
 		display: none;
@@ -26,7 +25,6 @@
 	}
 
 	.persian-calendar__days {
-		border: none;
 		grid-auto-rows: var(--persian-calendar-day-row-height);
 		grid-template-rows: none;
 		row-gap: 0;
@@ -40,6 +38,11 @@
 		width: 25px;
 	}
 
+	.persian-calendar__jalali-day {
+		font-size: 14px;
+		line-height: 1.2;
+	}
+
 	.persian-calendar__jalali-state {
 		font-size: 18px;
 	}
@@ -47,13 +50,6 @@
 	.persian-calendar__jmonth--en,
 	.persian-calendar__jyear--en {
 		font-size: 13px;
-	}
-}
-
-@container persian-calendar (width < 300px) {
-	.persian-calendar__jalali-day {
-		font-size: 14px;
-		line-height: 1.2;
 	}
 }
 
