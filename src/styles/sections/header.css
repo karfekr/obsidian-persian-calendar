@@ -30,21 +30,27 @@
 	transform: none;
 }
 
-.persian-calendar__go-current {
+.persian-calendar__go-current,
+.persian-calendar__today-note {
 	align-items: center;
 	cursor: pointer;
 	display: flex;
 	flex-shrink: 0;
 	font-size: 11px;
 	font-weight: 500;
-	line-height: 1.2;
 	height: 24px;
 	justify-content: center;
+	line-height: 1.2;
+}
+
+.persian-calendar__go-current {
 	padding: 2px;
 	width: 24px;
 }
-.persian-calendar__go-current--hidden {
-	visibility: hidden;
+
+.persian-calendar__today-note {
+	padding: 2px 8px;
+	white-space: nowrap;
 }
 
 .persian-calendar__calendar[dir="rtl"]

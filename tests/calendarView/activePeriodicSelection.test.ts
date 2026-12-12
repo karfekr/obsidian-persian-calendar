@@ -6,6 +6,7 @@ import { DEFAULT_SETTING } from "src/constants";
 import type PersianCalendarPlugin from "src/main";
 import CalendarView from "src/templates/CalendarView";
 import type { TSetting } from "src/types";
+import { dateToJalali, todayTehran } from "src/utils/dateUtils";
 import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,7 @@ type MockNode = {
 	textContent: string;
 	attrs: Record<string, string>;
 	children: MockNode[];
+	listeners: Record<string, Array<() => void>>;
 	replaceChildren: () => void;
 	createDiv: (opts?: {
 		cls?: string | string[];
@@ -45,7 +47,8 @@ type MockNode = {
 	addClass: (...cls: string[]) => void;
 	setAttribute: (k: string, v: string) => void;
 	setCssProps: (props: Record<string, string>) => void;
-	addEventListener: () => void;
+	addEventListener: (event: string, cb: () => void) => void;
+	click: () => void;
 	querySelector: (selector: string) => MockNode | null;
 	querySelectorAll: (selector: string) => MockNode[];
 	classList: { add: (...cls: string[]) => void };
@@ -58,6 +61,7 @@ function createMockNode(tag = "div"): MockNode {
 		textContent: "",
 		attrs: {},
 		children: [],
+		listeners: {},
 		replaceChildren() {
 			node.children = [];
 		},
@@ -93,7 +97,12 @@ function createMockNode(tag = "div"): MockNode {
 			node.attrs[k] = v;
 		},
 		setCssProps() {},
-		addEventListener() {},
+		addEventListener(event, cb) {
+			(node.listeners[event] ??= []).push(cb);
+		},
+		click() {
+			for (const cb of node.listeners.click ?? []) cb();
+		},
 		querySelector(selector) {
 			return node.querySelectorAll(selector)[0] ?? null;
 		},
@@ -340,6 +349,44 @@ describe("CalendarView active periodic selection highlighting", () => {
 		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
 		expect(containerEl.querySelectorAll(".persian-calendar__week-number--active")).toHaveLength(0);
 		expect(containerEl.querySelectorAll(".persian-calendar__season--active")).toHaveLength(1);
+
+		await view.onClose();
+	});
+
+	it("shows Today button on current month to open today's note and swaps to go-current on other months", async () => {
+		const { view, containerEl } = createHarness();
+		const openDailySpy = vi
+			.spyOn(view["notesService"], "openOrCreateDailyNote")
+			.mockResolvedValue();
+		const today = dateToJalali(todayTehran());
+
+		await view.onOpen();
+
+		// Current month displays Today button and hides go-current
+		const todayBtns = containerEl.querySelectorAll(".persian-calendar__today-note");
+		expect(todayBtns).toHaveLength(1);
+		expect(todayBtns[0].textContent).toBe("Today");
+		expect(containerEl.querySelectorAll(".persian-calendar__go-current")).toHaveLength(0);
+
+		todayBtns[0].click();
+		expect(openDailySpy).toHaveBeenCalledExactlyOnceWith(today.jy, today.jm, today.jd);
+
+		// Navigating to another month hides Today button and shows go-current
+		view["calendarNavigation"].changeMonth("prev");
+		expect(containerEl.querySelectorAll(".persian-calendar__today-note")).toHaveLength(0);
+		const goCurrentBtns = containerEl.querySelectorAll(".persian-calendar__go-current");
+		expect(goCurrentBtns).toHaveLength(1);
+
+		// Clicking go-current returns to current month and restores Today button
+		goCurrentBtns[0].click();
+		await vi.waitFor(() => {
+			expect(view["calendarState"].getJState()).toEqual({
+				jYearState: today.jy,
+				jMonthState: today.jm,
+			});
+		});
+		expect(containerEl.querySelectorAll(".persian-calendar__today-note")).toHaveLength(1);
+		expect(containerEl.querySelectorAll(".persian-calendar__go-current")).toHaveLength(0);
 
 		await view.onClose();
 	});

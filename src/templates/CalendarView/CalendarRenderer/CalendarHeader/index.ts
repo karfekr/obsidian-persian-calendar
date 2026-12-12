@@ -65,21 +65,27 @@ export default class CalendarHeaderRender {
 		const today = dateToJalali(todayTehran());
 		const displayedMonth = jYearState * 12 + jMonthState;
 		const currentMonth = today.jy * 12 + today.jm;
-		const currentButton = headerTopEl.createEl("button", {
-			cls: [
-				"persian-calendar__go-current",
-				...(displayedMonth === currentMonth ? ["persian-calendar__go-current--hidden"] : []),
-			],
-			type: "button",
-			attr: { "aria-label": t("noteNavigation.monthly.current") },
-		});
-
-		if (displayedMonth !== currentMonth) {
+		if (displayedMonth === currentMonth) {
+			const todayButton = headerTopEl.createEl("button", {
+				cls: "persian-calendar__today-note",
+				text: t("noteNavigation.daily.current"),
+				type: "button",
+				attr: { "aria-label": t("command.today") },
+			});
+			todayButton.addEventListener("click", () => {
+				void this.notesService.openOrCreateDailyNote(today.jy, today.jm, today.jd);
+			});
+		} else {
+			const currentButton = headerTopEl.createEl("button", {
+				cls: "persian-calendar__go-current",
+				type: "button",
+				attr: { "aria-label": t("noteNavigation.monthly.current") },
+			});
 			setIcon(currentButton, displayedMonth < currentMonth ? "step-forward" : "step-back");
+			currentButton.addEventListener("click", () => {
+				void this.navigation.goToToday();
+			});
 		}
-		currentButton.addEventListener("click", () => {
-			void this.navigation.goToToday();
-		});
 
 		const stateControlEl = headerEl.createDiv({
 			cls: "persian-calendar__state-control",
