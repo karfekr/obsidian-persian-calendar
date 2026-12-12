@@ -16,6 +16,7 @@ export const DEFAULT_SETTING: TSetting = {
 	openDailyNoteOnStartup: false,
 	showSeasonalNotes: true,
 	showInNoteNavigation: true,
+	primaryCalendar: "jalali",
 	showHolidays: true,
 	weekendDays: {
 		saturday: false,
@@ -29,6 +30,7 @@ export const DEFAULT_SETTING: TSetting = {
 	hijriBase: "iran",
 	showGeorgianDates: true,
 	showHijriDates: true,
+	showJalaliDates: true,
 	dailyNotesPath: "Journal/[jYYYY]/Daily",
 	weeklyNotesPath: "Journal/[jYYYY]/Weekly",
 	monthlyNotesPath: "Journal/[jYYYY]/Monthly",

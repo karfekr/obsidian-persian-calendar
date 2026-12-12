@@ -14,6 +14,7 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	askForDeleteNote: "refresh-immediate",
 	openDailyNoteOnStartup: "refresh-immediate",
 	showSeasonalNotes: "refresh-immediate",
+	primaryCalendar: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
 
 	dailyNotesPath: "refresh-debounced",
@@ -35,6 +36,7 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 
 	showGeorgianDates: "refresh-immediate",
 	showHijriDates: "refresh-immediate",
+	showJalaliDates: "refresh-immediate",
 	hijriBase: "refresh-immediate",
 
 	showHolidays: "refresh-immediate",

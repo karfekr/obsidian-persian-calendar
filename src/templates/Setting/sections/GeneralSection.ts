@@ -43,6 +43,18 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					desc: t("setting.general.showSeasons.desc"),
 					control: { type: "toggle", key: "showSeasonalNotes" },
 				},
+				{
+					name: t("setting.general.primaryCalendar.name"),
+					desc: t("setting.general.primaryCalendar.desc"),
+					control: {
+						type: "dropdown",
+						key: "primaryCalendar",
+						options: {
+							jalali: t("setting.general.primaryCalendar.options.jalali"),
+							gregorian: t("setting.general.primaryCalendar.options.gregorian"),
+						},
+					},
+				},
 			],
 		},
 		{

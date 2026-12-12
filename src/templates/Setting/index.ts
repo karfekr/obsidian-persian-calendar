@@ -59,7 +59,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		const change = this.applySettingChange(key, value);
-		if (key === "showCustomEvents") this.update();
+		if (key === "showCustomEvents" || key === "primaryCalendar") this.update();
 		await change;
 	}
 
@@ -82,7 +82,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 			...getPathSettings(),
 			...getNameSettings(),
 			...getTemplateSettings(),
-			...getExtraCalendarSettings(),
+			...getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
 			...getHolidaySettings(),
 			...getEventSettings(this.plugin, async (sources) => {
 				await this.applySettingChange("vaultEventSources", sources);
