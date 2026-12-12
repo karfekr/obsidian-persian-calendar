@@ -55,7 +55,7 @@
 	--persian-calendar-weekday-height: 26px;
 	border-top: 1px dashed var(--persian-calendar-color-base-1);
 	display: grid;
-	grid-template-columns: 58px minmax(0, 1fr);
+	grid-template-columns: 40px minmax(0, 1fr);
 	grid-template-rows:
 		var(--persian-calendar-weekday-height, 40px)
 		repeat(var(--persian-calendar-weeks-count, 6), 40px);
