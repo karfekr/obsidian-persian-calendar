@@ -8,16 +8,20 @@
 	.persian-calendar__seasons-row,
 	.persian-calendar__go-current,
 	.persian-calendar__today-note,
+	.persian-calendar__refresh,
 	.persian-calendar__week-numbers {
 		display: none;
 	}
 
 	.persian-calendar__content {
-		--persian-calendar-day-row-height: 30px;
+		--persian-calendar-day-row-height: 26px;
 		--persian-calendar-gap-x-days: 4px;
+		--persian-calendar-gap-y-days: 4px;
+	}
+
+	.persian-calendar__grid-header,
+	.persian-calendar__grid-body {
 		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: var(--persian-calendar-weekday-height) auto;
-		row-gap: 5px;
 	}
 
 	.persian-calendar__weekday--container,
@@ -25,22 +29,31 @@
 		grid-column: 1;
 	}
 
-	.persian-calendar__days {
-		grid-auto-rows: var(--persian-calendar-day-row-height);
-		grid-template-rows: none;
-		row-gap: 0;
-	}
-
 	.persian-calendar__day {
 		align-items: center;
+		align-self: center;
 		border-radius: 999px;
-		height: 25px;
+		height: var(--persian-calendar-day-row-height);
 		justify-self: center;
-		width: 25px;
+		padding: 0;
+		width: var(--persian-calendar-day-row-height);
+	}
+
+	.persian-calendar__day--has-note:not(.persian-calendar__day--active) {
+		padding-bottom: 2px;
+	}
+
+	.persian-calendar__day--has-note:not(.persian-calendar__day--active)::after {
+		bottom: 2px;
+		height: 3px;
+		inset-inline: 0;
+		margin-inline: auto;
+		top: auto;
+		width: 3px;
 	}
 
 	.persian-calendar__jalali-day {
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 1.2;
 	}
 

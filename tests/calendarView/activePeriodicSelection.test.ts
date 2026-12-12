@@ -390,4 +390,59 @@ describe("CalendarView active periodic selection highlighting", () => {
 
 		await view.onClose();
 	});
+
+	it("marks existing daily notes, today, and dual secondary corner layout cleanly", async () => {
+		const { view, containerEl, addVaultFile } = createHarness({
+			showGeorgianDates: true,
+			showHijriDates: true,
+		});
+		const today = dateToJalali(todayTehran());
+		const noteFile = addVaultFile("Journal/1405/Daily/2026-11-24.md");
+
+		await view.onOpen();
+		view["calendarState"].setJState(1405, 9);
+		view.render();
+
+		// 1405-09-03 (2026-11-24) exists in vault -> has-note, other 29 days of Azar -> no-note
+		expect(noteFile.path).toBe("Journal/1405/Daily/2026-11-24.md");
+		const hasNoteDays = containerEl.querySelectorAll(".persian-calendar__day--has-note");
+		expect(hasNoteDays).toHaveLength(1);
+		expect(hasNoteDays[0].attrs["data-day"]).toBe("3");
+		expect(
+			containerEl.querySelectorAll(".persian-calendar__no-note").length,
+		).toBeGreaterThanOrEqual(29);
+		expect(containerEl.querySelectorAll(".persian-calendar__day--with-corners")).toHaveLength(30);
+
+		// Navigating to current month marks today with --current and aria-current="date"
+		view["calendarState"].setJState(today.jy, today.jm);
+		view.render();
+		const currentDays = containerEl.querySelectorAll(".persian-calendar__day--current");
+		expect(currentDays).toHaveLength(1);
+		expect(currentDays[0].attrs["data-day"]).toBe(String(today.jd));
+		expect(currentDays[0].attrs["aria-current"]).toBe("date");
+
+		await view.onClose();
+	});
+
+	it("separates grid header and body with matching week-number and day-row counts", async () => {
+		const { view, containerEl } = createHarness();
+		await view.onOpen();
+		view["calendarState"].setJState(1405, 9);
+		view.render();
+
+		const gridHeader = containerEl.querySelector(".persian-calendar__grid-header");
+		const gridBody = containerEl.querySelector(".persian-calendar__grid-body");
+		expect(gridHeader).not.toBeNull();
+		expect(gridBody).not.toBeNull();
+		expect(gridHeader?.querySelector(".persian-calendar__refresh")).not.toBeNull();
+		expect(gridHeader?.querySelector(".persian-calendar__weekday--container")).not.toBeNull();
+		expect(gridBody?.querySelector(".persian-calendar__refresh")).toBeNull();
+
+		const weekNumbers = gridBody?.querySelectorAll(".persian-calendar__week-number") ?? [];
+		const days = gridBody?.querySelectorAll(".persian-calendar__day") ?? [];
+		expect(weekNumbers.length).toBeGreaterThanOrEqual(5);
+		expect(days).toHaveLength(weekNumbers.length * 7);
+
+		await view.onClose();
+	});
 });

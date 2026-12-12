@@ -1,9 +1,9 @@
 .persian-calendar__days {
-	align-items: start;
+	align-items: center;
 	column-gap: var(--persian-calendar-gap-x-days);
 	display: grid;
 	grid-column: 2;
-	grid-row: 2 / -1;
+	grid-row: 1 / -1;
 	grid-template-columns: repeat(7, minmax(0, 1fr));
 	grid-template-rows: subgrid;
 	margin: 0;
@@ -11,70 +11,92 @@
 }
 
 .persian-calendar__day {
-	border: 1px solid var(--color-base-40);
-	border-radius: 5px;
+	align-items: center;
+	border: 1px solid transparent;
 	color: var(--color-base-100);
 	cursor: pointer;
 	display: flex;
-	height: 42px;
+	flex-direction: column;
+	font-variant-numeric: tabular-nums;
+	/* gap: 2px; */
+	height: var(--persian-calendar-day-row-height);
 	justify-content: center;
+	min-height: 0;
 	position: relative;
 	transition:
 		background-color var(--persian-calendar-duration),
 		color var(--persian-calendar-duration),
 		border-color var(--persian-calendar-duration),
+		box-shadow var(--persian-calendar-duration),
 		opacity var(--persian-calendar-duration);
 }
 .persian-calendar__day:hover {
-	background-color: var(--persian-calendar-color-base-1);
+	background-color: var(--background-modifier-hover, var(--persian-calendar-color-base-1));
+	color: var(--color-base-100);
+}
+
+.persian-calendar__day--with-corners {
+	padding-bottom: 10px;
+}
+
+.persian-calendar__day--has-note {
+	background-color: color-mix(in srgb, var(--color-base-100) 4%, transparent);
+	border-color: var(--color-base-30);
+}
+
+.persian-calendar__day.persian-calendar__no-note {
+	color: color-mix(in srgb, var(--color-base-100) 58%, transparent);
 }
 
 .persian-calendar__day--holiday {
 	color: var(--persian-calendar-color-red);
 	font-weight: 600;
 }
-
-.persian-calendar__no-note {
-	opacity: 0.4;
-	border-color: transparent;
+.persian-calendar__day.persian-calendar__no-note:not(.persian-calendar__day--current)
+	.persian-calendar__jalali-day.persian-calendar__day--holiday {
+	color: color-mix(in srgb, var(--persian-calendar-color-red) 72%, transparent);
+}
+.persian-calendar__day.persian-calendar__no-note:hover
+	.persian-calendar__jalali-day.persian-calendar__day--holiday {
+	color: var(--persian-calendar-color-red);
 }
 
 .persian-calendar__no-current-month {
-	border: none;
-	opacity: 0.1;
+	border-color: transparent;
+	opacity: 0.22;
+}
+.persian-calendar__no-current-month:hover {
+	opacity: 0.6;
 }
 
 .persian-calendar__jalali-day {
 	font-size: 16px;
-	line-height: 2;
-}
-
-.persian-calendar__jalali-day--centered {
-	align-items: center;
-	display: flex;
-	height: 100%;
-	justify-content: center;
-	width: 100%;
+	line-height: 1.15;
 }
 
 .persian-calendar__day--current.persian-calendar__day--current {
-	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 5%, transparent);
-	border: 1px solid var(--persian-calendar-color-primary);
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--persian-calendar-color-primary) 50%, transparent);
+	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 8%, transparent);
+	border-color: var(--persian-calendar-color-primary);
+	box-shadow: inset 0 0 0 1px
+		color-mix(in srgb, var(--persian-calendar-color-primary) 35%, transparent);
+	color: var(--color-base-100);
+	font-weight: 700;
 }
-.persian-calendar__day--current:hover {
-	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 15%, transparent);
+.persian-calendar__day--current.persian-calendar__day--current:hover {
+	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 16%, transparent);
 }
 
 .persian-calendar__day--active.persian-calendar__day--active {
 	background-color: var(--persian-calendar-color-primary);
 	border-color: var(--persian-calendar-color-primary);
+	box-shadow: none;
 	color: var(--persian-calendar-color-static);
 	font-weight: 600;
 	opacity: 1;
 }
 .persian-calendar__day--active.persian-calendar__day--active:hover {
 	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 85%, transparent);
+	color: var(--persian-calendar-color-static);
 }
 .persian-calendar__day--active .persian-calendar__gregorian-day--center,
 .persian-calendar__day--active .persian-calendar__gregorian-day--corner,
@@ -85,12 +107,9 @@
 
 .persian-calendar__gregorian-day--center,
 .persian-calendar__hijri-day--center {
-	bottom: -2%;
 	color: var(--persian-calendar-color-base-2);
 	font-size: 10px;
-	left: 50%;
-	position: absolute;
-	transform: translateX(-50%);
+	line-height: 1.1;
 }
 
 .persian-calendar__gregorian-day--corner,
@@ -98,7 +117,8 @@
 	bottom: 0;
 	color: var(--persian-calendar-color-base-2);
 	font-size: 10px;
-	opacity: 0.75;
+	line-height: 1;
+	opacity: 0.8;
 	position: absolute;
 }
 .persian-calendar__gregorian-day--corner {

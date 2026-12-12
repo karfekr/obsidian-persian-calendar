@@ -41,9 +41,49 @@ export default class CalendarBodyRender {
 	}
 
 	public renderContent(contentEl: HTMLElement, _local: TLocale = "fa") {
+		contentEl.replaceChildren();
 		const { jYearState, jMonthState } = this.calendarState.getJState();
-		this.renderWeekNumbers(contentEl, { jy: jYearState, jm: jMonthState });
-		this.renderDaysGrid(contentEl, { jy: jYearState, jm: jMonthState });
+		const jalaliDate = { jy: jYearState, jm: jMonthState };
+
+		const gridHeader = contentEl.createDiv({
+			cls: "persian-calendar__grid-header",
+		});
+		this.renderGridHeader(gridHeader);
+
+		const gridBody = contentEl.createDiv({
+			cls: "persian-calendar__grid-body",
+		});
+		this.renderWeekNumbers(gridBody, jalaliDate);
+		this.renderDaysGrid(gridBody, jalaliDate);
+	}
+
+	private renderGridHeader(headerEl: HTMLElement) {
+		const refreshEl = headerEl.createDiv({
+			cls: "persian-calendar__refresh",
+		});
+
+		setIcon(refreshEl, "refresh-ccw");
+
+		refreshEl.addEventListener("click", (e) => {
+			e.stopPropagation();
+			void this.onRefresh();
+			Notice(t("notice.success.refreshView"), getDirection());
+		});
+
+		const weekdaysHeader = headerEl.createDiv({
+			cls: "persian-calendar__weekday--container",
+		});
+
+		const weekdays_name = WEEKDAYS_NAME[this.setting.language];
+		for (let i = 1; i <= 7; i++) {
+			const fullName = weekdays_name[i];
+			const shortName = fullName.charAt(0);
+
+			weekdaysHeader.createDiv({
+				cls: "persian-calendar__weekday--name",
+				text: shortName,
+			});
+		}
 	}
 
 	public renderSeasonalNotesRow(containerEl: HTMLElement, local: TLocale = "fa") {
@@ -101,29 +141,17 @@ export default class CalendarBodyRender {
 		}
 	}
 
-	private renderWeekNumbers(contentEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
-		contentEl.querySelector(".persian-calendar__week-numbers")?.remove();
+	private renderWeekNumbers(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
+		containerEl.querySelector(".persian-calendar__week-numbers")?.remove();
 
-		const weekNumbersEl = contentEl.createDiv({
+		const weekNumbersEl = containerEl.createDiv({
 			cls: "persian-calendar__week-numbers",
-		});
-
-		const weekHeader = weekNumbersEl.createDiv({
-			cls: "persian-calendar__refresh",
-		});
-
-		setIcon(weekHeader, "refresh-ccw");
-
-		weekHeader.addEventListener("click", (e) => {
-			e.stopPropagation();
-			void this.onRefresh();
-			Notice(t("notice.success.refreshView"), getDirection());
 		});
 
 		const { jy, jm } = jalaliDate;
 
 		const weeksCount = this.calendarState.getWeeksCountForMonth(jy, jm);
-		contentEl.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
+		containerEl.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
 
 		const weekNumbers = this.calendarState.getWeekNumbersForMonth(
 			jy,
@@ -184,23 +212,8 @@ export default class CalendarBodyRender {
 		}
 	}
 
-	private renderDaysGrid(contentEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
-		const weekdaysHeader = contentEl.createDiv({
-			cls: "persian-calendar__weekday--container",
-		});
-
+	private renderDaysGrid(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
 		const { jy, jm } = jalaliDate;
-
-		const weekdays_name = WEEKDAYS_NAME[this.setting.language];
-		for (let i = 1; i <= 7; i++) {
-			const fullName = weekdays_name[i];
-			const shortName = fullName.charAt(0);
-
-			weekdaysHeader.createDiv({
-				cls: "persian-calendar__weekday--name",
-				text: shortName,
-			});
-		}
 
 		const daysWithNotesArray = this.notesService.getDaysWithNotes(jy, jm);
 		const daysWithNotes = new Set(daysWithNotesArray);
@@ -239,9 +252,9 @@ export default class CalendarBodyRender {
 			});
 		};
 
-		contentEl.querySelector(".persian-calendar__days")?.remove();
+		containerEl.querySelector(".persian-calendar__days")?.remove();
 
-		const gridEl = contentEl.createDiv({
+		const gridEl = containerEl.createDiv({
 			cls: "persian-calendar__days",
 		});
 
@@ -254,24 +267,23 @@ export default class CalendarBodyRender {
 				cls: "persian-calendar__day",
 			});
 
-			const persianDateEl = dayEl.createDiv({
+			dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
 				text: formatCellDay(cell, primaryCalendar),
 			});
 
 			if (!cell.isInCurrentMonth) {
 				dayEl.addClass("persian-calendar__no-current-month");
-			}
-
-			if (cell.isInCurrentMonth && !daysWithNotes.has(cell.jd)) {
+			} else if (daysWithNotes.has(cell.jd)) {
+				dayEl.addClass("persian-calendar__day--has-note");
+			} else {
 				dayEl.addClass("persian-calendar__no-note");
 			}
 
-			if (secondaryCalendars.length === 0) {
-				persianDateEl.addClass("persian-calendar__jalali-day--centered");
-			}
-
-			if (cell.isInCurrentMonth) {
+			if (cell.isInCurrentMonth && secondaryCalendars.length > 0) {
+				if (secondaryCalendars.length > 1) {
+					dayEl.addClass("persian-calendar__day--with-corners");
+				}
 				// 1st secondary calendar uses the left slot, 2nd one uses the right slot
 				secondaryCalendars.forEach((calendar, index) => {
 					const slot = index === 0 ? "gregorian" : "hijri";
@@ -286,6 +298,7 @@ export default class CalendarBodyRender {
 
 			if (cell.isToday) {
 				dayEl.addClass("persian-calendar__day--current");
+				dayEl.setAttribute("aria-current", "date");
 			}
 
 			if (

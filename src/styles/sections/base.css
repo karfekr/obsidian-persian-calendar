@@ -22,7 +22,7 @@
 	--persian-calendar-gap-x-days: 5px;
 	--persian-calendar-gap-y-days: 7px;
 	--persian-calendar-weekday-height: 26px;
-	--persian-calendar-day-row-height: 40px;
+	--persian-calendar-day-row-height: 44px;
 	font-family: var(--persian-calendar-font);
 }
 
