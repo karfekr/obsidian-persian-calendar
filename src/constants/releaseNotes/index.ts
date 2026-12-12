@@ -3,6 +3,23 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.5.0",
+		changes: {
+			fa: [
+				"امکان تغییر تقویم اصلی به میلادی و تغییر نمایش بر اساس زبان اضافه شد",
+				"بهبود ظاهر روزهای تقویم و افزودن امکان مشاهده و جابجایی برای شماره فصل، هفته و ماه",
+				"افزودن دکمه‌ی «امروز» برای ایجاد روزنوشت امروز در ماه کنونی",
+				"آپدیت مناسبت‌ها و افزودن بیش از ۶۰ مناسبت جدید",
+			],
+			en: [
+				"Added option to switch the primary calendar to Gregorian and adapt display based on language",
+				"Improved calendar day styling and added viewing and navigation for season, week, and month numbers",
+				'Added a "Today" button to create today\'s daily note in the current month',
+				"Updated events and added over 60 new occasions",
+			],
+		},
+	},
+	{
 		version: "5.2.0",
 		changes: {
 			fa: [

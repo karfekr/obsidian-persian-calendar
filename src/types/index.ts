@@ -123,7 +123,7 @@ export type TSetting = {
 	weekCalculation: TWeekCalculationMode;
 	showSeasonalNotes: boolean;
 	showInNoteNavigation: boolean;
-    // calendar appearance
+	// calendar appearance
 	primaryCalendar: TPrimaryCalendar;
 	// show holidays
 	showHolidays: boolean;
