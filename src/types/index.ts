@@ -91,7 +91,7 @@ export type TBoolSettingKeys = Extract<
 	| "askForCreateNote"
 	| "askForDeleteNote"
 	| "openDailyNoteOnStartup"
-    | "compactWeekdays"
+	| "showJalaliDates"
 >;
 
 export type TWeekDays = {
@@ -126,7 +126,6 @@ export type TSetting = {
     // calendar appearance
 	calendarDirection: TCalendarDirection;
 	primaryCalendar: TPrimaryCalendar;
-	compactWeekdays: boolean;
 	// show holidays
 	showHolidays: boolean;
 	weekendDays: TWeekDays;
@@ -134,6 +133,7 @@ export type TSetting = {
 	hijriBase: THijriBase;
 	showGeorgianDates: boolean;
 	showHijriDates: boolean;
+	showJalaliDates: boolean;
 	// notes folder path
 	dailyNotesPath: string;
 	weeklyNotesPath: string;
@@ -163,8 +163,8 @@ export type StringKey = KeysOfType<string>;
 
 export type TLocale = "fa" | "en";
 export type TDirection = "rtl" | "ltr";
-export type TCalendarDirection = "auto" | TDirection;
-export type TPrimaryCalendar = "jalali" | "gregorian";
+export type TCalendarDirection = TDirection;
+export type TPrimaryCalendar = "jalali" | "gregorian" | "hijri";
 export type TBuildContext = {
 	currentDate: CalendarDate;
 	fileDate: CalendarDate | null;

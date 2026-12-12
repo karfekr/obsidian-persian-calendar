@@ -172,7 +172,10 @@ export function applySettingsMigrations(rawStoredData: RawStoredSettings | null)
 	if (rawStoredData.dailyNoteFormat === undefined) {
 		result.dailyNoteFormat = result.dateFormat === "jalali" ? "jYYYY-jMM-jDD" : "YYYY-MM-DD";
 	}
-
+	// "auto" direction was removed: map it to the direction of the plugin language
+	if ((rawStoredData.calendarDirection as string | undefined) === "auto") {
+		result.calendarDirection = result.language === "fa" ? "rtl" : "ltr";
+	}
 	result = migrateWeekendDays(rawStoredData, result);
 
 	return result;

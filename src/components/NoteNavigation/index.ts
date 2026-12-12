@@ -1,7 +1,7 @@
 import { MarkdownView, setIcon } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TNoteNavTarget, TOpenNoteMode } from "src/types";
-import { resolveNoteNavDirection } from "src/utils/calendarLayout";
+import { resolveCalendarDirection } from "src/utils/calendarLayout";
 import { todayTehran } from "src/utils/dateUtils";
 import type { TNoteNavModel, TNoteNavSideSlot } from "./model";
 import { buildNoteNavigationModel } from "./model";
@@ -155,7 +155,7 @@ export default class NoteNavigation {
 		rootEl.lang = model.locale;
 		rootEl.dataset.locale = model.locale;
 		rootEl.dataset.mode = model.mode;
-		const dir = resolveNoteNavDirection(this.plugin.setting);
+		const dir = resolveCalendarDirection(this.plugin.setting);
 		rootEl.dir = dir;
 		rootEl.dataset.dir = dir;
 
@@ -232,7 +232,7 @@ export default class NoteNavigation {
 			cls: "persian-calendar-note-nav__side-icons",
 			attr: { "aria-hidden": "true" },
 		});
-		const isRtl = resolveNoteNavDirection(this.plugin.setting) === "rtl";
+		const isRtl = resolveCalendarDirection(this.plugin.setting) === "rtl";
 		const backIcon = isRtl ? "chevron-right" : "chevron-left";
 		const forwardIcon = isRtl ? "chevron-left" : "chevron-right";
 		setIcon(icon, direction === "prev" ? backIcon : forwardIcon);

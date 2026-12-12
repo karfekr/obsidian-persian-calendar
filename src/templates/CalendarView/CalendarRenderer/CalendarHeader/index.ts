@@ -5,7 +5,7 @@ import type CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TSetting } from "src/types";
 import { jalaliMonthToRangeDash } from "src/utils/dashUtils";
 import { dateToJalali, jalaliMonthName, todayTehran } from "src/utils/dateUtils";
-import { resolveCalendarDirection } from "src/utils/calendarLayout";
+import { resolveCalendarDirection, resolvePrimaryCalendar } from "src/utils/calendarLayout";
 import { toFaNumber } from "src/utils/formatters";
 
 import type CalendarNavigation from "../CalendarNavigation";
@@ -43,7 +43,9 @@ export default class CalendarHeaderRender {
 			cls: "persian-calendar__gmonth-gyear",
 		});
 
-		if (this.setting.showGeorgianDates) {
+		const primaryCalendar = resolvePrimaryCalendar(this.setting);
+
+		if (primaryCalendar === "gregorian" || this.setting.showGeorgianDates) {
 			const georgianMonthRange = jalaliMonthToRangeDash(jYearState, jMonthState, {
 				local: "en",
 				dateFormat: "gregorian",
@@ -51,7 +53,7 @@ export default class CalendarHeaderRender {
 			georgianMonthYearEl.textContent = georgianMonthRange;
 		}
 
-		if (this.setting.showHijriDates) {
+		if (primaryCalendar === "hijri" || this.setting.showHijriDates) {
 			const hijriMonthRange = jalaliMonthToRangeDash(jYearState, jMonthState, {
 				local: "fa",
 				dateFormat: "hijri",

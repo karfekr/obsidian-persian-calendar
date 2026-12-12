@@ -50,7 +50,6 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 						type: "dropdown",
 						key: "calendarDirection",
 						options: {
-							auto: t("setting.general.calendarDirection.options.auto"),
 							ltr: t("setting.general.calendarDirection.options.ltr"),
 							rtl: t("setting.general.calendarDirection.options.rtl"),
 						},
@@ -67,11 +66,6 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 							gregorian: t("setting.general.primaryCalendar.options.gregorian"),
 						},
 					},
-				},
-				{
-					name: t("setting.general.compactWeekdays.name"),
-					desc: t("setting.general.compactWeekdays.desc"),
-					control: { type: "toggle", key: "compactWeekdays" },
 				},
 			],
 		},

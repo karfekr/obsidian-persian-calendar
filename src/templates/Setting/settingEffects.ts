@@ -16,7 +16,6 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	showSeasonalNotes: "refresh-immediate",
 	calendarDirection: "refresh-immediate",
 	primaryCalendar: "refresh-immediate",
-	compactWeekdays: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
 
 	dailyNotesPath: "refresh-debounced",
@@ -38,6 +37,7 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 
 	showGeorgianDates: "refresh-immediate",
 	showHijriDates: "refresh-immediate",
+	showJalaliDates: "refresh-immediate",
 	hijriBase: "refresh-immediate",
 
 	showHolidays: "refresh-immediate",

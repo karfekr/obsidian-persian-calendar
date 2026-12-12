@@ -7,7 +7,11 @@ import type { NoteService } from "src/services";
 import type CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TCustomEvent, TLocale, TSetting } from "src/types";
 import { jalaliToSeason } from "src/utils/dateUtils";
-import { formatWeekLabel, resolvePrimaryCalendar } from "src/utils/calendarLayout";
+import {
+	formatCellDay,
+	getSecondaryCalendars,
+	resolvePrimaryCalendar,
+} from "src/utils/calendarLayout";
 import { dateToEvents } from "src/utils/eventUtils";
 import { toFaNumber } from "src/utils/formatters";
 
@@ -167,10 +171,6 @@ export default class CalendarBodyRender {
 	}
 
 	private renderDaysGrid(contentEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
-		contentEl.toggleClass(
-			"persian-calendar__content--compact-weekdays",
-			this.setting.compactWeekdays,
-		);
 		const weekdaysHeader = contentEl.createDiv({
 			cls: "persian-calendar__weekday--container",
 		});
@@ -232,8 +232,9 @@ export default class CalendarBodyRender {
 		});
 
 		const activeDate = this.calendarState.getActiveJDate();
-		const isGregorianPrimary = resolvePrimaryCalendar(this.setting) === "gregorian";
-		
+		const primaryCalendar = resolvePrimaryCalendar(this.setting);
+		const secondaryCalendars = getSecondaryCalendars(this.setting);
+
 		for (const cell of cells) {
 			const dayEl = gridEl.createDiv({
 				cls: "persian-calendar__day",
@@ -241,7 +242,7 @@ export default class CalendarBodyRender {
 
 			const persianDateEl = dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
-				text: isGregorianPrimary ? String(cell.gregorian.gd) : toFaNumber(cell.jd),
+				text: formatCellDay(cell, primaryCalendar),
 			});
 
 			if (!cell.isInCurrentMonth) {
@@ -252,34 +253,21 @@ export default class CalendarBodyRender {
 				dayEl.addClass("persian-calendar__no-note");
 			}
 
-			const { showGeorgianDates, showHijriDates } = this.setting;
-
-			if (!showGeorgianDates && !showHijriDates) {
+			if (secondaryCalendars.length === 0) {
 				persianDateEl.addClass("persian-calendar__jalali-day--centered");
 			}
 
 			if (cell.isInCurrentMonth) {
-				if (showGeorgianDates) {
-					const cls = showHijriDates
-						? "persian-calendar__gregorian-day--corner"
-						: "persian-calendar__gregorian-day--center";
+				// 1st secondary calendar uses the left slot, 2nd one uses the right slot
+				secondaryCalendars.forEach((calendar, index) => {
+					const slot = index === 0 ? "gregorian" : "hijri";
+					const position = secondaryCalendars.length > 1 ? "corner" : "center";
 
 					dayEl.createDiv({
-						cls,
-						text: isGregorianPrimary ? toFaNumber(cell.jd) : cell.gregorian.gd.toString(),
+						cls: `persian-calendar__${slot}-day--${position}`,
+						text: formatCellDay(cell, calendar),
 					});
-				}
-
-				if (showHijriDates) {
-					const cls = showGeorgianDates
-						? "persian-calendar__hijri-day--corner"
-						: "persian-calendar__hijri-day--center";
-
-					dayEl.createDiv({
-						cls,
-						text: toFaNumber(cell.hijri.hd),
-					});
-				}
+				});
 			}
 
 			if (cell.isToday) {
