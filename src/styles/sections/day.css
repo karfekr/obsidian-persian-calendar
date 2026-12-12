@@ -67,14 +67,23 @@
 }
 
 .persian-calendar__day--active.persian-calendar__day--active {
-	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 50%, transparent);
+	background-color: var(--persian-calendar-color-primary);
+	border-color: var(--persian-calendar-color-primary);
 	color: var(--persian-calendar-color-static);
-	border: 1px solid var(--persian-calendar-color-primary);
 	font-weight: 600;
 	opacity: 1;
 }
-.persian-calendar__day--active:hover {
-	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 40%, transparent);
+.persian-calendar__day--active.persian-calendar__day--active:hover {
+	background-color: color-mix(in srgb, var(--persian-calendar-color-primary) 85%, transparent);
+}
+.persian-calendar__day--active .persian-calendar__jalali-day.persian-calendar__day--holiday {
+	color: var(--persian-calendar-color-static);
+}
+.persian-calendar__day--active .persian-calendar__gregorian-day--center,
+.persian-calendar__day--active .persian-calendar__gregorian-day--corner,
+.persian-calendar__day--active .persian-calendar__hijri-day--center,
+.persian-calendar__day--active .persian-calendar__hijri-day--corner {
+	color: color-mix(in srgb, var(--persian-calendar-color-static) 80%, transparent);
 }
 
 .persian-calendar__gregorian-day--center,
