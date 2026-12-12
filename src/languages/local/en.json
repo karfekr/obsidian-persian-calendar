@@ -61,14 +61,6 @@
 				"name": "Show Seasons in Calendar",
 				"desc": "* This setting is ignored when the sidebar is too narrow."
 			},
-			"calendarDirection": {
-				"name": "Calendar direction",
-				"desc": "Controls the layout direction of the sidebar calendar and the in-note navigation (weekdays, seasons, week numbers and navigation arrows).",
-				"options": {
-					"ltr": "Left to right",
-					"rtl": "Right to left"
-				}
-			},
 			"primaryCalendar": {
 				"name": "Primary calendar in day cells",
 				"desc": "Choose which calendar shows the large number in each day. The other two calendars are set under Additional Calendars and appear as small secondary numbers.",

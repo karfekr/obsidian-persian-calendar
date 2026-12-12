@@ -124,7 +124,6 @@ export type TSetting = {
 	showSeasonalNotes: boolean;
 	showInNoteNavigation: boolean;
     // calendar appearance
-	calendarDirection: TCalendarDirection;
 	primaryCalendar: TPrimaryCalendar;
 	// show holidays
 	showHolidays: boolean;
@@ -163,7 +162,6 @@ export type StringKey = KeysOfType<string>;
 
 export type TLocale = "fa" | "en";
 export type TDirection = "rtl" | "ltr";
-export type TCalendarDirection = TDirection;
 export type TPrimaryCalendar = "jalali" | "gregorian" | "hijri";
 export type TBuildContext = {
 	currentDate: CalendarDate;

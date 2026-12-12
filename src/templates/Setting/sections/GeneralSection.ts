@@ -44,18 +44,6 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					control: { type: "toggle", key: "showSeasonalNotes" },
 				},
 				{
-					name: t("setting.general.calendarDirection.name"),
-					desc: t("setting.general.calendarDirection.desc"),
-					control: {
-						type: "dropdown",
-						key: "calendarDirection",
-						options: {
-							ltr: t("setting.general.calendarDirection.options.ltr"),
-							rtl: t("setting.general.calendarDirection.options.rtl"),
-						},
-					},
-				},
-				{
 					name: t("setting.general.primaryCalendar.name"),
 					desc: t("setting.general.primaryCalendar.desc"),
 					control: {

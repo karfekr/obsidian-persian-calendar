@@ -1,9 +1,9 @@
 import type { TDirection, TMonthGridCell, TPrimaryCalendar, TSetting } from "src/types";
 import { toArNumber, toFaNumber } from "src/utils/formatters";
 
-/** Direction of the sidebar calendar and the in-note navigation. */
-export function resolveCalendarDirection(setting: Pick<TSetting, "calendarDirection">): TDirection {
-	return setting.calendarDirection === "rtl" ? "rtl" : "ltr";
+/** Direction of the sidebar calendar and the in-note navigation, from the plugin language. */
+export function resolveCalendarDirection(setting: Pick<TSetting, "language">): TDirection {
+	return setting.language === "fa" ? "rtl" : "ltr";
 }
 
 /** Which calendar owns the big number inside each day cell. */

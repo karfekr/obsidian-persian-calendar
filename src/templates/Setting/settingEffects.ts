@@ -14,7 +14,6 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	askForDeleteNote: "refresh-immediate",
 	openDailyNoteOnStartup: "refresh-immediate",
 	showSeasonalNotes: "refresh-immediate",
-	calendarDirection: "refresh-immediate",
 	primaryCalendar: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
 
