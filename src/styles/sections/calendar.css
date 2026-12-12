@@ -134,11 +134,11 @@
 .persian-calendar__week-numbers {
 	border-inline-end: 1px dashed var(--persian-calendar-color-base-1);
 	display: grid;
-	grid-auto-rows: var(--persian-calendar-day-row-height);
 	grid-column: 1;
 	grid-row: 1 / -1;
-	grid-row-gap: var(--persian-calendar-gap-y-days);
-	grid-template-rows: var(--persian-calendar-weekday-height);
+	grid-template-rows:
+		calc(var(--persian-calendar-weekday-height) + var(--persian-calendar-gap-y-days))
+		repeat(var(--persian-calendar-weeks-count, 6), minmax(0, 1fr));
 }
 
 .persian-calendar__week-number {
@@ -151,6 +151,9 @@
 	font-size: 15px;
 	height: 100%;
 	justify-content: center;
+	line-height: 1;
+	min-height: 0;
+	min-width: 0;
 	text-align: center;
 	transition:
 		background-color var(--persian-calendar-duration) ease,
@@ -175,10 +178,11 @@
 .persian-calendar__refresh {
 	--icon-size: 14px;
 	align-items: center;
+	align-self: start;
 	border-bottom: 1px dashed var(--persian-calendar-color-base-1);
 	cursor: pointer;
 	display: flex;
-	height: 100%;
+	height: var(--persian-calendar-weekday-height);
 	justify-content: center;
 }
 .persian-calendar__refresh svg {
