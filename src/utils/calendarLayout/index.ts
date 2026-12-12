@@ -1,5 +1,5 @@
 import type { TDirection, TMonthGridCell, TPrimaryCalendar, TSetting } from "src/types";
-import { toFaNumber } from "src/utils/formatters";
+import { toArNumber, toFaNumber } from "src/utils/formatters";
 
 /** Direction of the sidebar calendar and the in-note navigation. */
 export function resolveCalendarDirection(setting: Pick<TSetting, "calendarDirection">): TDirection {
@@ -36,13 +36,13 @@ export function getSecondaryCalendars(
 	);
 }
 
-/** Day number of a grid cell in the given calendar (Persian digits for Jalali and Hijri). */
+/** Day number of a grid cell in the given calendar (Persian digits for Jalali, Arabic digits for Hijri). */
 export function formatCellDay(
 	cell: Pick<TMonthGridCell, "jd" | "gregorian" | "hijri">,
 	calendar: TPrimaryCalendar,
 ): string {
 	if (calendar === "gregorian") return String(cell.gregorian.gd);
-	if (calendar === "hijri") return toFaNumber(cell.hijri.hd);
+	if (calendar === "hijri") return toArNumber(cell.hijri.hd);
 
 	return toFaNumber(cell.jd);
 }
