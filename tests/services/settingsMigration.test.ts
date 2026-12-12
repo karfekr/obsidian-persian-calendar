@@ -148,6 +148,36 @@ describe("applySettingsMigrations", () => {
 		);
 	});
 
+	it("migrates legacy string weekendDays values to TWeekDays objects", () => {
+		expect(applySettingsMigrations({ weekendDays: "thursday-friday" }).weekendDays).toEqual({
+			saturday: false,
+			sunday: false,
+			monday: false,
+			tuesday: false,
+			wednesday: false,
+			thursday: true,
+			friday: true,
+		});
+		expect(applySettingsMigrations({ weekendDays: "friday" }).weekendDays).toEqual({
+			saturday: false,
+			sunday: false,
+			monday: false,
+			tuesday: false,
+			wednesday: false,
+			thursday: false,
+			friday: true,
+		});
+		expect(applySettingsMigrations({ weekendDays: "friday-saturday" }).weekendDays).toEqual({
+			saturday: true,
+			sunday: false,
+			monday: false,
+			tuesday: false,
+			wednesday: false,
+			thursday: false,
+			friday: true,
+		});
+	});
+
 	it("migrateV4PathPatternsToV5 migrates all 5 path keys by default", () => {
 		const v4Setting: TSetting = {
 			...DEFAULT_SETTING,
