@@ -60,15 +60,6 @@
 			"showSeasons": {
 				"name": "Show Seasons in Calendar",
 				"desc": "* This setting is ignored when the sidebar is too narrow."
-			},
-			"primaryCalendar": {
-				"name": "Primary calendar in day cells",
-				"desc": "Choose which calendar shows the large number in each day. The other two calendars are set under Additional Calendars and appear as small secondary numbers.",
-				"options": {
-					"jalali": "Jalali",
-					"gregorian": "Gregorian",
-					"hijri": "Hijri"
-				}
 			}
 		},
 		"liveExpressions": {
@@ -166,6 +157,15 @@
 			}
 		},
 		"extraCalendars": {
+			"primaryCalendar": {
+				"name": "Primary Calendar for Days",
+				"desc": "Choose which calendar shows the large number in each day.",
+				"options": {
+					"jalali": "Jalali",
+					"gregorian": "Gregorian",
+					"hijri": "Hijri"
+				}
+			},
 			"showJalali": {
 				"name": "Show Jalali Calendar",
 				"desc": "* This setting is ignored when the sidebar is too narrow."

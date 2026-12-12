@@ -6,7 +6,21 @@ import type { TPrimaryCalendar } from "src/types";
 export function getExtraCalendarSettings(
 	primaryCalendar: TPrimaryCalendar,
 ): SettingDefinitionItem[] {
-	const items: SettingGroupItem[] = [];
+	const items: SettingGroupItem[] = [
+		{
+			name: t("setting.extraCalendars.primaryCalendar.name"),
+			desc: t("setting.extraCalendars.primaryCalendar.desc"),
+			control: {
+				type: "dropdown",
+				key: "primaryCalendar",
+				options: {
+					jalali: t("setting.extraCalendars.primaryCalendar.options.jalali"),
+					gregorian: t("setting.extraCalendars.primaryCalendar.options.gregorian"),
+					hijri: t("setting.extraCalendars.primaryCalendar.options.hijri"),
+				},
+			},
+		},
+	];
 
 	if (primaryCalendar !== "jalali") {
 		items.push({
