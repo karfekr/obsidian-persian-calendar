@@ -266,6 +266,8 @@ export default class CalendarBodyRender {
 			const dayEl = gridEl.createDiv({
 				cls: "persian-calendar__day",
 			});
+			dayEl.setAttribute("role", "button");
+			dayEl.setAttribute("tabindex", "0");
 
 			dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
@@ -301,15 +303,17 @@ export default class CalendarBodyRender {
 				dayEl.setAttribute("aria-current", "date");
 			}
 
-			if (
+			const isActive = Boolean(
 				activeDate &&
 				cell.isInCurrentMonth &&
 				cell.jy === activeDate.jy &&
 				cell.jm === activeDate.jm &&
-				cell.jd === activeDate.jd
-			) {
+				cell.jd === activeDate.jd,
+			);
+			if (isActive) {
 				dayEl.addClass("persian-calendar__day--active");
 			}
+			dayEl.setAttribute("aria-pressed", isActive ? "true" : "false");
 
 			if (cell.isHolidayInIran || cell.isWeekend) {
 				dayEl.addClass("persian-calendar__day--holiday");
@@ -325,7 +329,7 @@ export default class CalendarBodyRender {
 
 			dayEl.setAttribute("data-day", cell.jd.toString());
 
-			dayEl.addEventListener("click", () => {
+			const activateDay = () => {
 				void this.notesService.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
 				if (!cell.isInCurrentMonth && cell.jd > 15) {
@@ -336,6 +340,14 @@ export default class CalendarBodyRender {
 				if (!cell.isInCurrentMonth && cell.jd < 15) {
 					this.navigation.changeMonth("next");
 					return;
+				}
+			};
+
+			dayEl.addEventListener("click", activateDay);
+			dayEl.addEventListener("keydown", (e: KeyboardEvent) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					activateDay();
 				}
 			});
 

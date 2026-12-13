@@ -3,6 +3,7 @@ import { debounce, TFile, TFolder } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 
 export default class EventManager {
+	private hasLayoutReady = false;
 	private isLayoutReady = false;
 	private destroyed = false;
 	private layoutReadyTimer: number | null = null;
@@ -22,6 +23,7 @@ export default class EventManager {
 	constructor(private plugin: PersianCalendarPlugin) {
 		this.plugin.app.workspace.onLayoutReady(() => {
 			if (this.destroyed) return;
+			this.hasLayoutReady = true;
 			this.layoutReadyTimer = window.setTimeout(() => {
 				this.layoutReadyTimer = null;
 				if (!this.destroyed) {
@@ -69,7 +71,11 @@ export default class EventManager {
 					if (this.plugin.vaultEventService.isRelevantFile(file.path)) {
 						this.debouncedVaultEventsRefresh();
 					}
-					this.debouncedNavigationRefresh();
+					if (this.hasLayoutReady && !this.destroyed) {
+						this.handleFileUpdate();
+					} else {
+						this.debouncedNavigationRefresh();
+					}
 					if (!this.isLayoutReady || this.destroyed) return;
 
 					const timer = window.setTimeout(() => {
@@ -79,7 +85,6 @@ export default class EventManager {
 						}
 					}, 300);
 					this.pendingCreateTimers.add(timer);
-					this.debouncedRefresh();
 				}
 			}),
 		);

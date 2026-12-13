@@ -445,4 +445,36 @@ describe("CalendarView active periodic selection highlighting", () => {
 
 		await view.onClose();
 	});
+
+	it("preserves active daily note via workspace.getActiveFile when focus moves to another sidebar pane", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness();
+		const dailyFile = makeFile("Journal/1405/Daily/2026-11-24.md");
+
+		await view.onOpen();
+		openMarkdownFile(dailyFile);
+
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(1);
+		const activeDay = containerEl.querySelector(".persian-calendar__day--active");
+		expect(activeDay?.attrs.role).toBe("button");
+		expect(activeDay?.attrs.tabindex).toBe("0");
+		expect(activeDay?.attrs["aria-pressed"]).toBe("true");
+
+		// Simulate focusing a sidebar pane (MarkdownView is no longer active, getActiveFile keeps the open editor file)
+		const workspace = view["app"].workspace as unknown as {
+			getActiveViewOfType: () => null;
+			getActiveFile?: () => TFile | null;
+		};
+		workspace.getActiveViewOfType = () => null;
+		workspace.getActiveFile = () => dailyFile;
+		view["handleWorkspaceActivityChange"]();
+
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(1);
+
+		// Closing all tabs clears getActiveFile and removes the active highlight
+		workspace.getActiveFile = () => null;
+		view["handleWorkspaceActivityChange"]();
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+
+		await view.onClose();
+	});
 });
