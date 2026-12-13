@@ -244,6 +244,17 @@
 	color: var(--text-on-accent, var(--persian-calendar-color-static));
 }
 
+.persian-calendar__day.persian-calendar__day--active.persian-calendar__day--holiday,
+.persian-calendar__day.persian-calendar__day--active.persian-calendar__day--holiday:hover,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday:hover,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday:hover,
+.persian-calendar__day.persian-calendar__day--holiday:active {
+	border-color: var(--color-red);
+	background: var(--color-red);
+}
+
 /* Sub-dates (Gregorian / Hijri) */
 .persian-calendar__gregorian-day--center,
 .persian-calendar__hijri-day--center {

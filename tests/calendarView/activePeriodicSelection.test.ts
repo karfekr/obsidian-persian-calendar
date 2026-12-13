@@ -528,4 +528,24 @@ describe("CalendarView active periodic selection highlighting", () => {
 
 		await view.onClose();
 	});
+
+	it("retains holiday class alongside active and has-note classes on active holiday cells", async () => {
+		const { view, containerEl, openMarkdownFile, addVaultFile } = createHarness({
+			showHolidays: true,
+		});
+		// 1405-01-01 (2026-03-21) is Nowruz (official Iranian holiday)
+		const holidayFile = addVaultFile("Journal/1405/Daily/2026-03-21.md");
+
+		await view.onOpen();
+		openMarkdownFile(holidayFile);
+
+		const activeDay = containerEl.querySelector(".persian-calendar__day--active");
+		expect(activeDay).not.toBeNull();
+		expect(activeDay?.attrs["data-day"]).toBe("1");
+		expect(activeDay?.attrs["aria-pressed"]).toBe("true");
+		expect(activeDay?.classes.has("persian-calendar__day--has-note")).toBe(true);
+		expect(activeDay?.classes.has("persian-calendar__day--holiday")).toBe(true);
+
+		await view.onClose();
+	});
 });
