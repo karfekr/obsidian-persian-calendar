@@ -72,7 +72,7 @@ export function setIcon() {}
 export function debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {
 	return fn;
 }
-export const Platform = { isMobile: false };
+export const Platform = { isMobile: false, isMobileApp: false };
 export function normalizePath(path: string): string {
 	return path
 		.replace(/\\/g, "/")

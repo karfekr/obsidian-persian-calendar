@@ -1,4 +1,4 @@
-import { Menu } from "obsidian";
+import { Menu, Platform } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type { TOpenNoteMode } from "src/types";
 
@@ -25,23 +25,25 @@ export function openNoteContextMenu(
 			});
 	});
 
-	menu.addItem((item) => {
-		item
-			.setTitle(t("calendarView.contextMenu.openInHorizontalSplit"))
-			.setIcon("separator-horizontal")
-			.onClick(() => {
-				onOpen("split-horizontal");
-			});
-	});
+	if (!Platform.isMobile && !Platform.isMobileApp) {
+		menu.addItem((item) => {
+			item
+				.setTitle(t("calendarView.contextMenu.openInHorizontalSplit"))
+				.setIcon("separator-horizontal")
+				.onClick(() => {
+					onOpen("split-horizontal");
+				});
+		});
 
-	menu.addItem((item) => {
-		item
-			.setTitle(t("calendarView.contextMenu.openInVerticalSplit"))
-			.setIcon("separator-vertical")
-			.onClick(() => {
-				onOpen("split-vertical");
-			});
-	});
+		menu.addItem((item) => {
+			item
+				.setTitle(t("calendarView.contextMenu.openInVerticalSplit"))
+				.setIcon("separator-vertical")
+				.onClick(() => {
+					onOpen("split-vertical");
+				});
+		});
+	}
 
 	if (onDelete) {
 		menu.addSeparator();

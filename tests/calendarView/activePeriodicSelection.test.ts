@@ -477,4 +477,55 @@ describe("CalendarView active periodic selection highlighting", () => {
 
 		await view.onClose();
 	});
+
+	it("ignores synthesized mouseenter after touch and dismisses tooltip on touchend/click", async () => {
+		const { view, containerEl } = createHarness({ showIROfficialEvents: true });
+		const openDailySpy = vi
+			.spyOn(view["notesService"], "openOrCreateDailyNote")
+			.mockResolvedValue();
+		await view.onOpen();
+		// Farvardin 1 (Nowruz) always has an official event
+		view["calendarState"].setJState(1405, 1);
+		view.render();
+
+		const bodyRenderer = view["calendarRenderer"]["bodyRenderer"];
+		const tooltip = bodyRenderer["tooltip"];
+		const showSpy = vi.spyOn(tooltip, "showTooltip").mockImplementation(() => {});
+		const hideSpy = vi.spyOn(tooltip, "hideTooltip").mockImplementation(() => {});
+
+		const firstDay = containerEl
+			.querySelectorAll(".persian-calendar__day")
+			.find(
+				(d) => !d.classes.has("persian-calendar__no-current-month") && d.attrs["data-day"] === "1",
+			);
+		expect(firstDay).toBeDefined();
+
+		const touchStartCb = firstDay!.listeners.touchstart?.[0] as ((e: unknown) => void) | undefined;
+		const touchEndCb = firstDay!.listeners.touchend?.[0] as (() => void) | undefined;
+		const mouseEnterCb = firstDay!.listeners.mouseenter?.[0] as ((e: unknown) => void) | undefined;
+		const clickCb = firstDay!.listeners.click?.[0] as (() => void) | undefined;
+
+		touchStartCb?.({ type: "touchstart", touches: [{ pageX: 10, pageY: 20 }] });
+		expect(showSpy).toHaveBeenCalledTimes(1);
+
+		touchEndCb?.();
+		expect(hideSpy).toHaveBeenCalled();
+
+		// Synthesized mouseenter right after touch must be ignored
+		mouseEnterCb?.({
+			type: "mouseenter",
+			pageX: 10,
+			pageY: 20,
+			sourceCapabilities: { firesTouchEvents: true },
+		});
+		expect(showSpy).toHaveBeenCalledTimes(1);
+
+		// Tapping/clicking also ensures tooltip is dismissed
+		const hideCallsBeforeClick = hideSpy.mock.calls.length;
+		clickCb?.();
+		expect(hideSpy.mock.calls.length).toBeGreaterThan(hideCallsBeforeClick);
+		expect(openDailySpy).toHaveBeenCalledOnce();
+
+		await view.onClose();
+	});
 });

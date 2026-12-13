@@ -73,6 +73,7 @@ export default class CalendarView extends View {
 	}
 
 	private handleWorkspaceActivityChange() {
+		this.calendarRenderer.hideTooltip();
 		if (this.app.workspace.getActiveViewOfType(CalendarView) === this) {
 			return;
 		}
@@ -82,6 +83,7 @@ export default class CalendarView extends View {
 
 	async onClose() {
 		this.stopDailyCheckInterval();
+		this.calendarRenderer.hideTooltip();
 		this.calendarRenderer.destroy();
 	}
 

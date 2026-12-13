@@ -196,6 +196,106 @@ it("uses native theme variables on individual custom tooltip borders and preserv
 	}
 });
 
+it("dismisses touch tooltips reliably on touchend, outside tap, scroll, click, and safety timeout", () => {
+	const rowCssProps: Array<ReturnType<typeof vi.fn>> = [];
+	const createDiv = vi.fn(() => {
+		const setCssProps = vi.fn();
+		rowCssProps.push(setCssProps);
+		return { setCssProps };
+	});
+	const tooltipEl = {
+		replaceChildren: vi.fn(),
+		createDiv,
+		setCssProps: vi.fn(),
+		addClass: vi.fn(),
+		removeClass: vi.fn(),
+		offsetWidth: 80,
+		offsetHeight: 40,
+	};
+	const wrapper = { setAttribute: vi.fn(), querySelector: () => tooltipEl };
+
+	const docListeners = new Map<string, Set<EventListener>>();
+	const winListeners = new Map<string, Set<EventListener>>();
+	const doc = {
+		visibilityState: "visible",
+		querySelector: () => wrapper,
+		addEventListener: vi.fn((type: string, cb: EventListener) => {
+			const set = docListeners.get(type) ?? new Set<EventListener>();
+			set.add(cb);
+			docListeners.set(type, set);
+		}),
+		removeEventListener: vi.fn((type: string, cb: EventListener) => {
+			docListeners.get(type)?.delete(cb);
+		}),
+	};
+	let timerId = 0;
+	const timers = new Map<number, () => void>();
+	const win = {
+		innerWidth: 360,
+		innerHeight: 640,
+		scrollY: 0,
+		addEventListener: vi.fn((type: string, cb: EventListener) => {
+			const set = winListeners.get(type) ?? new Set<EventListener>();
+			set.add(cb);
+			winListeners.set(type, set);
+		}),
+		removeEventListener: vi.fn((type: string, cb: EventListener) => {
+			winListeners.get(type)?.delete(cb);
+		}),
+		setTimeout: vi.fn((cb: () => void) => {
+			timerId += 1;
+			timers.set(timerId, cb);
+			return timerId;
+		}),
+		clearTimeout: vi.fn((id: number) => {
+			timers.delete(id);
+		}),
+	};
+
+	vi.stubGlobal("MouseEvent", class {});
+	try {
+		const [builtIn] = dateToEvents(jalaliToCalendarDate(1404, 1, 1), {
+			showEvents: { showIROfficialEvents: true },
+		});
+		const tooltip = new Tooltip();
+		const touchEvent = {
+			type: "touchstart",
+			touches: [{ pageX: 120, pageY: 200 }],
+			changedTouches: [{ pageX: 120, pageY: 200 }],
+			doc,
+			win,
+		} as unknown as TouchEvent;
+
+		tooltip.showTooltip(touchEvent, [builtIn], "fa");
+		expect(tooltipEl.addClass).toHaveBeenCalledWith("is-visible");
+		expect(docListeners.get("touchend")?.size).toBe(1);
+		expect(docListeners.get("pointerdown")?.size).toBe(1);
+		expect(docListeners.get("click")?.size).toBe(1);
+		expect(docListeners.get("scroll")?.size).toBe(1);
+		expect(docListeners.get("touchmove")?.size).toBe(1);
+		expect(docListeners.get("focusout")?.size).toBe(1);
+
+		// Firing touchend hides the tooltip and cleans up all listeners + timer
+		const [touchendCb] = [...(docListeners.get("touchend") ?? [])];
+		touchendCb({} as Event);
+		expect(tooltipEl.removeClass).toHaveBeenCalledWith("is-visible");
+		expect(docListeners.get("touchend")?.size).toBe(0);
+		expect(docListeners.get("pointerdown")?.size).toBe(0);
+		expect(docListeners.get("click")?.size).toBe(0);
+		expect(win.clearTimeout).toHaveBeenCalled();
+
+		// Re-open via touchstart and verify fallback auto-hide timer dismisses it
+		tooltip.showTooltip(touchEvent, [builtIn], "fa");
+		expect(timers.size).toBe(1);
+		const [fallbackCb] = [...timers.values()];
+		fallbackCb();
+		expect(tooltipEl.removeClass).toHaveBeenCalledTimes(2);
+		expect(docListeners.get("scroll")?.size).toBe(0);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
 it("exposes repository events and holidays to the API and event placeholders", () => {
 	const setting = { ...DEFAULT_SETTING, ...allEventsOff, showCustomEvents: true };
 	const api = new ApiService(

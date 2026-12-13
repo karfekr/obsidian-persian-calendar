@@ -23,6 +23,7 @@ import Tooltip from "./Tooltip";
 export default class CalendarBodyRender {
 	private readonly tooltip: Tooltip;
 	private readonly gridService: GridService;
+	private lastTouchTime = 0;
 
 	constructor(
 		private readonly calendarState: CalendarState,
@@ -34,6 +35,10 @@ export default class CalendarBodyRender {
 	) {
 		this.tooltip = new Tooltip();
 		this.gridService = new GridService(calendarState, setting, getCustomEvents);
+	}
+
+	public hideTooltip(): void {
+		this.tooltip.hideTooltip();
 	}
 
 	public destroy(): void {
@@ -213,6 +218,7 @@ export default class CalendarBodyRender {
 	}
 
 	private renderDaysGrid(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
+		this.tooltip.hideTooltip();
 		const { jy, jm } = jalaliDate;
 
 		const daysWithNotesArray = this.notesService.getDaysWithNotes(jy, jm);
@@ -232,7 +238,16 @@ export default class CalendarBodyRender {
 				}
 			};
 
-			dayEl.addEventListener("mouseenter", handler);
+			dayEl.addEventListener("mouseenter", (e) => {
+				// Ignore synthesized compatibility mouseenter events emitted after mobile touch taps
+				const firesTouchEvents =
+					(e as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } })
+						.sourceCapabilities?.firesTouchEvents === true;
+				if (firesTouchEvents || Date.now() - this.lastTouchTime < 800) {
+					return;
+				}
+				handler(e);
+			});
 			dayEl.addEventListener("mouseleave", () => {
 				this.tooltip.hideTooltip();
 			});
@@ -240,14 +255,28 @@ export default class CalendarBodyRender {
 			dayEl.addEventListener(
 				"touchstart",
 				(e) => {
+					this.lastTouchTime = Date.now();
 					handler(e);
 				},
 				{ passive: true },
 			);
+			dayEl.addEventListener(
+				"touchmove",
+				() => {
+					this.lastTouchTime = Date.now();
+					this.tooltip.hideTooltip();
+				},
+				{ passive: true },
+			);
 			dayEl.addEventListener("touchend", () => {
+				this.lastTouchTime = Date.now();
 				this.tooltip.hideTooltip();
 			});
 			dayEl.addEventListener("touchcancel", () => {
+				this.lastTouchTime = Date.now();
+				this.tooltip.hideTooltip();
+			});
+			dayEl.addEventListener("focusout", () => {
 				this.tooltip.hideTooltip();
 			});
 		};
@@ -330,6 +359,7 @@ export default class CalendarBodyRender {
 			dayEl.setAttribute("data-day", cell.jd.toString());
 
 			const activateDay = () => {
+				this.tooltip.hideTooltip();
 				void this.notesService.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
 				if (!cell.isInCurrentMonth && cell.jd > 15) {

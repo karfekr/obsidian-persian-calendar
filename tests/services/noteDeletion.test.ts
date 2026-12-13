@@ -1,6 +1,6 @@
 import type { App, TAbstractFile } from "obsidian";
 import type * as Obsidian from "obsidian";
-import { TFile } from "obsidian";
+import { Platform, TFile } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
 import { setLocal } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
@@ -318,5 +318,39 @@ describe("openNoteContextMenu", () => {
 
 		expect(separatorCalls).not.toHaveBeenCalled();
 		expect(menuItems.every((item) => item.icon !== "trash")).toBe(true);
+	});
+
+	it("omits horizontal and vertical split options on mobile while preserving them on desktop", () => {
+		const event = {
+			preventDefault: vi.fn(),
+			stopPropagation: vi.fn(),
+		} as unknown as MouseEvent;
+		setLocal("en");
+
+		openNoteContextMenu(event, vi.fn(), vi.fn());
+		expect(menuItems.map((item) => item.icon)).toEqual([
+			"file-plus",
+			"separator-horizontal",
+			"separator-vertical",
+			"trash",
+		]);
+
+		menuItems.length = 0;
+		Platform.isMobile = true;
+		try {
+			openNoteContextMenu(event, vi.fn(), vi.fn());
+			expect(menuItems.map((item) => item.icon)).toEqual(["file-plus", "trash"]);
+		} finally {
+			Platform.isMobile = false;
+		}
+
+		menuItems.length = 0;
+		Platform.isMobileApp = true;
+		try {
+			openNoteContextMenu(event, vi.fn(), vi.fn());
+			expect(menuItems.map((item) => item.icon)).toEqual(["file-plus", "trash"]);
+		} finally {
+			Platform.isMobileApp = false;
+		}
 	});
 });

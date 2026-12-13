@@ -1,7 +1,8 @@
-import { Platform } from "obsidian";
 import { isCustomEventColor } from "src/constants/customEventColors";
 import type { TLocale } from "src/types";
 import type { TCalendarEvent } from "src/utils/eventUtils";
+
+type TTouchMouseEvent = MouseEvent | TouchEvent;
 
 export default class Tooltip {
 	private tooltipWrapperSelector = ".persian-calendar--tooltip-wrapper";
@@ -10,7 +11,7 @@ export default class Tooltip {
 	private offsetY = 10;
 	private visibleTooltip: HTMLElement | null = null;
 	private readonly wrappers = new Set<HTMLElement>();
-	private activeTouchCleanup: (() => void) | null = null;
+	private activeDismissCleanup: (() => void) | null = null;
 
 	private getOrCreateTooltip(doc: Document, local: TLocale): HTMLElement {
 		let wrapper = doc.querySelector<HTMLElement>(this.tooltipWrapperSelector);
@@ -36,8 +37,89 @@ export default class Tooltip {
 		return tooltip;
 	}
 
-	public showTooltip(e: MouseEvent | TouchEvent, events: TCalendarEvent[], local: TLocale): void {
+	private registerDismissListeners(
+		doc: Document,
+		win: Window,
+		sourceEvent: TTouchMouseEvent,
+		isTouch: boolean,
+	): void {
+		this.activeDismissCleanup?.();
+
+		const hide = () => {
+			this.hideTooltip();
+		};
+		const hideOnOtherTouch = (ev: Event) => {
+			if (ev !== sourceEvent) {
+				this.hideTooltip();
+			}
+		};
+		const hideOnVisibilityChange = () => {
+			if (doc.visibilityState === "hidden") {
+				this.hideTooltip();
+			}
+		};
+
+		doc.addEventListener?.("scroll", hide, { capture: true, passive: true });
+		doc.addEventListener?.("visibilitychange", hideOnVisibilityChange);
+		win.addEventListener?.("scroll", hide, { passive: true });
+		win.addEventListener?.("blur", hide);
+
+		let autoHideTimer: number | undefined;
+
+		if (isTouch) {
+			doc.addEventListener?.("pointerdown", hide, { capture: true, passive: true });
+			doc.addEventListener?.("touchstart", hideOnOtherTouch, { capture: true, passive: true });
+			doc.addEventListener?.("touchmove", hide, { capture: true, passive: true });
+			doc.addEventListener?.("touchend", hide, { capture: true, passive: true });
+			doc.addEventListener?.("touchcancel", hide, { capture: true, passive: true });
+			doc.addEventListener?.("click", hide, { capture: true, passive: true });
+			doc.addEventListener?.("focusout", hide, { passive: true });
+			if (typeof win.setTimeout === "function") {
+				autoHideTimer = win.setTimeout(hide, 2500);
+			}
+		}
+
+		this.activeDismissCleanup = () => {
+			if (autoHideTimer !== undefined && typeof win.clearTimeout === "function") {
+				win.clearTimeout(autoHideTimer);
+			}
+			doc.removeEventListener?.("scroll", hide, { capture: true });
+			doc.removeEventListener?.("visibilitychange", hideOnVisibilityChange);
+			win.removeEventListener?.("scroll", hide);
+			win.removeEventListener?.("blur", hide);
+
+			if (isTouch) {
+				doc.removeEventListener?.("pointerdown", hide, { capture: true });
+				doc.removeEventListener?.("touchstart", hideOnOtherTouch, { capture: true });
+				doc.removeEventListener?.("touchmove", hide, { capture: true });
+				doc.removeEventListener?.("touchend", hide, { capture: true });
+				doc.removeEventListener?.("touchcancel", hide, { capture: true });
+				doc.removeEventListener?.("click", hide, { capture: true });
+				doc.removeEventListener?.("focusout", hide);
+			}
+		};
+	}
+
+	public showTooltip(e: TTouchMouseEvent, events: TCalendarEvent[], local: TLocale): void {
 		const { doc, win } = e;
+
+		let x: number | undefined;
+		let y: number | undefined;
+		let isTouch = false;
+
+		if (e instanceof MouseEvent) {
+			x = e.pageX;
+			y = e.pageY;
+		} else if (e.type === "touchstart") {
+			const touch = e.touches[0] ?? e.changedTouches[0];
+			if (!touch) return;
+			x = touch.pageX;
+			y = touch.pageY;
+			isTouch = true;
+		}
+
+		if (x === undefined || y === undefined) return;
+
 		const tooltip = this.getOrCreateTooltip(doc, local);
 
 		tooltip.replaceChildren();
@@ -64,36 +146,6 @@ export default class Tooltip {
 			}
 		}
 
-		let x: number | undefined;
-		let y: number | undefined;
-
-		if (e instanceof MouseEvent) {
-			x = e.pageX;
-			y = e.pageY;
-		} else if (Platform.isMobile && e.type === "touchstart") {
-			x = e.touches[0].pageX;
-			y = e.touches[0].pageY;
-
-			this.activeTouchCleanup?.();
-			const hideOnTouch = () => {
-				this.hideTooltip();
-			};
-			const timer = win.setTimeout(() => {
-				doc.addEventListener("touchstart", hideOnTouch);
-				doc.addEventListener("touchend", hideOnTouch);
-				doc.addEventListener("touchcancel", hideOnTouch);
-			}, 0);
-
-			this.activeTouchCleanup = () => {
-				win.clearTimeout(timer);
-				doc.removeEventListener("touchstart", hideOnTouch);
-				doc.removeEventListener("touchend", hideOnTouch);
-				doc.removeEventListener("touchcancel", hideOnTouch);
-			};
-		}
-
-		if (x === undefined || y === undefined) return;
-
 		tooltip.setCssProps({
 			"--persian-calendar-tooltip-left": "0px",
 			"--persian-calendar-tooltip-top": "0px",
@@ -102,6 +154,7 @@ export default class Tooltip {
 		if (this.visibleTooltip !== tooltip) this.hideTooltip();
 		this.visibleTooltip = tooltip;
 		tooltip.addClass("is-visible");
+		this.registerDismissListeners(doc, win, e, isTouch);
 
 		const tooltipWidth = tooltip.offsetWidth;
 		const tooltipHeight = tooltip.offsetHeight;
@@ -131,8 +184,8 @@ export default class Tooltip {
 	}
 
 	public hideTooltip(): void {
-		this.activeTouchCleanup?.();
-		this.activeTouchCleanup = null;
+		this.activeDismissCleanup?.();
+		this.activeDismissCleanup = null;
 		this.visibleTooltip?.removeClass("is-visible");
 		this.visibleTooltip = null;
 	}

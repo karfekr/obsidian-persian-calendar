@@ -42,6 +42,10 @@ export default class CalendarRenderer {
 		);
 	}
 
+	public hideTooltip(): void {
+		this.bodyRenderer.hideTooltip();
+	}
+
 	public destroy(): void {
 		this.bodyRenderer.destroy();
 	}
