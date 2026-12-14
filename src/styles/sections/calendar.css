@@ -57,6 +57,12 @@
 }
 
 .persian-calendar__season {
+	--_ripple-color: color-mix(
+		in srgb,
+		var(--interactive-accent, var(--persian-calendar-color-primary)) 24%,
+		transparent
+	);
+
 	align-items: center;
 	color: var(--persian-calendar-color-base-3);
 	cursor: pointer;
@@ -64,10 +70,12 @@
 	font-size: 14px;
 	font-weight: 600;
 	height: 100%;
+	isolation: isolate;
 	justify-content: center;
 	min-width: 0;
 	overflow: hidden;
 	padding: 0 4px;
+	position: relative;
 	text-align: center;
 	text-overflow: ellipsis;
 	transition:
@@ -88,6 +96,12 @@
 }
 
 .persian-calendar__season--active.persian-calendar__season--active {
+	--_ripple-color: color-mix(
+		in srgb,
+		var(--text-on-accent, var(--persian-calendar-color-static)) 28%,
+		transparent
+	);
+
 	background-color: var(--persian-calendar-color-primary);
 	color: var(--persian-calendar-color-static);
 	opacity: 1;
@@ -153,6 +167,12 @@
 }
 
 .persian-calendar__week-number {
+	--_ripple-color: color-mix(
+		in srgb,
+		var(--interactive-accent, var(--persian-calendar-color-primary)) 24%,
+		transparent
+	);
+
 	align-items: center;
 	background-color: var(--color-base-20);
 	color: var(--color-base-100);
@@ -161,10 +181,13 @@
 	flex-direction: column;
 	font-size: 15px;
 	height: 100%;
+	isolation: isolate;
 	justify-content: center;
 	line-height: 1;
 	min-height: 0;
 	min-width: 0;
+	overflow: hidden;
+	position: relative;
 	text-align: center;
 	transition:
 		background-color var(--persian-calendar-duration) ease,
@@ -180,6 +203,12 @@
 }
 
 .persian-calendar__week-number--active.persian-calendar__week-number--active {
+	--_ripple-color: color-mix(
+		in srgb,
+		var(--text-on-accent, var(--persian-calendar-color-static)) 28%,
+		transparent
+	);
+
 	background-color: var(--persian-calendar-color-primary);
 	color: var(--persian-calendar-color-static);
 	font-weight: 600;
@@ -212,4 +241,51 @@
 
 .menu.persian-calendar-note-context-menu {
 	text-align: start;
+}
+
+/* Shared click-origin radial ripple layer (days, weekly numbers, seasonal controls) */
+.persian-calendar__ripple {
+	animation: persian-calendar-ripple 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+	animation-delay: var(--ripple-delay, 0ms);
+	background-color: var(--_ripple-color, var(--background-modifier-hover));
+	border-radius: 999px;
+	height: var(--ripple-size, 100px);
+	left: var(--ripple-x, 50%);
+	opacity: 0;
+	pointer-events: none;
+	position: absolute;
+	top: var(--ripple-y, 50%);
+	transform: translate(-50%, -50%) scale(0);
+	width: var(--ripple-size, 100px);
+	will-change: transform, opacity;
+	z-index: -1;
+}
+
+@keyframes persian-calendar-ripple {
+	0% {
+		opacity: 0.72;
+		transform: translate(-50%, -50%) scale(0);
+	}
+
+	65% {
+		opacity: 0.42;
+	}
+
+	100% {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(1);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.persian-calendar__season,
+	.persian-calendar__week-number,
+	.persian-calendar__day {
+		transition: none;
+	}
+
+	.persian-calendar__ripple {
+		animation: none;
+		display: none;
+	}
 }

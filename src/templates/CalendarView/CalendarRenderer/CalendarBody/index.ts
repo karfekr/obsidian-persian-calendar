@@ -18,11 +18,13 @@ import { toFaNumber } from "src/utils/formatters";
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
 import GridService from "./GridService";
+import { RippleController } from "./ripple";
 import Tooltip from "./Tooltip";
 
 export default class CalendarBodyRender {
 	private readonly tooltip: Tooltip;
 	private readonly gridService: GridService;
+	private readonly rippleController = new RippleController();
 	private lastTouchTime = 0;
 
 	constructor(
@@ -42,6 +44,7 @@ export default class CalendarBodyRender {
 	}
 
 	public destroy(): void {
+		this.rippleController.destroy();
 		this.tooltip.destroy();
 	}
 
@@ -125,6 +128,8 @@ export default class CalendarBodyRender {
 				seasonEl.addClass("persian-calendar__season--active");
 			}
 
+			this.rippleController.attach(seasonEl, `season:${jYearState}-${seasonNumber}`);
+
 			seasonEl.addEventListener("click", () => {
 				void this.notesService.openOrCreateSeasonalNote(jYearState, seasonNumber);
 			});
@@ -195,6 +200,8 @@ export default class CalendarBodyRender {
 			if (activeWeek && activeWeek.jy === weekYear && activeWeek.weekNumber === weekNumber) {
 				weekEl.addClass("persian-calendar__week-number--active");
 			}
+
+			this.rippleController.attach(weekEl, `week:${weekYear}-${weekNumber}`);
 
 			weekEl.addEventListener("click", () => {
 				void this.notesService.openOrCreateWeeklyNote(weekYear, weekNumber);
@@ -373,6 +380,7 @@ export default class CalendarBodyRender {
 				}
 			};
 
+			this.rippleController.attach(dayEl, `day:${cell.jy}-${cell.jm}-${cell.jd}`);
 			dayEl.addEventListener("click", activateDay);
 			dayEl.addEventListener("keydown", (e: KeyboardEvent) => {
 				if (e.key === "Enter" || e.key === " ") {
