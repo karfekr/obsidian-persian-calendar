@@ -240,16 +240,6 @@
 }
 
 /* Holidays / weekends */
-.persian-calendar__day.persian-calendar__day--holiday {
-	--_ripple-color: color-mix(in srgb, var(--color-red, #e5484d) 24%, transparent);
-}
-.persian-calendar__day.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday {
-	--_ripple-color: color-mix(
-		in srgb,
-		var(--text-on-accent, var(--persian-calendar-color-static)) 28%,
-		transparent
-	);
-}
 .persian-calendar__day--holiday {
 	color: var(--persian-calendar-color-red, var(--color-red));
 	font-weight: 600;
@@ -269,15 +259,23 @@
 	color: var(--text-on-accent, var(--persian-calendar-color-static));
 }
 
+/* Active holiday days share normal day click/border/ripple behavior; only background-color differs */
 .persian-calendar__day.persian-calendar__day--active.persian-calendar__day--holiday,
-.persian-calendar__day.persian-calendar__day--active.persian-calendar__day--holiday:hover,
-.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday,
-.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday:hover,
-.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday,
-.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday:hover,
-.persian-calendar__day.persian-calendar__day--holiday:active {
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday {
+	background-color: color-mix(in srgb, var(--color-red, #e5484d) 18%, transparent);
 	border-color: var(--color-red);
-	background: var(--color-red);
+}
+.persian-calendar__day.persian-calendar__day--active.persian-calendar__day--holiday:hover,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--active.persian-calendar__day--holiday:hover {
+	background-color: color-mix(in srgb, var(--color-red, #e5484d) 24%, transparent);
+}
+.persian-calendar__day.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday {
+	background-color: var(--color-red, #e5484d);
+}
+.persian-calendar__day.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday:hover,
+.persian-calendar__day.persian-calendar__day--current.persian-calendar__day--has-note.persian-calendar__day--active.persian-calendar__day--holiday:hover {
+	background-color: color-mix(in srgb, var(--color-red, #e5484d) 88%, var(--text-normal, #000));
 }
 
 /* Sub-dates (Gregorian / Hijri) */
