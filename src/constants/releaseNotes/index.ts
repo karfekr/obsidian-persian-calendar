@@ -3,6 +3,15 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.5.5",
+		changes: {
+			fa: ["بهبود ظاهر روزهای تقویم برای تشخیص راحت‌تر روزهای دارای یادداشت و تعطیلی‌ها"],
+			en: [
+				"Improved calendar day styling to make days with notes and holidays easier to distinguish",
+			],
+		},
+	},
+	{
 		version: "5.5.0",
 		changes: {
 			fa: [
@@ -313,80 +322,6 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 		changes: {
 			fa: ["بهبود پلاگین طبق پیشنهادات جدید Obsidian Scorecard"],
 			en: ["Code improvements based on Obsidian Scorecard suggestions"],
-		},
-	},
-	{
-		version: "4.5.9",
-		changes: {
-			fa: [
-				"برطرف کردن باگ عبارت معنایی {{مناسبت یادداشت}}",
-				"اصلاح باگ نمایش Tooltip",
-				"عملکرد رفتاری پیشنهاد مسیر قالب و ایجاد یادداشت به پیشنهادِ Obsidian Scorecard",
-			],
-			en: [
-				"Fix semantic expression bug {{مناسبت یادداشت}}",
-				"Fix Tooltip display bug",
-				"Behavioral performance of template-path suggestion, according to Obsidian Scorecard",
-			],
-		},
-	},
-	{
-		version: "4.5.5",
-		changes: {
-			fa: [
-				"اضافه شدن دوباره‌ی امکان باز کردن تقویم با دستور command",
-				"دو زبانه شدن نمایش تغییرات هر نسخه از برنامه",
-				"بهبود کد براساس پیشنهادات Obsidian Scorecard",
-				"تنظیم دقیق حداقل ورژن ابسیدین برای اجرای پلاگین",
-				"تغییر آدرس پیشفرض یادداشت‌های تقویم برای کاربران جدید",
-			],
-			en: [
-				"Re-added the ability to open the calendar via command palette",
-				"Bilingual display of release notes for each version",
-				"Code improvements based on Obsidian Scorecard suggestions",
-				"Set minimum Obsidian version requirement for the plugin",
-				"Change default path for calendar notes for new users",
-			],
-		},
-	},
-	{
-		version: "4.5.1",
-		changes: {
-			fa: [
-				"بهبود متن عنوان رویدادهای تقویم",
-				"بهبود نمایش تقویم در پنجره‌ی کوچک برای زبان انگلیسی",
-				"بهبود نمایش تقویم هجری شمسی در حالت غیرفعال بودن تقویم‌های مکمل",
-			],
-			en: [
-				"Improved calendar event title text",
-				"Improved calendar display in small window for English language",
-				"Improved Persian calendar display when complementary calendars are disabled",
-			],
-		},
-	},
-	{
-		version: "4.5.0",
-		changes: {
-			fa: [
-				"حالا کاربران میتوانند از api اختصاصی پلاگین تقویم فارسی در اسکریپت‌نویسی‌ها استفاده کنند",
-				"می‌توانید زبان پلاگین را به فارسی یا انگلیسی تغییر دهید(پیشفرض انگلیسی)",
-				"حالا میتونید از انتخابگر تاریخ(datepicker) برای انتخاب تاریخ شمسی در یادداشت‌ها استفاده کنید",
-				"حالا خزانه‌ی مناسبات تقویم فارسی غنی‌تر از همیشه است",
-				"مناسبات اهل تسنن و امکان تغییر تاریخ هجری به ام‌القری در اختیار کاربران اهل سنت قرار گرفت",
-				"کاربران می‌توانند از طریق تنظیمات تاریخ هجری قمری را بر پایه‌ی ام‌القری عربستان یا ستاد استهلال ایران قرار دهند",
-				"حالا شما می‌توانید از امکان پیشنهاد(suggestion) عبارات معنادار استفاده کنید",
-				"بهبود بیشتر در ساختار پروژه و برطرف کردن برخی باگ‌ها",
-			],
-			en: [
-				"Users can now use the Persian Calendar plugin's private API in scripting",
-				"You can change the plugin language to Persian or English (default English)",
-				"Now you can use the date picker to select Persian dates in notes",
-				"The Persian calendar's occasions repository is richer than ever",
-				"Sunni occasions and the option to change Hijri to Umm al-Qura are now available for Sunni users",
-				"Users can choose Hijri calendar based on Saudi Umm al-Qura or Iran's Istehlal committee in settings",
-				"Now you can use meaningful expressions suggestion feature",
-				"Further project structure improvements and bug fixes",
-			],
 		},
 	},
 ];
