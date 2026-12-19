@@ -155,14 +155,12 @@ describe("LiveExpression service", () => {
 	it("exposes one readable, alias-free canonical name for each expression", () => {
 		expect(LIVE_EXPRESSION_KEYS).toHaveLength(39);
 		expect(LIVE_EXPRESSION_KEYS).toEqual(
-			expect.arrayContaining(["ساعت", "شماره ماه شمسی", "روز ماه شمسی", "مناسبت"]),
+			expect.arrayContaining(["HH", "now:jMM", "now:jDD", "now:events", "now:day.progress"]),
 		);
-		expect(LIVE_EXPRESSION_KEYS.every((key) => !key.includes("_") && !key.includes("۲رقم"))).toBe(
+		expect(LIVE_EXPRESSION_KEYS.every((key) => /^(?:HH|mm|ss|now:[A-Za-z.]+)$/.test(key))).toBe(
 			true,
 		);
-		expect(LIVE_EXPRESSION_KEYS).not.toEqual(
-			expect.arrayContaining(["زمان یونیکس", "زمان ۱۲ساعته", "برج", "برج فارسی", "تا نوروز"]),
-		);
+		expect(new Set(LIVE_EXPRESSION_KEYS).size).toBe(39);
 	});
 
 	it.each([
@@ -425,7 +423,7 @@ describe("LiveExpression service", () => {
 			vi.setSystemTime(new Date("2025-03-21T08:35:09Z"));
 		});
 
-		it("renders placeholder tokens against Tehran time and the source note", () => {
+		it("composes live date and time tokens using Tehran time", () => {
 			const { liveExpression } = createMockEnv();
 			expect(liveExpression.calculateValue("now:jYYYY-jMM-jDD HH:mm")).toBe("1404-01-01 12:05");
 			expect(liveExpression.calculateValue("HH:mm:ss")).toBe("12:05:09");
@@ -433,12 +431,23 @@ describe("LiveExpression service", () => {
 				liveExpression.calculateValue("مناسبت"),
 			);
 			expect(liveExpression.calculateValue("note:jYYYY")).toBeNull();
-			const file = Object.assign(new TFile(), { basename: "2024-03-20", path: "2024-03-20.md" });
-			expect(liveExpression.calculateValue("note:jYYYY", file)).toBe("1403");
+			expect(liveExpression.calculateValue("note:events")).toBeNull();
 			expect(liveExpression.getCadence("now:jYYYY-jMM-jDD")).toBe("day");
 			expect(liveExpression.getCadence("now:[ss] HH:mm")).toBe("minute");
 			expect(liveExpression.getCadence("HH:mm:ss")).toBe("second");
-			expect(liveExpression.toProvider().getSuggestions("now:j")).toContain("{+now:jYYYY-jMM-jDD}");
+		});
+
+		it.each([
+			["ss", "ثانیه", "09"],
+			["now:jYYYY", "سال شمسی", "1404"],
+			["now:day.progress", "درصد روز", "50.3"],
+			["now:events", "مناسبت", null],
+		])("preserves values and refresh timing for %s and %s", (key, legacy, expected) => {
+			const { liveExpression } = createMockEnv();
+			const value = liveExpression.calculateValue(key);
+			if (expected !== null) expect(value).toBe(expected);
+			expect(value).toBe(liveExpression.calculateValue(legacy));
+			expect(liveExpression.getCadence(key)).toBe(liveExpression.getCadence(legacy));
 		});
 
 		it("uses padded English date and time components by default", () => {
@@ -582,7 +591,7 @@ describe("LiveExpression service", () => {
 			});
 			const document = new FakeDocument();
 			const root = new FakeElement(document);
-			root.appendChild(new FakeText("اکنون {+مناسبت} / {#مناسبت}"));
+			root.appendChild(new FakeText("اکنون {+now:events} / {#مناسبت}"));
 			const addChild = vi.fn((child: MarkdownRenderChild) => child.onload());
 
 			liveExpression.handlePostProcess(root as never, { addChild } as never);
@@ -620,9 +629,9 @@ describe("LiveExpression service", () => {
 				showGlobalEvents: false,
 			});
 			const widget = new LiveExpressionWidget(
-				"مناسبت",
-				liveExpression.calculateValue("مناسبت") ?? "",
-				liveExpression.getCadence("مناسبت"),
+				"now:events",
+				liveExpression.calculateValue("now:events") ?? "",
+				liveExpression.getCadence("now:events"),
 				liveExpression,
 			);
 			const span = widget.toDOM();
@@ -660,21 +669,23 @@ describe("LiveExpression service", () => {
 			const file = new TFile();
 			plugin.app.workspace.getActiveFile = () => file;
 			const suggestion = new Suggestion(plugin.app, [provider]);
-			const line = "متن {+شماره";
+			const line = "متن {+now:jM";
 			const replaceRange = vi.fn();
 			const editor = { getLine: () => line, getRange: () => "", replaceRange } as unknown as Editor;
 			const end = { line: 0, ch: line.length };
 			const start = { line: 0, ch: line.indexOf("{") };
-			expect(suggestion.onTrigger(end, editor)).toMatchObject({ start, end, query: "شماره" });
-			suggestion.selectSuggestion("{+شماره ماه شمسی}");
-			expect(replaceRange).toHaveBeenCalledWith("{+شماره ماه شمسی}", start, end);
+			expect(suggestion.onTrigger(end, editor)).toMatchObject({ start, end, query: "now:jM" });
+			suggestion.selectSuggestion("{+now:jMM}");
+			expect(replaceRange).toHaveBeenCalledWith("{+now:jMM}", start, end);
 
-			expect("{+شماره".match(provider.trigger)?.[1]).toBe("{+شماره");
-			expect("متن {{+شماره".match(provider.trigger)).toBeNull();
-			expect("متن {#شماره".match(provider.trigger)).toBeNull();
-			expect(provider.getSuggestions("شماره ماه شمسی")).toContain("{+شماره ماه شمسی}");
+			expect("{+now:jM".match(provider.trigger)?.[1]).toBe("{+now:jM");
+			expect("متن {{+now:jM".match(provider.trigger)).toBeNull();
+			expect("متن {#now:jM".match(provider.trigger)).toBeNull();
+			expect(provider.getSuggestions("now:jM")).toContain("{+now:jMM}");
+			expect(provider.getSuggestions("")).toEqual(LIVE_EXPRESSION_KEYS.map((key) => `{+${key}}`));
+			expect(provider.getSuggestions("شماره ماه شمسی")).toEqual([]);
 			expect(provider.getSuggestions("نوروز")).toEqual([]);
-			expect(provider.onSelect("{+مناسبت}", {} as never)).toBe("{+مناسبت}");
+			expect(provider.onSelect("{+now:events}", {} as never)).toBe("{+now:events}");
 		});
 	});
 });

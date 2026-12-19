@@ -88,24 +88,12 @@ export class ExpressionContext {
 	}
 
 	get events() {
-		return this.eventsForDate(this.date);
-	}
-
-	private eventsForDate(date: ExpressionContext["date"]) {
 		const { setting } = this.plugin;
-		return dateToEvents(date, {
+		return dateToEvents(this.date, {
 			showEvents: setting,
 			hijriBase: setting.hijriBase,
 			customEvents: this.plugin.getAllCustomEvents(),
 		});
-	}
-
-	formatEvents(date = this.date) {
-		return (
-			this.eventsForDate(date)
-				.map((event) => event.title[this.outputLanguage])
-				.join(" | ") || localizedText[this.outputLanguage].noEvents
-		);
 	}
 
 	get outputLanguage() {
@@ -123,10 +111,11 @@ export type Expression = {
 };
 
 function expression(
+	key: string,
 	evaluate: Expression["evaluate"],
 	options?: Omit<Expression, "evaluate">,
-): Expression {
-	return { evaluate, ...options };
+): Expression & { key: string } {
+	return { key, evaluate, ...options };
 }
 
 const pad2 = (value: number) => String(value).padStart(2, "0");
@@ -156,61 +145,79 @@ const percent =
 	(fraction: (context: ExpressionContext) => number) => (context: ExpressionContext) =>
 		(fraction(context) * 100).toFixed(1);
 
-const canonicalExpressions = {
+const expressionsByLegacyKey = {
 	// Time
-	ساعت: expression(({ now }) => pad2(now.hour), { cadence: "minute" }),
-	دقیقه: expression(({ now }) => pad2(now.minute), { cadence: "minute" }),
-	ثانیه: expression(({ now }) => pad2(now.second), { cadence: "second" }),
+	ساعت: expression("HH", ({ now }) => pad2(now.hour), { cadence: "minute" }),
+	دقیقه: expression("mm", ({ now }) => pad2(now.minute), { cadence: "minute" }),
+	ثانیه: expression("ss", ({ now }) => pad2(now.second), { cadence: "second" }),
 
 	// Calendar components
-	"سال شمسی": expression(({ jalali }) => jalali.jy),
+	"سال شمسی": expression("now:jYYYY", ({ jalali }) => jalali.jy),
 	"نام ماه شمسی": expression(
+		"now:jMMMM",
 		({ jalali, outputLanguage }) => JALALI_MONTHS_NAME[outputLanguage][jalali.jm],
 	),
-	"شماره ماه شمسی": expression(({ jalali }) => pad2(jalali.jm)),
-	"روز ماه شمسی": expression(({ jalali }) => pad2(jalali.jd)),
-	"سال میلادی": expression(({ now }) => now.year),
-	"نام ماه میلادی": expression(gregorianMonthName),
-	"شماره ماه میلادی": expression(({ now }) => pad2(now.month)),
-	"روز ماه میلادی": expression(({ now }) => pad2(now.day)),
-	"سال قمری": expression(({ hijri }) => hijri.hy),
-	"نام ماه قمری": expression(hijriMonthName),
-	"شماره ماه قمری": expression(({ hijri }) => pad2(hijri.hm)),
-	"روز ماه قمری": expression(({ hijri }) => pad2(hijri.hd)),
-	"نام روز": expression(({ weekday, outputLanguage }) => WEEKDAYS_NAME[outputLanguage][weekday]),
-	"شماره روز هفته": expression(({ weekday }) => weekday),
+	"شماره ماه شمسی": expression("now:jMM", ({ jalali }) => pad2(jalali.jm)),
+	"روز ماه شمسی": expression("now:jDD", ({ jalali }) => pad2(jalali.jd)),
+	"سال میلادی": expression("now:YYYY", ({ now }) => now.year),
+	"نام ماه میلادی": expression("now:MMMM", gregorianMonthName),
+	"شماره ماه میلادی": expression("now:MM", ({ now }) => pad2(now.month)),
+	"روز ماه میلادی": expression("now:DD", ({ now }) => pad2(now.day)),
+	"سال قمری": expression("now:iYYYY", ({ hijri }) => hijri.hy),
+	"نام ماه قمری": expression("now:iMMMM", hijriMonthName),
+	"شماره ماه قمری": expression("now:iMM", ({ hijri }) => pad2(hijri.hm)),
+	"روز ماه قمری": expression("now:iDD", ({ hijri }) => pad2(hijri.hd)),
+	"نام روز": expression(
+		"now:DDDD",
+		({ weekday, outputLanguage }) => WEEKDAYS_NAME[outputLanguage][weekday],
+	),
+	"شماره روز هفته": expression("now:weekday.number", ({ weekday }) => weekday),
 
 	// Calendar calculations
-	"تعداد روز سال شمسی": expression(({ daysInYear }) => daysInYear),
-	"تعداد روز ماه شمسی": expression(({ daysInMonth }) => daysInMonth),
-	"روز سال شمسی": expression(({ dayOfYear }) => dayOfYear),
-	"هفته سال": expression(({ weekNumber }) => weekNumber),
-	"هفته ماه شمسی": expression(({ jalali }) => Math.ceil(jalali.jd / 7)),
-	فصل: expression(({ season, outputLanguage }) => SEASONS_NAME[outputLanguage][season]),
-	"شماره فصل": expression(({ season }) => season),
-	"روز فصل": expression(({ date }) => dateToDaysPassedSeason(date)),
-	"روز باقی سال شمسی": expression(({ daysLeftInYear }) => daysLeftInYear),
-	"روز باقی ماه شمسی": expression(({ daysLeftInMonth }) => daysLeftInMonth),
-	"روز باقی فصل": expression(({ date }) => dateToDaysRemainingSeason(date)),
-	"روز باقی هفته": expression(({ weekday }) => 7 - weekday),
-	"دقیقه مانده روز": expression(({ minutesLeft }) => minutesLeft, { cadence: "minute" }),
-	"دقیقه گذشته روز": expression(({ minutesElapsed }) => minutesElapsed, { cadence: "minute" }),
+	"تعداد روز سال شمسی": expression("now:year.days", ({ daysInYear }) => daysInYear),
+	"تعداد روز ماه شمسی": expression("now:month.days", ({ daysInMonth }) => daysInMonth),
+	"روز سال شمسی": expression("now:year.elapsed", ({ dayOfYear }) => dayOfYear),
+	"هفته سال": expression("now:w", ({ weekNumber }) => weekNumber),
+	"هفته ماه شمسی": expression("now:month.week", ({ jalali }) => Math.ceil(jalali.jd / 7)),
+	فصل: expression(
+		"now:jQQQQ",
+		({ season, outputLanguage }) => SEASONS_NAME[outputLanguage][season],
+	),
+	"شماره فصل": expression("now:jQ", ({ season }) => season),
+	"روز فصل": expression("now:season.elapsed", ({ date }) => dateToDaysPassedSeason(date)),
+	"روز باقی سال شمسی": expression("now:year.remaining", ({ daysLeftInYear }) => daysLeftInYear),
+	"روز باقی ماه شمسی": expression("now:month.remaining", ({ daysLeftInMonth }) => daysLeftInMonth),
+	"روز باقی فصل": expression("now:season.remaining", ({ date }) => dateToDaysRemainingSeason(date)),
+	"روز باقی هفته": expression("now:week.remaining", ({ weekday }) => 7 - weekday),
+	"دقیقه مانده روز": expression("now:day.minutes.remaining", ({ minutesLeft }) => minutesLeft, {
+		cadence: "minute",
+	}),
+	"دقیقه گذشته روز": expression("now:day.minutes.elapsed", ({ minutesElapsed }) => minutesElapsed, {
+		cadence: "minute",
+	}),
 
 	// Progress and events
-	"درصد سال شمسی": expression(percent(elapsedFractions.year)),
-	"درصد فصل": expression(percent(elapsedFractions.season)),
-	"درصد ماه شمسی": expression(percent(elapsedFractions.month)),
-	"درصد هفته": expression(percent(elapsedFractions.week)),
-	"درصد روز": expression(percent(elapsedFractions.day), { cadence: "minute" }),
-	مناسبت: expression((context) => context.formatEvents()),
-	"تعداد مناسبت": expression(({ events }) => events.length),
-	تعطیل: expression((context) => yesNo(context.isHoliday, context)),
-} satisfies Record<string, Expression>;
+	"درصد سال شمسی": expression("now:year.progress", percent(elapsedFractions.year)),
+	"درصد فصل": expression("now:season.progress", percent(elapsedFractions.season)),
+	"درصد ماه شمسی": expression("now:month.progress", percent(elapsedFractions.month)),
+	"درصد هفته": expression("now:week.progress", percent(elapsedFractions.week)),
+	"درصد روز": expression("now:day.progress", percent(elapsedFractions.day), { cadence: "minute" }),
+	مناسبت: expression(
+		"now:events",
+		({ events, outputLanguage }) =>
+			events.map((event) => event.title[outputLanguage]).join(" | ") ||
+			localizedText[outputLanguage].noEvents,
+	),
+	"تعداد مناسبت": expression("now:events.count", ({ events }) => events.length),
+	تعطیل: expression("now:isHoliday", (context) => yesNo(context.isHoliday, context)),
+} satisfies Record<string, Expression & { key: string }>;
 
-export const LIVE_EXPRESSION_KEYS = Object.freeze(Object.keys(canonicalExpressions));
-
-const expressionsByKey = new Map<string, Expression>(Object.entries(canonicalExpressions));
+const expressionsByKey = new Map<string, Expression>(
+	Object.values(expressionsByLegacyKey).map((definition) => [definition.key, definition]),
+);
+export const LIVE_EXPRESSION_KEYS = Object.freeze([...expressionsByKey.keys()]);
+const legacyExpressions = new Map<string, Expression>(Object.entries(expressionsByLegacyKey));
 
 export function findExpression(key: string): Expression | undefined {
-	return expressionsByKey.get(key) ?? parseCountdown(key);
+	return expressionsByKey.get(key) ?? legacyExpressions.get(key) ?? parseCountdown(key);
 }

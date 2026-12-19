@@ -1,11 +1,9 @@
 import type { Extension } from "@codemirror/state";
-import type { EventRef, MarkdownPostProcessorContext, TFile } from "obsidian";
+import type { EventRef, MarkdownPostProcessorContext } from "obsidian";
 import { MarkdownRenderChild } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TSetting, TSuggestProvider } from "src/types";
 import { evaluateDynamicPlaceholder } from "../Placeholder/evaluator";
-import { resolveNoteDate, resolveNotePeriod } from "../Placeholder/periodResolver";
-import { PLACEHOLDER_SUGGESTIONS } from "../Placeholder/suggestions";
 import { placeholderTokenRegistry, timeOnlyTokenRegistry } from "../Placeholder/tokens";
 import { tokenize } from "src/utils/dateEngine";
 import { nowTehran } from "src/utils/dateUtils";
@@ -41,13 +39,7 @@ export function isLiveExpressionSetting(key: keyof TSetting): boolean {
 
 const SKIPPED_TAG_NAMES = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA", "INPUT"]);
 
-const suggestions = [
-	...LIVE_EXPRESSION_KEYS,
-	...PLACEHOLDER_SUGGESTIONS.map((key) => key.slice(2, -2)),
-];
-
 type RenderedExpressionEntry = {
-	file?: TFile;
 	el: HTMLElement;
 	key: string;
 	cadence: TLiveExpressionCadence;
@@ -65,7 +57,7 @@ class LiveExpressionRenderChild extends MarkdownRenderChild {
 	onload(): void {
 		for (const entry of this.entries) {
 			const unsubscribe = this.liveExpression.subscribe(entry.cadence, () => {
-				const nextValue = this.liveExpression.calculateValue(entry.key, entry.file);
+				const nextValue = this.liveExpression.calculateValue(entry.key);
 				if (nextValue !== null && entry.el.textContent !== String(nextValue)) {
 					entry.el.textContent = String(nextValue);
 				}
@@ -122,8 +114,7 @@ export default class LiveExpression {
 		const known = findExpression(keyword);
 		if (known) return known.cadence ?? "day";
 		const key = keyword.trim();
-		if (key.startsWith("note:") || /^now:\s*(events$|(?:week|month|season|year)\.)/.test(key))
-			return "day";
+		if (/^now:\s*(?:week|month|season|year)\.(?:start|end)(?::|$)/.test(key)) return "day";
 		const scoped = key.startsWith("now:");
 		const segments = tokenize(
 			scoped ? key.slice(4) : key,
@@ -294,30 +285,30 @@ export default class LiveExpression {
 		}
 	}
 
-	private evaluateTokens(key: string, context: ExpressionContext, file?: TFile): string | null {
-		const note = key.startsWith("note:");
-		if (note && !file) return null;
-		const fileDate = note && file ? resolveNoteDate(this.plugin, file) : null;
-		if (/^now:\s*events$/.test(key)) return context.formatEvents();
-		if (/^note:\s*events$/.test(key)) return fileDate ? context.formatEvents(fileDate) : null;
-		const fileName = file?.basename ?? "";
+	private evaluateTokens(key: string, context: ExpressionContext): string | null {
+		if (key.startsWith("note:")) return null;
 		const { hour, minute, second } = context.now;
 		return evaluateDynamicPlaceholder(
 			this.plugin,
 			key,
-			{ currentDate: context.date, fileDate, fileName, baseDate: this.plugin.setting.dateFormat },
+			{
+				currentDate: context.date,
+				fileDate: null,
+				fileName: "",
+				baseDate: this.plugin.setting.dateFormat,
+			},
 			{ hour, minute, second },
-			note && !fileDate ? resolveNotePeriod(this.plugin, fileName) : null,
+			null,
 			context.outputLanguage,
 		);
 	}
 
-	public calculateValue(key: string, file?: TFile): string | null {
+	public calculateValue(key: string): string | null {
 		const expression = findExpression(key);
 		const context = new ExpressionContext(this.plugin);
 		const value = expression
 			? expression.evaluate(context)
-			: this.evaluateTokens(key.trim(), context, file);
+			: this.evaluateTokens(key.trim(), context);
 		if (value === null) return null;
 		const normalized = toEnNumber(String(value));
 		return this.plugin.setting.liveExpressionNumeralLanguage === "fa"
@@ -355,10 +346,7 @@ export default class LiveExpression {
 			for (const match of rawText.matchAll(regex)) {
 				const matchIndex = match.index ?? 0;
 				const key = match[1];
-				const file = key.trim().startsWith("note:")
-					? (this.plugin.app.vault.getFileByPath(context.sourcePath) ?? undefined)
-					: undefined;
-				const value = this.calculateValue(key, file);
+				const value = this.calculateValue(key);
 				if (value === null) continue;
 
 				if (matchIndex > lastIndex) {
@@ -373,7 +361,6 @@ export default class LiveExpression {
 
 				renderedEntries.push({
 					el: span,
-					file,
 					key,
 					cadence: this.getCadence(key),
 				});
@@ -404,7 +391,7 @@ export default class LiveExpression {
 			trigger: /(?:^|[^{])(\{\+[^}]*$)/,
 			getSuggestions: (query: string) => {
 				const search = query.trim();
-				return suggestions.filter((key) => key.includes(search)).map((key) => `{+${key}}`);
+				return LIVE_EXPRESSION_KEYS.filter((key) => key.includes(search)).map((key) => `{+${key}}`);
 			},
 			onSelect: (value: string) => value,
 		};

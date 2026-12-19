@@ -185,23 +185,17 @@ Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the cu
 
 Type `{+` and choose a key to display dates, Tehran time, or events that update in Reading View and Live Preview. In Live Preview, move the cursor outside the expression to see its value. Choose the output language and numerals independently in **Live Expressions** settings.
 
-Use placeholder tokens inside `{+…}` for live values. For example, `{+now:jYYYY-jMM-jDD}` shows today’s Jalali date, `{+note:YYYY-MM-DD}` shows the source note’s Gregorian date, and `{+HH:mm:ss}` updates every second in Tehran time.
+Use `now:` with date tokens and live values such as `{+now:day.progress}`. Time tokens can be combined as `{+HH:mm:ss}` for a Tehran clock. Existing Persian keys still render in saved notes.
 
 <div dir="ltr">
 
 ```markdown
-Date · {+نام روز} {+روز ماه شمسی} {+نام ماه شمسی} {+سال شمسی}
-Gregorian · {+سال میلادی}-{+شماره ماه میلادی}-{+روز ماه میلادی}
-Tehran time · {+ساعت}:{+دقیقه}
-Year elapsed · {+درصد سال شمسی}%
-Today's events · {+مناسبت}
+Jalali · {+now:DDDD jDD jMMMM jYYYY}
+Gregorian · {+now:YYYY-MM-DD}
+Tehran time · {+HH:mm}
+Year elapsed · {+now:year.progress}%
+Today's events · {+now:events}
 ```
-
-</div>
-
-<div align="center">
-
-<img src="Instructions/live%20expression.webp" width="720" loading="lazy" alt="Live expression autocomplete and a note displaying current dates, events, and progress" />
 
 </div>
 
@@ -224,17 +218,17 @@ Use a Jalali date with digits `0–9` and an optional 24-hour Tehran time. Omit 
 
 <div align="center">
 
-| Use                       | Keys inside <code dir="ltr">{+…}</code>                                                                         |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Clock                     | `ساعت`, `دقیقه`, `ثانیه`                                                                                        |
-| Jalali date               | `سال شمسی`, `نام ماه شمسی`, `شماره ماه شمسی`, `روز ماه شمسی`                                                    |
-| Gregorian date            | `سال میلادی`, `نام ماه میلادی`, `شماره ماه میلادی`, `روز ماه میلادی`                                                |
-| Lunar Hijri date          | `سال قمری`, `نام ماه قمری`, `شماره ماه قمری`, `روز ماه قمری`                                                    |
-| Weekday and period        | `نام روز`, `شماره روز هفته`, `هفته سال`, `هفته ماه شمسی`, `فصل`, `شماره فصل`                                    |
-| Day counts                | `تعداد روز سال شمسی`, `تعداد روز ماه شمسی`, `روز سال شمسی`, `روز فصل`                                           |
-| Time remaining or elapsed | `روز باقی سال شمسی`, `روز باقی ماه شمسی`, `روز باقی فصل`, `روز باقی هفته`, `دقیقه مانده روز`, `دقیقه گذشته روز` |
-| Percentage elapsed        | `درصد سال شمسی`, `درصد فصل`, `درصد ماه شمسی`, `درصد هفته`, `درصد روز`                                           |
-| Events and holidays       | `مناسبت`, `تعداد مناسبت`, `تعطیل`                                                                               |
+| Use                       | Keys inside <code dir="ltr">{+…}</code>                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clock                     | `HH`, `mm`, `ss`                                                                                                                                  |
+| Jalali date               | `now:jYYYY`, `now:jMMMM`, `now:jMM`, `now:jDD`                                                                                                    |
+| Gregorian date            | `now:YYYY`, `now:MMMM`, `now:MM`, `now:DD`                                                                                                        |
+| Lunar Hijri date          | `now:iYYYY`, `now:iMMMM`, `now:iMM`, `now:iDD`                                                                                                    |
+| Weekday and period        | `now:DDDD`, `now:weekday.number`, `now:w`, `now:month.week`, `now:jQQQQ`, `now:jQ`                                                                |
+| Day counts                | `now:year.days`, `now:month.days`, `now:year.elapsed`, `now:season.elapsed`                                                                       |
+| Time remaining or elapsed | `now:year.remaining`, `now:month.remaining`, `now:season.remaining`, `now:week.remaining`, `now:day.minutes.remaining`, `now:day.minutes.elapsed` |
+| Percentage elapsed        | `now:year.progress`, `now:season.progress`, `now:month.progress`, `now:week.progress`, `now:day.progress`                                         |
+| Events and holidays       | `now:events`, `now:events.count`, `now:isHoliday`                                                                                                 |
 
 </div>
 
