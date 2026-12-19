@@ -1,3 +1,18 @@
+.persian-calendar-settings-header {
+	display: block;
+}
+
+.persian-calendar-settings-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
+
+.persian-calendar-settings-tabs button[aria-pressed="true"] {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
 .persian-calendar-banner {
 	display: block;
 	width: 100%;
