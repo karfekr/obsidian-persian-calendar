@@ -12,11 +12,15 @@ import { getPathSettings } from "./sections/PathSection";
 import { getTemplateSettings } from "./sections/TemplateSection";
 import { createSettingChangeHandler, getNestedValue } from "./settingEffects";
 
+const SETTINGS_TABS = ["general", "periodicNotes", "calendars", "events"] as const;
+type SettingsTab = (typeof SETTINGS_TABS)[number];
+
 export default class CalendarSettingTab extends PluginSettingTab {
 	readonly plugin: PersianCalendarPlugin;
 
 	private readonly applySettingChange: (key: string, value: unknown) => Promise<void>;
 	private cleanupBannerLinks?: () => void;
+	private activeTab: SettingsTab = "general";
 
 	constructor(app: App, plugin: PersianCalendarPlugin) {
 		super(app, plugin);
@@ -63,31 +67,60 @@ export default class CalendarSettingTab extends PluginSettingTab {
 		await change;
 	}
 
+	private renderTabs(container: HTMLElement): void {
+		const tabBar = container.createDiv({
+			cls: "persian-calendar-settings-tabs",
+			attr: { role: "group", "aria-label": t("setting.tabs.label") },
+		});
+		const buttons = SETTINGS_TABS.map((tab) =>
+			tabBar.createEl("button", {
+				text: t(`setting.tabs.${tab}`),
+				attr: { type: "button", "aria-pressed": String(tab === this.activeTab) },
+			}),
+		);
+
+		buttons.forEach((button, index) => {
+			button.addEventListener("click", () => {
+				this.activeTab = SETTINGS_TABS[index];
+				buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+				this.refreshDomState();
+			});
+		});
+	}
+
 	getSettingDefinitions(): SettingDefinitionItem[] {
+		const sections: Record<SettingsTab, SettingDefinitionItem[]> = {
+			general: getGeneralSettings(),
+			periodicNotes: [...getPathSettings(), ...getNameSettings(), ...getTemplateSettings()],
+			calendars: [
+				...getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
+				...getHolidaySettings(),
+			],
+			events: getEventSettings(this.plugin, async (sources) => {
+				await this.applySettingChange("vaultEventSources", sources);
+				this.update();
+			}),
+		};
+
 		return [
 			{
 				name: "",
 				searchable: false,
 				render: (setting: Setting) => {
 					setting.settingEl.empty();
+					setting.setClass("persian-calendar-settings-header");
 
 					this.containerEl.addClass("persian-calendar");
 					this.containerEl.setAttr("dir", getDirection());
 
 					this.renderBanner(new Setting(setting.settingEl));
+					this.renderTabs(setting.settingEl);
 				},
 			},
 
-			...getGeneralSettings(),
-			...getPathSettings(),
-			...getNameSettings(),
-			...getTemplateSettings(),
-			...getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
-			...getHolidaySettings(),
-			...getEventSettings(this.plugin, async (sources) => {
-				await this.applySettingChange("vaultEventSources", sources);
-				this.update();
-			}),
+			...SETTINGS_TABS.flatMap((tab) =>
+				sections[tab].map((section) => ({ ...section, visible: () => this.activeTab === tab })),
+			),
 		];
 	}
 }

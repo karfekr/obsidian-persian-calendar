@@ -20,6 +20,13 @@
 		"group": "Obsidian Farsi Community"
 	},
 	"setting": {
+		"tabs": {
+			"label": "Settings categories",
+			"general": "General",
+			"periodicNotes": "Periodic Notes",
+			"calendars": "Calendars",
+			"events": "Events"
+		},
 		"banner": {
 			"title": "For help, bug reports or feedback"
 		},
