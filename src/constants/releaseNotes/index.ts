@@ -3,6 +3,19 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.6.0",
+		changes: {
+			fa: [
+				"بهود ظاهر تنظیمات پلاگین",
+				"حال عبارات زنده نیز از سبک نوشتار جدید عبارات معنادار پیروی می‌کنند",
+			],
+			en: [
+				"Improved the plugin settings UI",
+				"Live expressions now support the new placeholder syntax",
+			],
+		},
+	},
+	{
 		version: "5.5.5",
 		changes: {
 			fa: ["بهبود ظاهر روزهای تقویم برای تشخیص راحت‌تر روزهای دارای یادداشت و تعطیلی‌ها"],
@@ -39,7 +52,7 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"رفع باگ فارسی بودن شماره هفته در زبان انگلیسی",
 			],
 			en: [
-				"You can now easily use the new standardized semantic expressions",
+				"You can now easily use the new standardized placeholders",
 				"Improved calendar header appearance in weekly and quarterly notes",
 				"Improved calendar display in narrow sidebars",
 				"Added newly announced official Iranian observances and new international observances",
@@ -293,35 +306,6 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"Revert to default behavior of opening note on calendar click",
 				"Code improvements based on Obsidian Scorecard suggestions",
 			],
-		},
-	},
-	{
-		version: "4.6.1",
-		changes: {
-			fa: ["بهبود ساختار کد تنظیمات و کنار گذاشتن display() منسوخ شده"],
-			en: ["Refactor config structure and remove deprecated display()"],
-		},
-	},
-	{
-		version: "4.6.0",
-		changes: {
-			fa: [
-				"جداسازی منطق مناسبت‌های تقویم از پلاگین",
-				"بهبود ساختار کلی کد پلاگین و اطمینان بخشی به فانکشن‌های پایه",
-				"بهبود پلاگین طبق پیشنهادات جدید Obsidian Scorecard",
-			],
-			en: [
-				"Separate calendar event logic from the plugin",
-				"Improving the overall plugin code structure and ensuring the reliability of core functions.",
-				"Code improvements based on Obsidian Scorecard suggestions",
-			],
-		},
-	},
-	{
-		version: "4.5.12",
-		changes: {
-			fa: ["بهبود پلاگین طبق پیشنهادات جدید Obsidian Scorecard"],
-			en: ["Code improvements based on Obsidian Scorecard suggestions"],
 		},
 	},
 ];
