@@ -88,12 +88,24 @@ export class ExpressionContext {
 	}
 
 	get events() {
+		return this.eventsForDate(this.date);
+	}
+
+	private eventsForDate(date: ExpressionContext["date"]) {
 		const { setting } = this.plugin;
-		return dateToEvents(this.date, {
+		return dateToEvents(date, {
 			showEvents: setting,
 			hijriBase: setting.hijriBase,
 			customEvents: this.plugin.getAllCustomEvents(),
 		});
+	}
+
+	formatEvents(date = this.date) {
+		return (
+			this.eventsForDate(date)
+				.map((event) => event.title[this.outputLanguage])
+				.join(" | ") || localizedText[this.outputLanguage].noEvents
+		);
 	}
 
 	get outputLanguage() {
@@ -190,11 +202,7 @@ const canonicalExpressions = {
 	"درصد ماه شمسی": expression(percent(elapsedFractions.month)),
 	"درصد هفته": expression(percent(elapsedFractions.week)),
 	"درصد روز": expression(percent(elapsedFractions.day), { cadence: "minute" }),
-	مناسبت: expression(
-		({ events, outputLanguage }) =>
-			events.map((event) => event.title[outputLanguage]).join(" | ") ||
-			localizedText[outputLanguage].noEvents,
-	),
+	مناسبت: expression((context) => context.formatEvents()),
 	"تعداد مناسبت": expression(({ events }) => events.length),
 	تعطیل: expression((context) => yesNo(context.isHoliday, context)),
 } satisfies Record<string, Expression>;

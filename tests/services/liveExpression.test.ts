@@ -425,6 +425,22 @@ describe("LiveExpression service", () => {
 			vi.setSystemTime(new Date("2025-03-21T08:35:09Z"));
 		});
 
+		it("renders placeholder tokens against Tehran time and the source note", () => {
+			const { liveExpression } = createMockEnv();
+			expect(liveExpression.calculateValue("now:jYYYY-jMM-jDD HH:mm")).toBe("1404-01-01 12:05");
+			expect(liveExpression.calculateValue("HH:mm:ss")).toBe("12:05:09");
+			expect(liveExpression.calculateValue("now:events")).toBe(
+				liveExpression.calculateValue("مناسبت"),
+			);
+			expect(liveExpression.calculateValue("note:jYYYY")).toBeNull();
+			const file = Object.assign(new TFile(), { basename: "2024-03-20", path: "2024-03-20.md" });
+			expect(liveExpression.calculateValue("note:jYYYY", file)).toBe("1403");
+			expect(liveExpression.getCadence("now:jYYYY-jMM-jDD")).toBe("day");
+			expect(liveExpression.getCadence("now:[ss] HH:mm")).toBe("minute");
+			expect(liveExpression.getCadence("HH:mm:ss")).toBe("second");
+			expect(liveExpression.toProvider().getSuggestions("now:j")).toContain("{+now:jYYYY-jMM-jDD}");
+		});
+
 		it("uses padded English date and time components by default", () => {
 			const { liveExpression } = createMockEnv();
 			const value = (key: string) => liveExpression.calculateValue(key);

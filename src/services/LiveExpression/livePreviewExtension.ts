@@ -2,7 +2,7 @@ import type { Extension } from "@codemirror/state";
 import { RangeSetBuilder } from "@codemirror/state";
 import type { DecorationSet, EditorView, ViewUpdate } from "@codemirror/view";
 import { Decoration, ViewPlugin, WidgetType } from "@codemirror/view";
-import { editorLivePreviewField } from "obsidian";
+import { editorInfoField, editorLivePreviewField, type TFile } from "obsidian";
 
 import type LiveExpression from "./index";
 import type { TLiveExpressionCadence } from "./index";
@@ -50,12 +50,15 @@ export class LiveExpressionWidget extends WidgetType {
 		private readonly initialValue: string,
 		private readonly cadence: TLiveExpressionCadence,
 		private readonly liveExpression: LiveExpression,
+		private readonly file?: TFile,
 	) {
 		super();
 	}
 
 	eq(other: LiveExpressionWidget): boolean {
-		return other.key === this.key;
+		return (
+			other.key === this.key && other.file === this.file && other.initialValue === this.initialValue
+		);
 	}
 
 	toDOM(view?: EditorView): HTMLElement {
@@ -67,7 +70,7 @@ export class LiveExpressionWidget extends WidgetType {
 		view?.dom.doc.adoptNode(span);
 
 		const unsubscribe = this.liveExpression.subscribe(this.cadence, () => {
-			const nextValue = this.liveExpression.calculateValue(this.key);
+			const nextValue = this.liveExpression.calculateValue(this.key, this.file);
 			if (nextValue !== null && span.textContent !== String(nextValue)) {
 				span.textContent = String(nextValue);
 			}
@@ -107,6 +110,7 @@ export function createLiveExpressionEditorExtension(liveExpression: LiveExpressi
 				}
 
 				const builder = new RangeSetBuilder<Decoration>();
+				const file = view.state.field(editorInfoField, false)?.file ?? undefined;
 				const selectionRanges = view.state.selection.ranges;
 
 				const doc = view.state.doc;
@@ -158,7 +162,7 @@ export function createLiveExpressionEditorExtension(liveExpression: LiveExpressi
 							if (isCursorInside) continue;
 
 							const key = match[1];
-							const value = liveExpression.calculateValue(key);
+							const value = liveExpression.calculateValue(key, file);
 							if (value === null) continue;
 
 							const cadence = liveExpression.getCadence(key);
@@ -166,7 +170,13 @@ export function createLiveExpressionEditorExtension(liveExpression: LiveExpressi
 								absFrom,
 								absTo,
 								Decoration.replace({
-									widget: new LiveExpressionWidget(key, String(value), cadence, liveExpression),
+									widget: new LiveExpressionWidget(
+										key,
+										String(value),
+										cadence,
+										liveExpression,
+										file,
+									),
 								}),
 							);
 						}

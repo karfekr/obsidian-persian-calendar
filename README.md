@@ -185,6 +185,8 @@ Use `{{note:FORMAT}}` for the note's date or period, `{{now:FORMAT}}` for the cu
 
 Type `{+` and choose a key to display dates, Tehran time, or events that update in Reading View and Live Preview. In Live Preview, move the cursor outside the expression to see its value. Choose the output language and numerals independently in **Live Expressions** settings.
 
+Use placeholder tokens inside `{+…}` for live values. For example, `{+now:jYYYY-jMM-jDD}` shows today’s Jalali date, `{+note:YYYY-MM-DD}` shows the source note’s Gregorian date, and `{+HH:mm:ss}` updates every second in Tehran time.
+
 <div dir="ltr">
 
 ```markdown
