@@ -3,6 +3,9 @@ import type { EventRef, MarkdownPostProcessorContext } from "obsidian";
 import { MarkdownRenderChild } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TSetting, TSuggestProvider } from "src/types";
+import { evaluateDynamicPlaceholder } from "../Placeholder/evaluator";
+import { placeholderTokenRegistry, timeOnlyTokenRegistry } from "../Placeholder/tokens";
+import { tokenize } from "src/utils/dateEngine";
 import { nowTehran } from "src/utils/dateUtils";
 import { toEnNumber, toFaNumber } from "src/utils/formatters";
 
@@ -108,7 +111,24 @@ export default class LiveExpression {
 	}
 
 	public getCadence(keyword: string): TLiveExpressionCadence {
-		return findExpression(keyword)?.cadence ?? "day";
+		const known = findExpression(keyword);
+		if (known) return known.cadence ?? "day";
+		const key = keyword.trim();
+		if (/^now:\s*(?:week|month|season|year)\.(?:start|end)(?::|$)/.test(key)) return "day";
+		const scoped = key.startsWith("now:");
+		const segments = tokenize(
+			scoped ? key.slice(4) : key,
+			scoped ? placeholderTokenRegistry : timeOnlyTokenRegistry,
+			"standard",
+		);
+		let cadence: TLiveExpressionCadence = "day";
+		for (const segment of segments) {
+			if (segment.type === "literal") continue;
+			const field = segment.token.field;
+			if (field === "second") return "second";
+			if (field === "hour" || field === "minute") cadence = "minute";
+		}
+		return cadence;
 	}
 
 	public getActiveListenerCount(cadence?: TLiveExpressionCadence): number {
@@ -265,11 +285,30 @@ export default class LiveExpression {
 		}
 	}
 
+	private evaluateTokens(key: string, context: ExpressionContext): string | null {
+		if (key.startsWith("note:")) return null;
+		const { hour, minute, second } = context.now;
+		return evaluateDynamicPlaceholder(
+			this.plugin,
+			key,
+			{
+				currentDate: context.date,
+				fileDate: null,
+				fileName: "",
+				baseDate: this.plugin.setting.dateFormat,
+			},
+			{ hour, minute, second },
+			null,
+			context.outputLanguage,
+		);
+	}
+
 	public calculateValue(key: string): string | null {
 		const expression = findExpression(key);
-		if (!expression) return null;
-
-		const value = expression.evaluate(new ExpressionContext(this.plugin));
+		const context = new ExpressionContext(this.plugin);
+		const value = expression
+			? expression.evaluate(context)
+			: this.evaluateTokens(key.trim(), context);
 		if (value === null) return null;
 		const normalized = toEnNumber(String(value));
 		return this.plugin.setting.liveExpressionNumeralLanguage === "fa"
