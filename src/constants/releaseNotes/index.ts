@@ -3,6 +3,13 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "5.7.0",
+		changes: {
+			fa: ["آپدیت مناسبت‌های تقویم", "امکان جدول زمانی روزنوشت‌ها برای مشاهده‌ی سریع"],
+			en: ["Updated calendar events and holidays", "Added Daily Notes Timeline for quick viewing"],
+		},
+	},
+	{
 		version: "5.6.0",
 		changes: {
 			fa: [
