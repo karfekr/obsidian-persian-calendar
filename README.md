@@ -1,6 +1,8 @@
-<p align="center" dir="ltr">
-  <a href="README_FA.md">فارسی</a> · <strong><a href="README.md">English</a></strong>
-</p>
+<div dir="ltr" align="center">
+
+[**English**](README.md) / [**فارسی**](README_FA.md)
+
+</div>
 
 # <a name="persian-calendar-plugin-for-obsidian"></a> Persian Calendar for Obsidian
 
