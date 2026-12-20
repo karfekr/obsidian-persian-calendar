@@ -1,5 +1,6 @@
-import type { App, TFile, WorkspaceLeaf } from "obsidian";
+import type { App, Menu, TFile, WorkspaceLeaf } from "obsidian";
 import { MarkdownView, View } from "obsidian";
+import { t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import { NoteService } from "src/services";
 import type { TJalali, TSetting } from "src/types";
@@ -50,6 +51,16 @@ export default class CalendarView extends View {
 
 	getIcon() {
 		return "calendar-heart";
+	}
+
+	onPaneMenu(menu: Menu, source: string) {
+		super.onPaneMenu(menu, source);
+		menu.addItem((item) => {
+			item
+				.setTitle(t("command.openDailyNotesTimeline"))
+				.setIcon("list-tree")
+				.onClick(() => this.plugin.openDailyNotesTimeline());
+		});
 	}
 
 	async onOpen() {

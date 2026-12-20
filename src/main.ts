@@ -26,6 +26,7 @@ import {
 } from "./services";
 import type { RawStoredSettings } from "./services/SettingsMigration";
 import CalendarView from "./templates/CalendarView";
+import DailyNotesTimeline, { DAILY_NOTES_TIMELINE_VIEW } from "./templates/DailyNotesTimeline";
 import CalendarSettingTab from "./templates/Setting";
 import type { TCustomEvent, TSetting } from "./types";
 import { dateToJalali, todayTehran } from "./utils/dateUtils";
@@ -80,6 +81,10 @@ export default class PersianCalendarPlugin extends Plugin {
 
 		// Register calendar view
 		this.registerView("persian-calendar", (leaf) => new CalendarView(leaf, this.app, this));
+		this.registerView(
+			DAILY_NOTES_TIMELINE_VIEW,
+			(leaf) => new DailyNotesTimeline(leaf, this.noteService),
+		);
 
 		// Activate view if not already active
 		this.app.workspace.onLayoutReady(() => {
@@ -263,6 +268,21 @@ export default class PersianCalendarPlugin extends Plugin {
 		return null;
 	}
 
+	async openDailyNotesTimeline(): Promise<void> {
+		const { workspace } = this.app;
+		const [existing] = workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW);
+		if (existing) {
+			await workspace.revealLeaf(existing);
+			workspace.setActiveLeaf(existing, { focus: true });
+			return;
+		}
+
+		await workspace.getLeaf("tab").setViewState({
+			type: DAILY_NOTES_TIMELINE_VIEW,
+			active: true,
+		});
+	}
+
 	refreshViews() {
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
 		leaves.forEach((leaf) => {
@@ -270,6 +290,9 @@ export default class PersianCalendarPlugin extends Plugin {
 				leaf.view.render();
 			}
 		});
+		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
+			if (view instanceof DailyNotesTimeline) view.refresh();
+		}
 		this.noteNavigation?.refreshAll();
 	}
 
@@ -283,8 +306,8 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.periodicLinks?.stop();
 		this.liveExpression?.destroy();
 		this.noteNavigation?.destroy();
-		this.app.workspace.getLeavesOfType("persian-calendar").forEach((leaf) => {
-			leaf.detach();
-		});
+		for (const type of ["persian-calendar", DAILY_NOTES_TIMELINE_VIEW]) {
+			for (const leaf of this.app.workspace.getLeavesOfType(type)) leaf.detach();
+		}
 	}
 }

@@ -1,0 +1,44 @@
+.persian-calendar-timeline {
+	max-inline-size: 52rem;
+	margin-inline: auto;
+}
+
+.persian-calendar-timeline__filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	padding-block-end: var(--size-4-3);
+	border-block-end: 1px solid var(--background-modifier-border);
+}
+
+.persian-calendar-timeline__filters button[aria-pressed="true"] {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.persian-calendar-timeline__note {
+	border-inline-start: 2px solid var(--background-modifier-border);
+	margin-block: var(--size-4-4);
+	padding: var(--size-4-2) var(--size-4-4);
+	overflow-wrap: anywhere;
+}
+
+.persian-calendar-timeline__note > h2 {
+	margin: 0 0 var(--size-4-2);
+	font-size: var(--font-ui-large);
+}
+
+.persian-calendar-timeline__note .persian-calendar-timeline__note-link {
+	height: auto;
+	padding: 0;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-accent);
+	font: inherit;
+	text-align: start;
+	white-space: normal;
+}
+
+.persian-calendar-timeline__note-link:hover {
+	text-decoration: underline;
+}

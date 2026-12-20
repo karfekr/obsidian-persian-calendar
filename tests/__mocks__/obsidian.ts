@@ -63,6 +63,7 @@ export const editorLivePreviewField = {};
 export const editorInfoField = {};
 
 export class View {}
+export class ItemView extends View {}
 export class Plugin {}
 export class PluginSettingTab {}
 export class Setting {}

@@ -9,6 +9,7 @@
 @import "./sections/day.css";
 @import "./sections/tooltip.css";
 @import "./sections/setting.css";
+@import "./sections/daily-notes-timeline.css";
 
 /* components */
 @import "./sections/social-links.css";
