@@ -1,11 +1,11 @@
 import type { TFile, WorkspaceLeaf } from "obsidian";
-import { Component, debounce, ItemView, MarkdownRenderer } from "obsidian";
+import { Component, debounce, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TJalali, TSetting } from "src/types";
 import { todayTehran } from "src/utils/dateUtils";
 
-import { filterCalloutMarkdown } from "./callouts";
+import { extractCalloutMarkdown } from "./callouts";
 import type { DateFilter } from "./dateRange";
 import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
 import type { TimelineFilter } from "./model";
@@ -26,16 +26,12 @@ export default class DailyNotesTimeline extends ItemView {
 	private moreButton!: HTMLButtonElement;
 	private statusEl!: HTMLElement;
 	private dateLabel!: HTMLElement;
-	private sortLabel!: HTMLElement;
 	private dateSelect!: HTMLSelectElement;
-	private sortSelect!: HTMLSelectElement;
-	private calloutLabel!: HTMLLabelElement;
-	private calloutText!: HTMLElement;
-	private calloutInput!: HTMLInputElement;
+	private sortButton!: HTMLButtonElement;
+	private oldestFirst = false;
 	private results?: Results;
 	private notes: DailyNote[] = [];
 	private visibleLimit = PAGE_SIZE;
-	private readonly scheduleFilter = debounce(() => this.applyFilters(), 250, true);
 	private readonly scheduleRefresh = debounce(() => this.refresh(), 150, true);
 
 	constructor(
@@ -95,7 +91,6 @@ export default class DailyNotesTimeline extends ItemView {
 
 	async onClose() {
 		this.scheduleRefresh.cancel();
-		this.scheduleFilter.cancel();
 		this.releaseRenderedMarkdown();
 		this.filterButtons.clear();
 		this.contentEl.empty();
@@ -111,17 +106,14 @@ export default class DailyNotesTimeline extends ItemView {
 		}
 		this.dateSelect.addEventListener("change", () => this.applyFilters());
 
-		const sortControl = options.createEl("label");
-		this.sortLabel = sortControl.createSpan();
-		this.sortSelect = sortControl.createEl("select", { cls: "dropdown" });
-		this.sortSelect.createEl("option", { value: "newest" });
-		this.sortSelect.createEl("option", { value: "oldest" });
-		this.sortSelect.addEventListener("change", () => this.applyFilters());
-
-		this.calloutLabel = options.createEl("label");
-		this.calloutText = this.calloutLabel.createSpan();
-		this.calloutInput = this.calloutLabel.createEl("input", { type: "search" });
-		this.calloutInput.addEventListener("input", () => this.scheduleFilter());
+		this.sortButton = options.createEl("button", {
+			cls: "persian-calendar-timeline__sort",
+			type: "button",
+		});
+		this.sortButton.addEventListener("click", () => {
+			this.oldestFirst = !this.oldestFirst;
+			this.applyFilters();
+		});
 	}
 
 	refresh() {
@@ -133,14 +125,9 @@ export default class DailyNotesTimeline extends ItemView {
 			button.textContent = t(`timeline.filters.${filter}`);
 		}
 		this.dateLabel.setText(t("timeline.dateFilter"));
-		this.sortLabel.setText(t("timeline.sort"));
 		for (const option of Array.from(this.dateSelect.options)) {
 			option.setText(t(`timeline.dates.${option.value}`));
 		}
-		for (const option of Array.from(this.sortSelect.options)) {
-			option.setText(t(`timeline.order.${option.value}`));
-		}
-		this.calloutText.setText(t("timeline.calloutSearch"));
 		this.moreButton.textContent = t("timeline.loadMore");
 		this.notes = this.app.vault.getMarkdownFiles().flatMap((file) => {
 			const date = this.noteService.getDailyNoteDate(file);
@@ -151,7 +138,6 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	private applyFilters() {
-		this.scheduleFilter.cancel();
 		this.visibleLimit = PAGE_SIZE;
 		this.contentEl.scrollTop = 0;
 		this.renderEntries();
@@ -165,7 +151,12 @@ export default class DailyNotesTimeline extends ItemView {
 	private renderEntries() {
 		const dateFilter = this.dateSelect.value as DateFilter;
 		const filter = this.filter;
-		this.calloutLabel.hidden = filter !== "callouts";
+		const order = t(this.oldestFirst ? "timeline.order.oldest" : "timeline.order.newest");
+		setIcon(this.sortButton, this.oldestFirst ? "arrow-up" : "arrow-down");
+		setTooltip(this.sortButton, order);
+		this.sortButton.setAttribute("aria-label", t("timeline.sort"));
+		this.sortButton.setAttribute("aria-description", order);
+		this.sortButton.setAttribute("aria-pressed", String(this.oldestFirst));
 		for (const [value, button] of this.filterButtons) {
 			button.setAttribute("aria-pressed", String(value === filter));
 		}
@@ -180,7 +171,7 @@ export default class DailyNotesTimeline extends ItemView {
 				? null
 				: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
 
-		const direction = this.sortSelect.value === "oldest" ? -1 : 1;
+		const direction = this.oldestFirst ? -1 : 1;
 		const notes = this.notes
 			.filter(({ date }) => !range || inDateRange(date, range))
 			.sort((a, b) => direction * newestFirst(a.date, b.date));
@@ -215,14 +206,13 @@ export default class DailyNotesTimeline extends ItemView {
 
 		if (filter === "callouts") {
 			this.statusEl.setText(t("timeline.loading"));
-			const query = this.calloutInput.value;
 			while (results.nextIndex < notes.length && remaining > 0) {
 				const batch = notes.slice(
 					results.nextIndex,
 					results.nextIndex + Math.min(PAGE_SIZE, remaining),
 				);
 				results.nextIndex += batch.length;
-				const previews = await Promise.all(batch.map(({ file }) => this.readCallouts(file, query)));
+				const previews = await Promise.all(batch.map(({ file }) => this.readCallouts(file)));
 				if (results !== this.results) return;
 				for (const [index, preview] of previews.entries()) {
 					if (!preview) continue;
@@ -244,11 +234,11 @@ export default class DailyNotesTimeline extends ItemView {
 		);
 	}
 
-	private async readCallouts(file: TFile, query: string): Promise<string> {
+	private async readCallouts(file: TFile): Promise<string> {
 		try {
 			const source = await this.app.vault.cachedRead(file);
 			const start = this.app.metadataCache.getFileCache(file)?.frontmatterPosition?.end.offset ?? 0;
-			return filterCalloutMarkdown(source.slice(start), query);
+			return extractCalloutMarkdown(source.slice(start));
 		} catch {
 			return "";
 		}

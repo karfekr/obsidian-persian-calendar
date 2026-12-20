@@ -28,13 +28,12 @@
 		"sort": "Sort by date",
 		"order": { "newest": "Newest first", "oldest": "Oldest first" },
 		"emptyRange": "No daily notes in this date range.",
-		"calloutSearch": "Callout title or type",
-		"loading": "Finding matching callouts…",
+		"loading": "Loading callouts…",
 		"empty": "No daily notes match your configured folder and filename format.",
 		"emptyFilters": {
 			"tasks": "No tasks in your daily notes.",
 			"lists": "No list items without checkboxes in your daily notes.",
-			"callouts": "No callouts match these filters."
+			"callouts": "No callouts in this date range."
 		},
 		"loadMore": "Load more notes",
 		"readError": "Couldn't preview this note."

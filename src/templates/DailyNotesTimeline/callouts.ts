@@ -1,5 +1,6 @@
 const QUOTE = /^ {0,3}>[ \t]?/;
-const CALLOUT = /^\[!([^\]\s]+)\][+-]?(?:[ \t]+(.*))?$/;
+// Obsidian treats the bracket contents as the type, including vault-specific names.
+const CALLOUT = /^ {0,3}\[![^\]]+\]/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 function splitQuote(line: string) {
@@ -11,12 +12,11 @@ function splitQuote(line: string) {
 	return { offsets, depth: offsets.length - 1, text: line.slice(offsets[offsets.length - 1]) };
 }
 
-export function filterCalloutMarkdown(markdown: string, query: string): string {
+export function extractCalloutMarkdown(markdown: string): string {
 	const lines = markdown.split(/\r?\n/);
 	const quoted = lines.map(splitQuote);
 	const matches: string[] = [];
-	const callouts = new Map<number, string>();
-	const term = query.trim().toLowerCase();
+	const callouts = new Set<number>();
 	let fence: { marker: string; depth: number } | undefined;
 
 	for (let index = 0; index < quoted.length; index++) {
@@ -34,15 +34,12 @@ export function filterCalloutMarkdown(markdown: string, query: string): string {
 			fence = { marker: marker[1], depth };
 			continue;
 		}
-		if (depth === 0) continue;
-
-		const callout = text.match(CALLOUT);
-		if (callout) callouts.set(index, `${callout[1]} ${callout[2] ?? ""}`.toLowerCase());
+		if (depth > 0 && CALLOUT.test(text)) callouts.add(index);
 	}
 
 	let end = 0;
-	for (const [index, title] of callouts) {
-		if (index < end || !title.includes(term)) continue;
+	for (const index of callouts) {
+		if (index < end) continue;
 
 		const { depth } = quoted[index];
 		end = index + 1;
@@ -53,7 +50,7 @@ export function filterCalloutMarkdown(markdown: string, query: string): string {
 		) {
 			end++;
 		}
-		// Keep nested content in matching parents and unwrap a nested match whose parent was omitted.
+		// Preserve nested callouts with their parent, or unwrap them from ordinary quotes.
 		matches.push(
 			lines
 				.slice(index, end)

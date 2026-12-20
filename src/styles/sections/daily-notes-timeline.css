@@ -36,8 +36,12 @@
 	min-inline-size: 0;
 }
 
-.persian-calendar-timeline__options input {
-	max-inline-size: 100%;
+.persian-calendar-timeline__sort {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--input-height);
+	padding-inline: 0;
 }
 
 .persian-calendar-timeline [hidden],

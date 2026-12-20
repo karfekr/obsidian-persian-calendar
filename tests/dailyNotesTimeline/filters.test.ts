@@ -1,4 +1,4 @@
-import { filterCalloutMarkdown } from "src/templates/DailyNotesTimeline/callouts";
+import { extractCalloutMarkdown } from "src/templates/DailyNotesTimeline/callouts";
 import { getPresetRange, inDateRange } from "src/templates/DailyNotesTimeline/dateRange";
 import { gregorianToCalendarDate, jalaliToCalendarDate } from "src/utils/dateUtils";
 import { describe, expect, it } from "vitest";
@@ -37,48 +37,57 @@ describe("timeline date ranges", () => {
 });
 
 describe("timeline callouts", () => {
-	it("matches a title or a type case-insensitively and keeps complete matching callouts", () => {
-		const source = [
+	it("keeps built-in and custom types, including localized names with spaces", () => {
+		const note = [
 			"> A plain quote",
 			"",
-			"> [!note]- Project Alpha",
+			"> [!tip] Tip",
 			"> See [[Plan]].",
-			">",
+			"",
+			"> [!project-status]+ Status",
 			"> - [x] Done",
-			"> [!tip] Project Beta",
-			"> Another item",
+			"> [!شوخی میکنی]",
+			"> البته که میشه",
 			"",
 			"Regular paragraph",
 		].join("\r\n");
 
-		expect(filterCalloutMarkdown(source, " alpha ")).toBe(
-			"> [!note]- Project Alpha\n> See [[Plan]].\n>\n> - [x] Done",
+		expect(extractCalloutMarkdown(note)).toBe(
+			[
+				"> [!tip] Tip",
+				"> See [[Plan]].",
+				"",
+				"> [!project-status]+ Status",
+				"> - [x] Done",
+				"",
+				"> [!شوخی میکنی]",
+				"> البته که میشه",
+			].join("\n"),
 		);
-		expect(filterCalloutMarkdown(source, "TIP")).toBe("> [!tip] Project Beta\n> Another item");
-		expect(filterCalloutMarkdown(source, "missing")).toBe("");
 	});
 
-	it("unwraps an independently matched nested callout and avoids duplicating it under a matched parent", () => {
+	it("preserves nested callouts without duplicating them and unwraps them from ordinary quotes", () => {
 		const source = "> [!note] Project\n> > [!tip]+ Nested project\n> > Content";
-		expect(filterCalloutMarkdown(source, "nested")).toBe("> [!tip]+ Nested project\n> Content");
-		expect(filterCalloutMarkdown(source, "project")).toBe(source);
+		expect(extractCalloutMarkdown(source)).toBe(source);
+		expect(
+			extractCalloutMarkdown("> Ordinary quote\n> > [!project-status] Title\n> > Content"),
+		).toBe("> [!project-status] Title\n> Content");
 	});
 
-	it("ignores examples inside fenced code and preserves fenced code within matching callouts", () => {
+	it("ignores examples inside fenced code and preserves fenced code within callouts", () => {
 		const source = [
 			"~~~md",
-			"> [!note] Outside example",
+			"> [!tip] Outside example",
 			"~~~",
 			"",
-			"> [!note] Actual",
+			"> [!project-status] Actual",
 			"> ```md",
-			"> [!note] Inside example",
+			"> [!tip] Inside example",
 			"> ```",
 		].join("\n");
 
-		expect(filterCalloutMarkdown(source, "example")).toBe("");
-		expect(filterCalloutMarkdown(source, "")).toBe(
-			"> [!note] Actual\n> ```md\n> [!note] Inside example\n> ```",
+		expect(extractCalloutMarkdown(source)).toBe(
+			"> [!project-status] Actual\n> ```md\n> [!tip] Inside example\n> ```",
 		);
 	});
 });
