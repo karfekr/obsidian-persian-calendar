@@ -63,12 +63,14 @@ export const editorLivePreviewField = {};
 export const editorInfoField = {};
 
 export class View {}
+export class ItemView extends View {}
 export class Plugin {}
 export class PluginSettingTab {}
 export class Setting {}
 export class Modal {}
 export class Notice {}
 export function setIcon() {}
+export function setTooltip() {}
 export function debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {
 	return fn;
 }

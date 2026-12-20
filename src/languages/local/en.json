@@ -11,7 +11,32 @@
 		"seasonal": "Open Seasonal Note",
 		"yearly": "Open Yearly Note",
 		"openCalendar": "Open Persian Calendar",
+		"openDailyNotesTimeline": "Open daily notes timeline",
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
+	},
+	"timeline": {
+		"title": "Daily notes timeline",
+		"filter": "Filter daily note content",
+		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
+		"dateFilter": "Date range",
+		"dates": {
+			"all": "All dates",
+			"week": "This week",
+			"month": "This month",
+			"season": "This season"
+		},
+		"sort": "Sort by date",
+		"order": { "newest": "Newest first", "oldest": "Oldest first" },
+		"emptyRange": "No daily notes in this date range.",
+		"loading": "Loading callouts…",
+		"empty": "No daily notes match your configured folder and filename format.",
+		"emptyFilters": {
+			"tasks": "No tasks in your daily notes.",
+			"lists": "No list items without checkboxes in your daily notes.",
+			"callouts": "No callouts in this date range."
+		},
+		"loadMore": "Load more notes",
+		"readError": "Couldn't preview this note."
 	},
 	"links": {
 		"github": "Plugin Documentation",

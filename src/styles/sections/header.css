@@ -14,6 +14,21 @@
 	width: 100%;
 }
 
+.persian-calendar__header-actions {
+	display: flex;
+	flex-shrink: 0;
+	gap: 4px;
+}
+
+.persian-calendar__open-timeline {
+	align-items: center;
+	display: flex;
+	height: 24px;
+	justify-content: center;
+	padding: 2px;
+	width: 24px;
+}
+
 .persian-calendar__arrow {
 	align-items: center;
 	cursor: pointer;

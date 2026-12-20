@@ -57,6 +57,11 @@ export default class CommandRegistry {
 		this.registerPeriodicNoteCommands();
 		this.registerInsertDatePicker();
 		this.registerOpenCalendarCommand();
+		this.register({
+			id: "open-daily-notes-timeline",
+			name: t("command.openDailyNotesTimeline"),
+			callback: () => this.plugin.openDailyNotesTimeline(),
+		});
 		this.registerToggleInNoteNavigationCommand();
 	}
 
