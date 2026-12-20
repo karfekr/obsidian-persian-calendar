@@ -151,7 +151,7 @@ export default class DailyNotesTimeline extends ItemView {
 		const dateFilter = this.dateSelect.value as DateFilter;
 		const filter = this.filter;
 		const order = t(this.oldestFirst ? "timeline.order.oldest" : "timeline.order.newest");
-		setIcon(this.sortButton, this.oldestFirst ? "arrow-up" : "arrow-down");
+		setIcon(this.sortButton, this.oldestFirst ? "arrow-down" : "arrow-up");
 		setTooltip(this.sortButton, order);
 		this.sortButton.setAttribute("aria-label", t("timeline.sort"));
 		this.sortButton.setAttribute("aria-description", order);
