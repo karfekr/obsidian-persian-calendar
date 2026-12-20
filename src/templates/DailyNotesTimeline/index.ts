@@ -65,7 +65,8 @@ export default class DailyNotesTimeline extends ItemView {
 
 	async onOpen() {
 		this.contentEl.addClass("persian-calendar", "persian-calendar-timeline");
-		this.filtersEl = this.contentEl.createDiv({
+		const content = this.contentEl.createDiv({ cls: "persian-calendar-timeline__content" });
+		this.filtersEl = content.createDiv({
 			cls: "persian-calendar-timeline__filters",
 			attr: { role: "group" },
 		});
@@ -78,10 +79,10 @@ export default class DailyNotesTimeline extends ItemView {
 			});
 			this.filterButtons.set(filter, button);
 		}
-		this.renderOptions();
-		this.statusEl = this.contentEl.createEl("p", { attr: { role: "status" } });
-		this.entriesEl = this.contentEl.createDiv();
-		this.moreButton = this.contentEl.createEl("button", { type: "button" });
+		this.renderOptions(content);
+		this.statusEl = content.createEl("p", { attr: { role: "status" } });
+		this.entriesEl = content.createDiv();
+		this.moreButton = content.createEl("button", { type: "button" });
 		this.moreButton.addEventListener("click", () => {
 			this.visibleLimit += PAGE_SIZE;
 			void this.appendEntries(PAGE_SIZE);
@@ -105,8 +106,8 @@ export default class DailyNotesTimeline extends ItemView {
 		this.contentEl.empty();
 	}
 
-	private renderOptions() {
-		const options = this.contentEl.createDiv({ cls: "persian-calendar-timeline__options" });
+	private renderOptions(content: HTMLElement) {
+		const options = content.createDiv({ cls: "persian-calendar-timeline__options" });
 		const dateControl = options.createEl("label");
 		this.dateLabel = dateControl.createSpan();
 		this.dateSelect = dateControl.createEl("select", { cls: "dropdown" });

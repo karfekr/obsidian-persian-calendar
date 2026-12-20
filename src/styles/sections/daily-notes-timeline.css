@@ -1,4 +1,9 @@
 .persian-calendar-timeline {
+	inline-size: 100%;
+	overflow-y: auto;
+}
+
+.persian-calendar-timeline__content {
 	max-inline-size: 52rem;
 	margin-inline: auto;
 }
@@ -41,7 +46,8 @@
 }
 
 .persian-calendar-timeline__note {
-	border-inline-start: 2px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
 	margin-block: var(--size-4-4);
 	padding: var(--size-4-2) var(--size-4-4);
 	overflow-wrap: anywhere;

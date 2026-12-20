@@ -16,7 +16,6 @@
 	},
 	"timeline": {
 		"title": "Daily notes timeline",
-		"shortTitle": "Timeline",
 		"filter": "Filter daily note content",
 		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
 		"dateFilter": "Date range",

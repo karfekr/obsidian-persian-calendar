@@ -414,6 +414,8 @@ describe("CalendarView active periodic selection highlighting", () => {
 		const today = containerEl.querySelector(".persian-calendar__today-note");
 		const timeline = containerEl.querySelector(".persian-calendar__open-timeline");
 		expect(timeline?.parent).toBe(today?.parent);
+		expect(timeline?.textContent).toBe("");
+		expect(timeline?.attrs["aria-label"]).toBe("Open daily notes timeline");
 		timeline?.click();
 		expect(openDailyNotesTimeline).toHaveBeenCalledOnce();
 

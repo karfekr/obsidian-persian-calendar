@@ -95,11 +95,7 @@ export default class CalendarHeaderRender {
 				type: "button",
 				attr: { "aria-label": label },
 			});
-			setIcon(timelineButton.createSpan({ attr: { "aria-hidden": "true" } }), "list-tree");
-			timelineButton.createSpan({
-				cls: "persian-calendar__open-timeline-label",
-				text: t("timeline.shortTitle"),
-			});
+			setIcon(timelineButton, "list-tree");
 			setTooltip(timelineButton, label);
 			timelineButton.addEventListener("click", () => void this.openTimeline?.());
 		}
