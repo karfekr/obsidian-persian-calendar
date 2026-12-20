@@ -161,6 +161,7 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	let calendarIsActive = false;
 	const workspaceListeners = new Map<string, Array<() => void>>();
 	const files = new Map<string, TFile>();
+	const openDailyNotesTimeline = vi.fn(async () => {});
 
 	const app = {
 		vault: {
@@ -198,6 +199,7 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	const plugin = {
 		setting,
 		getAllCustomEvents: () => [],
+		openDailyNotesTimeline,
 	} as unknown as PersianCalendarPlugin;
 
 	const containerEl = createMockNode("div");
@@ -239,6 +241,7 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 		containerEl,
 		openMarkdownFile,
 		focusCalendar,
+		openDailyNotesTimeline,
 		addVaultFile: (path: string) => {
 			const file = makeFile(path);
 			files.set(path, file);
@@ -400,6 +403,19 @@ describe("CalendarView active periodic selection highlighting", () => {
 		});
 		expect(containerEl.querySelectorAll(".persian-calendar__today-note")).toHaveLength(1);
 		expect(containerEl.querySelectorAll(".persian-calendar__go-current")).toHaveLength(0);
+
+		await view.onClose();
+	});
+
+	it("opens the daily notes timeline from beside Today", async () => {
+		const { view, containerEl, openDailyNotesTimeline } = createHarness();
+		await view.onOpen();
+
+		const today = containerEl.querySelector(".persian-calendar__today-note");
+		const timeline = containerEl.querySelector(".persian-calendar__open-timeline");
+		expect(timeline?.parent).toBe(today?.parent);
+		timeline?.click();
+		expect(openDailyNotesTimeline).toHaveBeenCalledOnce();
 
 		await view.onClose();
 	});

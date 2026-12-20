@@ -83,7 +83,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.registerView("persian-calendar", (leaf) => new CalendarView(leaf, this.app, this));
 		this.registerView(
 			DAILY_NOTES_TIMELINE_VIEW,
-			(leaf) => new DailyNotesTimeline(leaf, this.noteService),
+			(leaf) => new DailyNotesTimeline(leaf, this.noteService, this.setting),
 		);
 
 		// Activate view if not already active

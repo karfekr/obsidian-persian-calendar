@@ -16,14 +16,33 @@
 	},
 	"timeline": {
 		"title": "Daily notes timeline",
+		"shortTitle": "Timeline",
 		"filter": "Filter daily note content",
-		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists" },
+		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
+		"dateFilter": "Date range",
+		"dates": {
+			"all": "All dates",
+			"week": "This week",
+			"month": "This month",
+			"season": "This season",
+			"custom": "Custom range"
+		},
+		"sort": "Sort by date",
+		"order": { "newest": "Newest first", "oldest": "Oldest first" },
+		"from": "Start date (Jalali)",
+		"to": "End date (Jalali)",
+		"dateExample": "1405-09-01",
+		"invalidRange": "Enter two valid Jalali dates in YYYY-MM-DD format, with the start on or before the end.",
+		"emptyRange": "No daily notes in this date range.",
+		"calloutSearch": "Callout title or type",
+		"loading": "Finding matching callouts…",
 		"empty": "No daily notes match your configured folder and filename format.",
 		"emptyFilters": {
 			"tasks": "No tasks in your daily notes.",
-			"lists": "No list items without checkboxes in your daily notes."
+			"lists": "No list items without checkboxes in your daily notes.",
+			"callouts": "No callouts match these filters."
 		},
-		"loadMore": "Load older notes",
+		"loadMore": "Load more notes",
 		"readError": "Couldn't preview this note."
 	},
 	"links": {

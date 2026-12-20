@@ -1,4 +1,4 @@
-import { setIcon } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import { t } from "src/languages";
 import type { NoteService } from "src/services";
 import type CalendarState from "src/templates/CalendarView/CalendarState";
@@ -17,6 +17,7 @@ export default class CalendarHeaderRender {
 		private readonly notesService: NoteService,
 		private readonly setting: TSetting,
 		private readonly navigation: CalendarNavigation,
+		private readonly openTimeline?: () => Promise<void>,
 	) {}
 
 	public render(containerEl: HTMLElement) {
@@ -65,8 +66,9 @@ export default class CalendarHeaderRender {
 		const today = dateToJalali(todayTehran());
 		const displayedMonth = jYearState * 12 + jMonthState;
 		const currentMonth = today.jy * 12 + today.jm;
+		const actions = headerTopEl.createDiv({ cls: "persian-calendar__header-actions" });
 		if (displayedMonth === currentMonth) {
-			const todayButton = headerTopEl.createEl("button", {
+			const todayButton = actions.createEl("button", {
 				cls: "persian-calendar__today-note",
 				text: t("noteNavigation.daily.current"),
 				type: "button",
@@ -76,7 +78,7 @@ export default class CalendarHeaderRender {
 				void this.notesService.openOrCreateDailyNote(today.jy, today.jm, today.jd);
 			});
 		} else {
-			const currentButton = headerTopEl.createEl("button", {
+			const currentButton = actions.createEl("button", {
 				cls: "persian-calendar__go-current",
 				type: "button",
 				attr: { "aria-label": t("noteNavigation.monthly.current") },
@@ -85,6 +87,21 @@ export default class CalendarHeaderRender {
 			currentButton.addEventListener("click", () => {
 				void this.navigation.goToToday();
 			});
+		}
+		if (this.openTimeline) {
+			const label = t("command.openDailyNotesTimeline");
+			const timelineButton = actions.createEl("button", {
+				cls: "persian-calendar__open-timeline",
+				type: "button",
+				attr: { "aria-label": label },
+			});
+			setIcon(timelineButton.createSpan({ attr: { "aria-hidden": "true" } }), "list-tree");
+			timelineButton.createSpan({
+				cls: "persian-calendar__open-timeline-label",
+				text: t("timeline.shortTitle"),
+			});
+			setTooltip(timelineButton, label);
+			timelineButton.addEventListener("click", () => void this.openTimeline?.());
 		}
 
 		const stateControlEl = headerEl.createDiv({

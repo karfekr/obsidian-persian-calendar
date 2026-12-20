@@ -1,24 +1,22 @@
 import type { ListItemCache } from "obsidian";
 import type { TJalali } from "src/types";
 
-export const TIMELINE_FILTERS = ["all", "tasks", "lists"] as const;
+export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts"] as const;
 export type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
+type ListFilter = Extract<TimelineFilter, "tasks" | "lists">;
 
 export function newestFirst(a: TJalali, b: TJalali): number {
 	return b.jy - a.jy || b.jm - a.jm || b.jd - a.jd;
 }
 
-export function matchesFilter(
-	item: ListItemCache,
-	filter: Exclude<TimelineFilter, "all">,
-): boolean {
+export function matchesFilter(item: ListItemCache, filter: ListFilter): boolean {
 	return (item.task !== undefined) === (filter === "tasks");
 }
 
 export function filterListMarkdown(
 	markdown: string,
 	items: readonly ListItemCache[],
-	filter: Exclude<TimelineFilter, "all">,
+	filter: ListFilter,
 ): string {
 	const lines = markdown.split(/\r?\n/);
 	const sorted = [...items].sort((a, b) => a.position.start.line - b.position.start.line);

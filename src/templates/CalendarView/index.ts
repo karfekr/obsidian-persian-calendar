@@ -34,6 +34,7 @@ export default class CalendarView extends View {
 			this.notesService,
 			this.setting,
 			() => this.plugin.getAllCustomEvents(),
+			() => this.plugin.openDailyNotesTimeline(),
 		);
 		this.calendarNavigation = new CalendarNavigation(
 			this.calendarState,

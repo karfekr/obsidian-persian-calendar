@@ -18,6 +18,7 @@ export default class CalendarRenderer {
 		private readonly notesService: NoteService,
 		private readonly setting: TSetting,
 		private readonly getCustomEvents?: () => TCustomEvent[],
+		openTimeline?: () => Promise<void>,
 	) {
 		this.navigation = new CalendarNavigation(this.calendarState, () => {
 			this.render();
@@ -28,6 +29,7 @@ export default class CalendarRenderer {
 			this.notesService,
 			this.setting,
 			this.navigation,
+			openTimeline,
 		);
 
 		this.bodyRenderer = new CalendarBodyRender(

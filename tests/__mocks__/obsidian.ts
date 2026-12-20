@@ -70,6 +70,7 @@ export class Setting {}
 export class Modal {}
 export class Notice {}
 export function setIcon() {}
+export function setTooltip() {}
 export function debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {
 	return fn;
 }

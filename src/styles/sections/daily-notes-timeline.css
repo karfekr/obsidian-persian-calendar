@@ -16,6 +16,30 @@
 	color: var(--text-on-accent);
 }
 
+.persian-calendar-timeline__options {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: var(--size-4-3);
+	margin-block-start: var(--size-4-2);
+}
+
+.persian-calendar-timeline__options > label {
+	display: grid;
+	gap: var(--size-4-1);
+	font-size: var(--font-ui-small);
+	min-inline-size: 0;
+}
+
+.persian-calendar-timeline__options input {
+	max-inline-size: 100%;
+}
+
+.persian-calendar-timeline [hidden],
+.persian-calendar-timeline [role="status"]:empty {
+	display: none;
+}
+
 .persian-calendar-timeline__note {
 	border-inline-start: 2px solid var(--background-modifier-border);
 	margin-block: var(--size-4-4);
@@ -25,7 +49,9 @@
 
 .persian-calendar-timeline__note > h2 {
 	margin: 0 0 var(--size-4-2);
-	font-size: var(--font-ui-large);
+	font-size: 1.4em;
+	font-weight: 750;
+	line-height: 1.3;
 }
 
 .persian-calendar-timeline__note .persian-calendar-timeline__note-link {
@@ -41,4 +67,9 @@
 
 .persian-calendar-timeline__note-link:hover {
 	text-decoration: underline;
+}
+
+.persian-calendar-timeline__preview :is(h1, h2, h3, h4, h5, h6) {
+	font-size: 1.05em;
+	font-weight: 600;
 }
