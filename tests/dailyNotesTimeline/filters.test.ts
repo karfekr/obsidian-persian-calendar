@@ -1,37 +1,21 @@
 import { filterCalloutMarkdown } from "src/templates/DailyNotesTimeline/callouts";
-import {
-	getPresetRange,
-	inDateRange,
-	parseCustomRange,
-} from "src/templates/DailyNotesTimeline/dateRange";
+import { getPresetRange, inDateRange } from "src/templates/DailyNotesTimeline/dateRange";
 import { gregorianToCalendarDate, jalaliToCalendarDate } from "src/utils/dateUtils";
 import { describe, expect, it } from "vitest";
 
 describe("timeline date ranges", () => {
-	it("includes both endpoints of a custom Jalali range and accepts Persian and Arabic digits", () => {
-		const range = parseCustomRange("۱۴۰۴-۱۲-۲۹", "١٤٠٥-٠١-٠٢");
-		expect(range).toEqual({ start: { jy: 1404, jm: 12, jd: 29 }, end: { jy: 1405, jm: 1, jd: 2 } });
-		if (!range) throw new Error("Missing range");
-
-		expect(inDateRange({ jy: 1404, jm: 12, jd: 29 }, range)).toBe(true);
-		expect(inDateRange({ jy: 1405, jm: 1, jd: 2 }, range)).toBe(true);
-		expect(inDateRange({ jy: 1404, jm: 12, jd: 28 }, range)).toBe(false);
-		expect(inDateRange({ jy: 1405, jm: 1, jd: 3 }, range)).toBe(false);
-	});
-
-	it("rejects incomplete, impossible and reversed custom ranges", () => {
-		expect(parseCustomRange("", "1405-01-03")).toBeNull();
-		expect(parseCustomRange("1405-02-32", "1405-03-03")).toBeNull();
-		expect(parseCustomRange("1405-02-03", "1405-02-02")).toBeNull();
-	});
-
 	it("uses Jalali month and season boundaries", () => {
 		const today = jalaliToCalendarDate(1405, 6, 8);
 
-		expect(getPresetRange("month", today, "jalali-first-week-start")).toEqual({
+		const month = getPresetRange("month", today, "jalali-first-week-start");
+		expect(month).toEqual({
 			start: { jy: 1405, jm: 6, jd: 1 },
 			end: { jy: 1405, jm: 6, jd: 31 },
 		});
+		expect(inDateRange({ jy: 1405, jm: 6, jd: 1 }, month)).toBe(true);
+		expect(inDateRange({ jy: 1405, jm: 6, jd: 31 }, month)).toBe(true);
+		expect(inDateRange({ jy: 1405, jm: 5, jd: 31 }, month)).toBe(false);
+		expect(inDateRange({ jy: 1405, jm: 7, jd: 1 }, month)).toBe(false);
 		expect(getPresetRange("season", today, "jalali-first-week-start")).toEqual({
 			start: { jy: 1405, jm: 4, jd: 1 },
 			end: { jy: 1405, jm: 6, jd: 31 },

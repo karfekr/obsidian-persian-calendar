@@ -7,7 +7,7 @@ import { todayTehran } from "src/utils/dateUtils";
 
 import { filterCalloutMarkdown } from "./callouts";
 import type { DateFilter } from "./dateRange";
-import { DATE_FILTERS, getPresetRange, inDateRange, parseCustomRange } from "./dateRange";
+import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
 import type { TimelineFilter } from "./model";
 import { filterListMarkdown, matchesFilter, newestFirst, TIMELINE_FILTERS } from "./model";
 
@@ -29,11 +29,6 @@ export default class DailyNotesTimeline extends ItemView {
 	private sortLabel!: HTMLElement;
 	private dateSelect!: HTMLSelectElement;
 	private sortSelect!: HTMLSelectElement;
-	private rangeEl!: HTMLElement;
-	private fromLabel!: HTMLElement;
-	private toLabel!: HTMLElement;
-	private fromInput!: HTMLInputElement;
-	private toInput!: HTMLInputElement;
 	private calloutLabel!: HTMLLabelElement;
 	private calloutText!: HTMLElement;
 	private calloutInput!: HTMLInputElement;
@@ -123,17 +118,6 @@ export default class DailyNotesTimeline extends ItemView {
 		this.sortSelect.createEl("option", { value: "oldest" });
 		this.sortSelect.addEventListener("change", () => this.applyFilters());
 
-		this.rangeEl = options.createDiv({ cls: "persian-calendar-timeline__options" });
-		const fromControl = this.rangeEl.createEl("label");
-		this.fromLabel = fromControl.createSpan();
-		this.fromInput = fromControl.createEl("input", { type: "text", attr: { dir: "ltr" } });
-		const toControl = this.rangeEl.createEl("label");
-		this.toLabel = toControl.createSpan();
-		this.toInput = toControl.createEl("input", { type: "text", attr: { dir: "ltr" } });
-		for (const input of [this.fromInput, this.toInput]) {
-			input.addEventListener("input", () => this.scheduleFilter());
-		}
-
 		this.calloutLabel = options.createEl("label");
 		this.calloutText = this.calloutLabel.createSpan();
 		this.calloutInput = this.calloutLabel.createEl("input", { type: "search" });
@@ -156,9 +140,6 @@ export default class DailyNotesTimeline extends ItemView {
 		for (const option of Array.from(this.sortSelect.options)) {
 			option.setText(t(`timeline.order.${option.value}`));
 		}
-		this.fromLabel.setText(t("timeline.from"));
-		this.toLabel.setText(t("timeline.to"));
-		this.fromInput.placeholder = this.toInput.placeholder = t("timeline.dateExample");
 		this.calloutText.setText(t("timeline.calloutSearch"));
 		this.moreButton.textContent = t("timeline.loadMore");
 		this.notes = this.app.vault.getMarkdownFiles().flatMap((file) => {
@@ -184,7 +165,6 @@ export default class DailyNotesTimeline extends ItemView {
 	private renderEntries() {
 		const dateFilter = this.dateSelect.value as DateFilter;
 		const filter = this.filter;
-		this.rangeEl.hidden = dateFilter !== "custom";
 		this.calloutLabel.hidden = filter !== "callouts";
 		for (const [value, button] of this.filterButtons) {
 			button.setAttribute("aria-pressed", String(value === filter));
@@ -196,15 +176,9 @@ export default class DailyNotesTimeline extends ItemView {
 		this.moreButton.hidden = true;
 
 		const range =
-			dateFilter === "custom"
-				? parseCustomRange(this.fromInput.value, this.toInput.value)
-				: dateFilter === "all"
-					? null
-					: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
-		if (dateFilter === "custom" && !range) {
-			this.statusEl.setText(t("timeline.invalidRange"));
-			return;
-		}
+			dateFilter === "all"
+				? null
+				: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
 
 		const direction = this.sortSelect.value === "oldest" ? -1 : 1;
 		const notes = this.notes
