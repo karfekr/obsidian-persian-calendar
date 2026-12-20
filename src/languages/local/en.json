@@ -15,8 +15,7 @@
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
 	},
 	"timeline": {
-		"title": "Daily notes timeline",
-		"filter": "Filter daily note content",
+		"title": "Daily Notes Timeline",
 		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
 		"dateFilter": "Date range",
 		"dates": {

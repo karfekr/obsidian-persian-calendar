@@ -286,6 +286,9 @@ vi.mock("obsidian", async (importOriginal) => {
 		registerEditorExtension() {}
 		addSettingTab() {}
 		addCommand() {}
+		addRibbonIcon() {
+			return makeMockNode();
+		}
 		async loadData() {
 			return null;
 		}

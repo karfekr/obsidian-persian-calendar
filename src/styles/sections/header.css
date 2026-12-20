@@ -22,6 +22,7 @@
 
 .persian-calendar__open-timeline {
 	align-items: center;
+	cursor: pointer;
 	display: flex;
 	height: 24px;
 	justify-content: center;

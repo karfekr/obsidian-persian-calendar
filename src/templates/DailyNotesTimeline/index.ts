@@ -1,9 +1,10 @@
 import type { TFile, WorkspaceLeaf } from "obsidian";
 import { Component, debounce, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
-import { getDirection, t } from "src/languages";
+import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TJalali, TSetting } from "src/types";
-import { todayTehran } from "src/utils/dateUtils";
+import { jalaliMonthName, todayTehran } from "src/utils/dateUtils";
+import { toFaNumber } from "src/utils/formatters";
 
 import { extractCalloutMarkdown } from "./callouts";
 import type { DateFilter } from "./dateRange";
@@ -120,11 +121,9 @@ export default class DailyNotesTimeline extends ItemView {
 		if (this.filterButtons.size === 0) return;
 
 		this.contentEl.dir = getDirection();
-		this.filtersEl.setAttribute("aria-label", t("timeline.filter"));
 		for (const [filter, button] of this.filterButtons) {
 			button.textContent = t(`timeline.filters.${filter}`);
 		}
-		this.dateLabel.setText(t("timeline.dateFilter"));
 		for (const option of Array.from(this.dateSelect.options)) {
 			option.setText(t(`timeline.dates.${option.value}`));
 		}
@@ -216,13 +215,13 @@ export default class DailyNotesTimeline extends ItemView {
 				if (results !== this.results) return;
 				for (const [index, preview] of previews.entries()) {
 					if (!preview) continue;
-					void this.renderNote(batch[index].file, filter, component, preview);
+					void this.renderNote(batch[index], filter, component, preview);
 					remaining--;
 				}
 			}
 		} else {
-			for (const { file } of notes.slice(results.nextIndex, results.nextIndex + limit)) {
-				void this.renderNote(file, filter, component);
+			for (const note of notes.slice(results.nextIndex, results.nextIndex + limit)) {
+				void this.renderNote(note, filter, component);
 			}
 			results.nextIndex += limit;
 		}
@@ -245,7 +244,7 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	private async renderNote(
-		file: TFile,
+		{ file, date }: DailyNote,
 		filter: TimelineFilter,
 		component: Component,
 		callouts?: string,
@@ -253,9 +252,18 @@ export default class DailyNotesTimeline extends ItemView {
 		const entry = this.entriesEl.createEl("article", { cls: "persian-calendar-timeline__note" });
 		const title = entry.createEl("h2").createEl("button", {
 			cls: "persian-calendar-timeline__note-link",
-			text: file.basename,
 			type: "button",
+		});
+		title.createSpan({
+			cls: "persian-calendar-timeline__note-filename",
+			text: file.basename,
 			attr: { dir: "auto" },
+		});
+		const locale = getLocal();
+		const dateText = `${date.jd} ${jalaliMonthName(date.jm, locale)} ${date.jy}`;
+		title.createSpan({
+			cls: "persian-calendar-timeline__note-date",
+			text: locale === "fa" ? toFaNumber(dateText) : dateText,
 		});
 		title.addEventListener("click", () => {
 			void this.app.workspace.getLeaf("tab").openFile(file, { active: true });

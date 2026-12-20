@@ -1,5 +1,5 @@
 import type { App, PluginManifest, WorkspaceLeaf } from "obsidian";
-import { Plugin } from "obsidian";
+import { Plugin, setTooltip } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import {
 	NoteNavigation,
@@ -9,7 +9,7 @@ import {
 import { registerDatePickerPropertyInjector } from "src/components/DatePicker/propertyInjector";
 
 import { DEFAULT_SETTING } from "./constants";
-import { setLocal } from "./languages";
+import { onLocalChange, setLocal, t } from "./languages";
 import {
 	ApiService,
 	applySettingsMigrations,
@@ -85,6 +85,10 @@ export default class PersianCalendarPlugin extends Plugin {
 			DAILY_NOTES_TIMELINE_VIEW,
 			(leaf) => new DailyNotesTimeline(leaf, this.noteService, this.setting),
 		);
+		const timelineRibbonIcon = this.addRibbonIcon("list-tree", t("timeline.title"), () => {
+			void this.openDailyNotesTimeline();
+		});
+		this.register(onLocalChange(() => setTooltip(timelineRibbonIcon, t("timeline.title"))));
 
 		// Activate view if not already active
 		this.app.workspace.onLayoutReady(() => {
