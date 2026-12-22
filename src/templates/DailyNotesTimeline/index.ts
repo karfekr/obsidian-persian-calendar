@@ -131,7 +131,7 @@ export default class DailyNotesTimeline extends ItemView {
 			this.visibleLimit = PAGE_SIZE;
 			this.contentEl.scrollTop = 0;
 		}
-		this.dateLabel.setText((active ? active.name + " · " : "") + t("timeline.dates.label"));
+		this.dateLabel.setText((active ? active.name + " · " : "") + t("timeline.dateFilter"));
 		this.notes = this.noteService.plugin.periodicLinks.dailyNotes();
 		this.renderEntries();
 	}
