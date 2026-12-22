@@ -6,11 +6,50 @@
 	.persian-calendar__hijri-day--corner,
 	.persian-calendar__hmonth-hyear,
 	.persian-calendar__seasons-row,
-	.persian-calendar__go-current,
-	.persian-calendar__today-note,
 	.persian-calendar__refresh,
 	.persian-calendar__week-numbers {
 		display: none;
+	}
+
+	.persian-calendar__calendar--embedded .persian-calendar__go-current,
+	.persian-calendar__calendar--embedded .persian-calendar__today-note {
+		display: none;
+	}
+
+	.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+		.persian-calendar__additional-calendar-state {
+		display: none;
+	}
+
+	.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+		.persian-calendar__header-top {
+		align-items: center;
+		gap: 8px;
+		grid-template-columns: minmax(0, 1fr) max-content;
+		min-width: 0;
+	}
+
+	.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+		.persian-calendar__header-actions {
+		flex-wrap: wrap;
+		grid-column: 2;
+		grid-row: 1;
+		justify-content: flex-end;
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+		.persian-calendar__profiles {
+		grid-column: 1;
+		grid-row: 1;
+		inline-size: auto;
+		margin: 0;
+	}
+
+	.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+		.persian-calendar__jalali-state {
+		overflow: hidden;
 	}
 
 	.persian-calendar__content {

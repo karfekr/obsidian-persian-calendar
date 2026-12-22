@@ -14,6 +14,27 @@
 	width: 100%;
 }
 
+.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+	.persian-calendar__header-top {
+	align-items: start;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+	.persian-calendar__additional-calendar-state {
+	grid-column: 1;
+}
+
+.persian-calendar__calendar:not(.persian-calendar__calendar--embedded)
+	.persian-calendar__header-actions {
+	grid-column: 2;
+}
+
+.persian-calendar__calendar:not(.persian-calendar__calendar--embedded) .persian-calendar__profiles {
+	grid-column: 1 / -1;
+}
+
 .persian-calendar__header-actions {
 	display: flex;
 	flex-shrink: 0;
