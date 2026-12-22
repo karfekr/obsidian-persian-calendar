@@ -21,6 +21,18 @@ export default class CalendarHeaderRender {
 	) {}
 
 	public render(containerEl: HTMLElement) {
+		const notes = this.notesService.current;
+		if (notes.all.length > 1) {
+			const selector = containerEl.createEl("select", {
+				cls: "dropdown persian-calendar__profiles",
+				attr: { "aria-label": t("profiles.switch"), dir: "auto" },
+			});
+			for (const service of notes.all)
+				if (service.profile)
+					selector.createEl("option", { text: service.profile.name }).value = service.profile.id;
+			selector.value = notes.profile?.id ?? "";
+			selector.addEventListener("change", () => notes.plugin.selectProfile(selector.value));
+		}
 		const headerEl = containerEl.createDiv({
 			cls: "persian-calendar__header",
 		});
@@ -75,7 +87,7 @@ export default class CalendarHeaderRender {
 				attr: { "aria-label": t("command.today") },
 			});
 			todayButton.addEventListener("click", () => {
-				void this.notesService.openOrCreateDailyNote(today.jy, today.jm, today.jd);
+				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd);
 			});
 		} else {
 			const currentButton = actions.createEl("button", {
@@ -142,41 +154,47 @@ export default class CalendarHeaderRender {
 
 		yearEl.addEventListener("click", (e) => {
 			e.stopPropagation();
-			void this.notesService.openOrCreateYearlyNote(jYearState);
+			void notes.openOrCreateYearlyNote(jYearState);
 		});
 
 		yearEl.addEventListener("contextmenu", (e) => {
-			const file = this.notesService.getYearlyNoteFile(jYearState);
+			const file = notes.getYearlyNoteFile(jYearState);
 			openNoteContextMenu(
 				e,
 				(openMode) => {
-					void this.notesService.openOrCreateYearlyNote(jYearState, openMode);
+					void notes.openOrCreateYearlyNote(jYearState, openMode);
 				},
 				file
 					? () => {
-							void this.notesService.deleteYearlyNote(jYearState);
+							void notes.deleteYearlyNote(jYearState);
 						}
 					: undefined,
+				notes,
+				{ mode: "yearly", jy: jYearState },
+				file,
 			);
 		});
 
 		monthEl.addEventListener("click", (e) => {
 			e.stopPropagation();
-			void this.notesService.openOrCreateMonthlyNote(jYearState, jMonthState);
+			void notes.openOrCreateMonthlyNote(jYearState, jMonthState);
 		});
 
 		monthEl.addEventListener("contextmenu", (e) => {
-			const file = this.notesService.getMonthlyNoteFile(jYearState, jMonthState);
+			const file = notes.getMonthlyNoteFile(jYearState, jMonthState);
 			openNoteContextMenu(
 				e,
 				(openMode) => {
-					void this.notesService.openOrCreateMonthlyNote(jYearState, jMonthState, openMode);
+					void notes.openOrCreateMonthlyNote(jYearState, jMonthState, openMode);
 				},
 				file
 					? () => {
-							void this.notesService.deleteMonthlyNote(jYearState, jMonthState);
+							void notes.deleteMonthlyNote(jYearState, jMonthState);
 						}
 					: undefined,
+				notes,
+				{ mode: "monthly", jy: jYearState, jm: jMonthState },
+				file,
 			);
 		});
 

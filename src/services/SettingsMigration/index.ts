@@ -1,4 +1,6 @@
 import { DEFAULT_SETTING } from "src/constants/setting";
+import { t } from "src/languages";
+import { validateProfiles } from "../profiles";
 import type { TSetting, TWeekDays } from "src/types";
 import { defaultTokenRegistry, tokenize } from "src/utils/dateEngine";
 
@@ -134,6 +136,14 @@ function migrateWeekendDays(rawStoredData: RawStoredSettings, merged: TSetting):
 }
 
 export function applySettingsMigrations(rawStoredData: RawStoredSettings | null): TSetting {
+	if (rawStoredData?.profiles !== undefined) {
+		if (
+			rawStoredData.legacyPathPatternsMigrated !== true ||
+			rawStoredData.bracketedPathPatternsMigrated !== true
+		)
+			throw Error(t("profiles.invalid"));
+		validateProfiles(rawStoredData as TSetting);
+	}
 	const {
 		weekendDays,
 		legacyPlaceholdersMigrationSeen: _legacySeen,

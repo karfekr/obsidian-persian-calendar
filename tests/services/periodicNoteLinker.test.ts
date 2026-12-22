@@ -2,6 +2,7 @@
 import { EventEmitter } from "node:events";
 import { TFile, TFolder } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
+import { profiles, profilePatch, kinds } from "src/services/profiles";
 import type PersianCalendarPlugin from "src/main";
 import EventManager from "src/services/EventManager";
 import NoteService from "src/services/NoteService";
@@ -429,4 +430,71 @@ describe("automatic periodic note links", () => {
 		await flush();
 		expect(h.links(another)).toBeUndefined();
 	});
+});
+
+it("isolates namesakes, reuses the index and preserves detached managed parents", async () => {
+	const h = harness();
+	const personal = profiles(h.plugin.setting)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const k of kinds) work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
+	Object.assign(h.plugin.setting, profilePatch([personal, work]));
+	const scan = vi.spyOn(h.vault, "getMarkdownFiles");
+	const a = h.add("M/1405-09.md", auto("daily"));
+	const b = h.add("Work/M/1405-09.md", auto("daily"));
+	const child = h.add("Work/D/1405-09-01.md");
+	h.add("D/1405-09-01.md");
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.links(a)).toEqual(["[[D/1405-09-01]]"]);
+	expect(h.links(b)).toEqual(["[[Work/D/1405-09-01]]"]);
+	h.plugin.activeProfileId = "work";
+	expect(h.plugin.periodicLinks.dailyNotes().map((x) => x.file)).toEqual([child]);
+	h.plugin.activeProfileId = "default";
+	h.rename(child, "Work/D/1405-09-02.md");
+	await flush();
+	expect(h.links(b)).toEqual(["[[1405-09-02]]"]);
+	expect(scan).toHaveBeenCalledTimes(1);
+	h.rename(a, "Archive/1405-09.md");
+	await flush();
+	expect(h.links(a)).toEqual(["[[1405-09-01]]"]);
+	Object.assign(h.plugin.setting, profilePatch([personal]));
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.links(b)).toEqual(["[[1405-09-02]]"]);
+});
+it("aborts a delayed managed write when configuration detaches the parent", async () => {
+	const h = harness();
+	const [personal] = profiles(h.plugin.setting);
+	Object.assign(h.plugin.setting, profilePatch([personal]));
+	const parent = h.add("M/1405-09.md", { ...auto("daily"), "pc-links": ["[[keep]]"] });
+	h.add("D/1405-09-01.md");
+	h.processFrontMatter.mockImplementationOnce(async (file, update) => {
+		personal.notes.monthlyNotesPath = "Elsewhere";
+		Object.assign(h.plugin.setting, profilePatch([personal]));
+		h.plugin.periodicLinks.filesChanged();
+		await h.write(file, update);
+	});
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.processFrontMatter).toHaveBeenCalledTimes(1);
+	expect(h.committed).not.toHaveBeenCalled();
+	expect(h.links(parent)).toEqual(["[[keep]]"]);
+});
+it("protects a detached child link when its naming pattern changes", async () => {
+	const h = harness();
+	const [personal] = profiles(h.plugin.setting);
+	Object.assign(h.plugin.setting, profilePatch([personal]));
+	const parent = h.add("M/1405-09.md", auto("daily"));
+	const child = h.add("D/1405-09-01.md");
+	Object.assign(h.metadataCache, {
+		getFirstLinkpathDest: (path: string) => (path === child.basename ? child : null),
+	});
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.links(parent)).toEqual(["[[1405-09-01]]"]);
+	const change = createSettingChangeHandler(h.plugin, vi.fn());
+	await change("dailyNoteFormat", "[new-]jYYYY-jMM-jDD");
+	await flush();
+	expect(h.plugin.periodicLinks.dailyNotes()).toEqual([]);
+	expect(h.links(parent)).toEqual(["[[1405-09-01]]"]);
 });

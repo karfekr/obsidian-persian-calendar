@@ -1,3 +1,7 @@
+import { ProfileNotePicker } from "src/components/Profiles";
+import type NoteService from "src/services/NoteService";
+import type { TNoteNavTarget } from "src/types";
+import type { TFile } from "obsidian";
 import { Menu, Platform } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type { TOpenNoteMode } from "src/types";
@@ -6,11 +10,22 @@ export function openNoteContextMenu(
 	event: MouseEvent,
 	onOpen: (openMode: TOpenNoteMode) => void,
 	onDelete?: () => void,
+	service?: NoteService,
+	target?: TNoteNavTarget,
+	file?: TFile | null,
 ): void {
 	event.preventDefault();
 	event.stopPropagation();
 
+	const path = file?.path;
 	const menu = new Menu();
+	if (service?.profile && target && service.all.length > 1)
+		menu.addItem((item) =>
+			item
+				.setTitle(t("profiles.open"))
+				.setIcon("folders")
+				.onClick(() => new ProfileNotePicker(service.plugin, target).open()),
+		);
 	menu.setUseNativeMenu(false);
 	const menuEl = (menu as Menu & { dom: HTMLElement }).dom;
 	menuEl.setAttribute("dir", getDirection());
@@ -53,7 +68,14 @@ export function openNoteContextMenu(
 				.setIcon("trash")
 				.setWarning(true)
 				.onClick(() => {
-					onDelete();
+					if (
+						!service?.profile ||
+						(target &&
+							service.valid &&
+							file?.path === path &&
+							service.getPeriodicNoteFile(target) === file)
+					)
+						onDelete();
 				});
 		});
 	}

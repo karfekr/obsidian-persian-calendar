@@ -3,6 +3,7 @@ import type * as Obsidian from "obsidian";
 import { MarkdownView, TFile } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import { DEFAULT_SETTING } from "src/constants";
+import { profiles, profilePatch, kinds } from "src/services/profiles";
 import type PersianCalendarPlugin from "src/main";
 import CalendarView from "src/templates/CalendarView";
 import type { TSetting } from "src/types";
@@ -696,4 +697,35 @@ describe("CalendarView active periodic selection highlighting", () => {
 
 		await view.onClose();
 	});
+});
+
+it("marks only the selected profile's notes", async () => {
+	const personal = profiles(DEFAULT_SETTING)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const k of kinds) work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
+	const { view, containerEl, addVaultFile, openMarkdownFile } = createHarness(
+		profilePatch([personal, work]),
+	);
+	const plugin = view["notesService"].plugin;
+	plugin.noteService = view["notesService"];
+	plugin.activeProfileId = "default";
+	addVaultFile("Work/Journal/1405/Daily/2026-11-24.md");
+	openMarkdownFile(addVaultFile("Work/Journal/1405/Daily/2026-10-01.md"));
+	await view.onOpen();
+	view["calendarState"].setJState(1405, 9);
+	view.render();
+	expect(containerEl.querySelectorAll(".persian-calendar__day--has-note")).toHaveLength(0);
+	const select = vi.fn((id: string) => {
+		plugin.activeProfileId = id;
+		view.refreshCalendar(true);
+	});
+	plugin.selectProfile = select;
+	const selector = containerEl.querySelector(".persian-calendar__profiles")!;
+	Object.assign(selector, { value: "work" });
+	selector.listeners.change[0]();
+	expect(select).toHaveBeenCalledWith("work");
+	expect(view["calendarState"].getJState().jMonthState).toBe(9);
+	expect(containerEl.querySelectorAll(".persian-calendar__profiles")).toHaveLength(1);
+	expect(containerEl.querySelectorAll(".persian-calendar__day--has-note")).toHaveLength(1);
+	await view.onClose();
 });

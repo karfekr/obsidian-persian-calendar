@@ -67,6 +67,28 @@ export class ItemView extends View {}
 export class Plugin {}
 export class PluginSettingTab {}
 export class Setting {}
+export class ButtonComponent {
+	readonly buttonEl: HTMLButtonElement;
+
+	constructor(container: HTMLElement) {
+		this.buttonEl = container.createEl("button", { attr: { type: "button" } });
+	}
+
+	setButtonText(text: string) {
+		this.buttonEl.textContent = text;
+		return this;
+	}
+
+	setCta() {
+		this.buttonEl.addClass("mod-cta");
+		return this;
+	}
+
+	onClick(callback: () => unknown) {
+		this.buttonEl.addEventListener("click", callback);
+		return this;
+	}
+}
 export class Modal {}
 export class Notice {}
 export function setIcon() {}

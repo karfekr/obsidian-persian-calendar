@@ -1,5 +1,5 @@
 import { JALALI_MONTHS_NAME, SEASONS_NAME } from "src/constants";
-import type PersianCalendarPlugin from "src/main";
+import type { NoteNaming, NoteStorage } from "src/types";
 import type { TDateEngineContext, TLocale } from "src/types";
 import { defaultTokenRegistry, formatPattern, tokenize } from "src/utils/dateEngine";
 import {
@@ -14,7 +14,7 @@ import { toWeekFormat } from "src/utils/formatters";
 import { mapJalaliMonthToGregorianLabel, mapJalaliYearToGregorianLabel } from "./gregorianNaming";
 
 export default class NotePathBuilder {
-	constructor(private readonly plugin: PersianCalendarPlugin) {}
+	constructor(private readonly plugin: { setting: NoteStorage & NoteNaming }) {}
 
 	public normalizeFolderPath(path?: string | null) {
 		if (!path) return "";
@@ -232,6 +232,7 @@ export default class NotePathBuilder {
 		return { filePath, fileName };
 	}
 
+	private detection?: { folder: string; format: string; pattern: string };
 	public buildDetectionPattern(): string | null {
 		const folderPattern = this.normalizeFolderPath(this.plugin.setting.dailyNotesPath);
 		const filePattern = this.plugin.setting.dailyNoteFormat;
@@ -240,7 +241,10 @@ export default class NotePathBuilder {
 
 		if (!folderPattern) return `${filePattern}.md`;
 
-		const standardFolderPattern = this.bracketedToStandardPattern(folderPattern);
-		return `${standardFolderPattern}/${filePattern}.md`;
+		if (this.detection?.folder === folderPattern && this.detection.format === filePattern)
+			return this.detection.pattern;
+		const pattern = `${this.bracketedToStandardPattern(folderPattern)}/${filePattern}.md`;
+		this.detection = { folder: folderPattern, format: filePattern, pattern };
+		return pattern;
 	}
 }

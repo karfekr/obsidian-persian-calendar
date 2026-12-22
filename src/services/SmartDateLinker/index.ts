@@ -1,6 +1,9 @@
 import type { CalendarDate } from "@internationalized/date";
 import type { EditorSuggestContext } from "obsidian";
 import { SMART_DATE_LINKS, WEEKDAYS_NAME } from "src/constants";
+import type NoteService from "../NoteService";
+import type { TNoteNavTarget } from "src/types";
+import { jalaliToSeason } from "src/utils/dateUtils";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type { TLocale, TSuggestProvider } from "src/types";
@@ -36,10 +39,20 @@ export default class SmartDateLinker {
 		return dateToDash(date, this.plugin.setting.dateFormat);
 	}
 
-	private makeDailyOutput(date: CalendarDate, label: string, link: boolean): string {
+	private scopedLink(service: NoteService, target: TNoteNavTarget, label: string) {
+		if (!service.available(target)) return "@" + label;
+		return this.makeOutput(service.pathFor(target).slice(0, -3), label);
+	}
+	private makeDailyOutput(
+		date: CalendarDate,
+		label: string,
+		link: boolean,
+		service?: NoteService,
+	): string {
 		const display = this.dateToDashByFormat(date);
 		if (!link) return display ?? label;
 		const { jy, jm, jd } = dateToJalali(date);
+		if (service) return this.scopedLink(service, { mode: "daily", jy, jm, jd }, label);
 		const { filePath } = this.pathBuilder.buildDailyNotePath(jy, jm, jd);
 		return `[[${filePath.slice(0, -3)}|${label}]]`;
 	}
@@ -60,7 +73,13 @@ export default class SmartDateLinker {
 		return d;
 	}
 
-	formatSmartDate(keyword: string, date: CalendarDate, local: TLocale = "fa", link = true): string {
+	formatSmartDate(
+		keyword: string,
+		date: CalendarDate,
+		local: TLocale = "fa",
+		link = true,
+		service = this.plugin.setting.profiles ? this.plugin.noteService.current : undefined,
+	): string {
 		const now = date;
 		const ERROR_LINK = "تاریخ شناسایی نشد";
 
@@ -81,7 +100,7 @@ export default class SmartDateLinker {
 			const target = now.add({ days: daysOffset + extraWeeks });
 
 			const label = weekdayName + (specifier ? ` ${specifier.trim()}` : "");
-			return this.makeDailyOutput(target, label, link);
+			return this.makeDailyOutput(target, label, link, service);
 		}
 
 		const dayOffsets: Record<string, number> = {
@@ -93,7 +112,12 @@ export default class SmartDateLinker {
 		};
 
 		if (keyword in dayOffsets) {
-			return this.makeDailyOutput(this.adjustedDate(now, dayOffsets[keyword]), keyword, link);
+			return this.makeDailyOutput(
+				this.adjustedDate(now, dayOffsets[keyword]),
+				keyword,
+				link,
+				service,
+			);
 		}
 
 		type PeriodConfig = {
@@ -112,6 +136,8 @@ export default class SmartDateLinker {
 			const { jy, weekNumber } = getWeekStartCalculator(
 				this.plugin.setting.weekCalculation,
 			).getWeekNumber(target);
+			if (service)
+				return this.scopedLink(service, { mode: "weekly", weekYear: jy, weekNumber }, keyword);
 			const filePath =
 				this.plugin.noteService?.getWeeklyNoteFile(jy, weekNumber)?.path ??
 				this.pathBuilder.buildWeeklyNotePath(jy, weekNumber).filePath;
@@ -135,7 +161,20 @@ export default class SmartDateLinker {
 		if (period) {
 			const { fn, days, months, years } = period;
 
-			return this.makeOutput(fn(this.adjustedDate(now, days, months, years)), keyword, link);
+			const adjusted = this.adjustedDate(now, days, months, years);
+			if (service && link) {
+				const { jy, jm } = dateToJalali(adjusted);
+				return this.scopedLink(
+					service,
+					fn === dateToJMonthDash
+						? { mode: "monthly", jy, jm }
+						: fn === dateToSeasonDash
+							? { mode: "seasonal", jy, seasonNumber: jalaliToSeason(jm) }
+							: { mode: "yearly", jy },
+					keyword,
+				);
+			}
+			return this.makeOutput(fn(adjusted), keyword, link);
 		}
 
 		return ERROR_LINK;
@@ -154,7 +193,10 @@ export default class SmartDateLinker {
 				const query = typeof ctx === "string" ? ctx : ctx.query;
 				const isPlain = query.startsWith("/");
 
-				return this.formatSmartDate(value, todayTehran(), "fa", !isPlain);
+				const owner =
+					this.plugin.setting.profiles && !isPlain ? this.plugin.noteService.owner(ctx.file) : null;
+				if (typeof owner === "string") return "@" + ctx.query;
+				return this.formatSmartDate(value, todayTehran(), "fa", !isPlain, owner?.service);
 			},
 		};
 	}

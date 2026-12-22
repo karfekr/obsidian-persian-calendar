@@ -40,6 +40,37 @@ export default class Placeholder {
 	}
 
 	public async insertPersianDate(file: TFile) {
+		const { vault } = this.plugin.app;
+		const data = this.plugin.setting.profiles;
+		const path = file.path;
+		if (data) {
+			const initial = this.plugin.noteService.owner(file);
+			if (typeof initial === "string") return false;
+			const valid = () => {
+				if (
+					data !== this.plugin.setting.profiles ||
+					file.path !== path ||
+					vault.getFileByPath(path) !== file
+				)
+					return false;
+				const owner = this.plugin.noteService.owner(file);
+				return typeof owner !== "string" && owner?.service === initial?.service;
+			};
+			const current = await vault.read(file);
+			if (!current.includes("{{")) return true;
+			const changed = this.processPlaceholders(file, current);
+			if (current !== changed) {
+				if (!valid()) return false;
+				let applied = false;
+				await vault.process(file, (text) => {
+					if (text !== current || !valid()) return text;
+					applied = true;
+					return changed;
+				});
+				return applied;
+			}
+			return true;
+		}
 		const fileContent = await this.plugin.app.vault.read(file);
 		const updatedContent = this.processPlaceholders(file, fileContent);
 
@@ -60,6 +91,8 @@ export default class Placeholder {
 	}
 
 	public processPlaceholders(file: TFile, content: string): string {
+		const owner = this.plugin.setting.profiles ? this.plugin.noteService.owner(file) : null;
+		if (typeof owner === "string") return content;
 		const now = nowTehran();
 		const context = this.buildContext(file, toCalendarDate(now));
 

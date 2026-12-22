@@ -27,7 +27,7 @@ export default class CalendarView extends View {
 		this.setting = plugin.setting;
 		this.plugin = plugin;
 		this.calendarState = new CalendarState();
-		this.notesService = new NoteService(this.app, this.plugin);
+		this.notesService = plugin.noteService ?? new NoteService(this.app, this.plugin);
 		this.calendarRenderer = new CalendarRenderer(
 			this.containerEl,
 			this.calendarState,
@@ -107,8 +107,8 @@ export default class CalendarView extends View {
 		await this.calendarNavigation.goToToday();
 	}
 
-	public refreshCalendar() {
-		this.syncActivePeriodicNote(false);
+	public refreshCalendar(keepMonth = false) {
+		this.syncActivePeriodicNote(false, keepMonth);
 		this.render();
 	}
 
@@ -126,7 +126,7 @@ export default class CalendarView extends View {
 		return null;
 	}
 
-	private syncActivePeriodicNote(shouldRender = true) {
+	private syncActivePeriodicNote(shouldRender = true, keepMonth = false) {
 		const activeFile = this.getActiveWorkspaceFile();
 		const info = activeFile ? this.notesService.getPeriodicNoteInfo(activeFile) : null;
 
@@ -152,6 +152,7 @@ export default class CalendarView extends View {
 		this.calendarState.setActiveJDate(nextDate);
 		this.calendarState.setActiveWeek(nextWeek);
 		this.calendarState.setActiveSeason(nextSeason);
+		if (keepMonth) return;
 
 		if (info?.type === "daily") {
 			this.calendarState.setJState(info.jy, info.jm);

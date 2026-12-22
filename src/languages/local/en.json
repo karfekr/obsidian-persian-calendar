@@ -1,4 +1,30 @@
 {
+	"profiles": {
+		"localFailed": "Local profile selection is unavailable. The default will be used on restart.",
+		"folderFailed": "Could not create the note folder.",
+		"templateFailed": "Could not read the template.",
+		"alias": "Both weekly filenames exist. Using the padded file.",
+		"title": "Profiles",
+		"default": "Default",
+		"active": "Active",
+		"add": "Create profile",
+		"edit": "Edit profile",
+		"remove": "Remove profile",
+		"confirm": "Remove this profile? Its notes and their contents will stay in the vault.",
+		"save": "Save",
+		"switch": "Switch calendar profile",
+		"search": "Search profiles",
+		"open": "Open in profile…",
+		"openNote": "Open",
+		"create": "Create",
+		"blocked": "Unavailable",
+		"invalid": "Check the name, folders and daily format. Include a full year, month and day.",
+		"conflict": "Cannot verify note ownership. Check profile settings.",
+		"overlap": "These profile folders may overlap.",
+		"failed": "Could not save profile.",
+		"stale": "Settings changed. Reopen the profile and try again.",
+		"name": "Profile name"
+	},
 	"current": "Current",
 	"command": {
 		"replace": "Replace Placeholders",
@@ -47,7 +73,8 @@
 		"tabs": {
 			"label": "Settings categories",
 			"general": "General",
-			"periodicNotes": "Periodic Notes",
+			"noteNaming": "Note Naming",
+			"profiles": "Profiles",
 			"calendars": "Calendars",
 			"events": "Events"
 		},
@@ -56,11 +83,10 @@
 		},
 		"narrowSidebar": "Hidden in narrow sidebars.",
 		"sections": {
-			"general": "General Settings",
-			"liveExpressions": "Live Expressions",
-			"paths": "Calendar Note Paths",
-			"names": "Calendar Note Names",
-			"templates": "Calendar Note Templates",
+			"general": "General settings",
+			"liveExpressions": "Live expressions",
+			"paths": "Note folders",
+			"templates": "Note templates",
 			"extraCalendars": "Calendar display",
 			"holidays": "Holidays",
 			"events": "Event display"

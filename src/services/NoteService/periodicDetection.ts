@@ -112,7 +112,10 @@ export function resolveJalaliFromContext(ctx: TDateEngineContext): TJalali | nul
 /**
  * Detects whether a file corresponds to the configured daily note format and path.
  */
-export function detectDailyNoteDate(pathBuilder: NotePathBuilder, file: TFile): TJalali | null {
+export function detectDailyNoteDate(
+	pathBuilder: NotePathBuilder,
+	file: Pick<TFile, "path">,
+): TJalali | null {
 	const detectionPattern = pathBuilder.buildDetectionPattern();
 	if (!detectionPattern) return null;
 
@@ -129,7 +132,7 @@ export function detectDailyNoteDate(pathBuilder: NotePathBuilder, file: TFile): 
 function getWeeklyNoteInfo(
 	pathBuilder: NotePathBuilder,
 	setting: TSetting,
-	file: TFile,
+	file: Pick<TFile, "path" | "basename">,
 ): Extract<TPeriodicNoteInfo, { type: "weekly" }> | null {
 	const match = file.basename.match(/^(\d{4})-W(\d{1,2})$/);
 	if (!match) return null;
@@ -159,7 +162,7 @@ function getWeeklyNoteInfo(
 function getMonthlyNoteInfo(
 	pathBuilder: NotePathBuilder,
 	setting: TSetting,
-	file: TFile,
+	file: Pick<TFile, "path" | "basename">,
 ): Extract<TPeriodicNoteInfo, { type: "monthly" }> | null {
 	const match = file.basename.match(/^(\d{4})-(\d{2})$/);
 	if (!match) return null;
@@ -178,7 +181,7 @@ function getMonthlyNoteInfo(
 
 function getSeasonalNoteInfo(
 	pathBuilder: NotePathBuilder,
-	file: TFile,
+	file: Pick<TFile, "path" | "basename">,
 ): Extract<TPeriodicNoteInfo, { type: "seasonal" }> | null {
 	const match = file.basename.match(/^(\d{4})-S([1-4])$/);
 	if (!match) return null;
@@ -192,7 +195,7 @@ function getSeasonalNoteInfo(
 function getYearlyNoteInfo(
 	pathBuilder: NotePathBuilder,
 	setting: TSetting,
-	file: TFile,
+	file: Pick<TFile, "path" | "basename">,
 ): Extract<TPeriodicNoteInfo, { type: "yearly" }> | null {
 	const match = file.basename.match(/^(\d{4})$/);
 	if (!match) return null;
@@ -207,10 +210,22 @@ function getYearlyNoteInfo(
 /**
  * Classifies an Obsidian file as a daily, weekly, monthly, seasonal, or yearly periodic note.
  */
+export function matches(pathBuilder: NotePathBuilder, setting: TSetting, path: string) {
+	const file = { path, basename: path.slice(path.lastIndexOf("/") + 1, -3) };
+	const date = detectDailyNoteDate(pathBuilder, file);
+	const daily: TPeriodicNoteInfo | null = date ? { type: "daily", ...date } : null;
+	return [
+		daily,
+		getWeeklyNoteInfo(pathBuilder, setting, file),
+		getMonthlyNoteInfo(pathBuilder, setting, file),
+		getSeasonalNoteInfo(pathBuilder, file),
+		getYearlyNoteInfo(pathBuilder, setting, file),
+	].filter((x) => x !== null);
+}
 export function detectPeriodicNoteInfo(
 	pathBuilder: NotePathBuilder,
 	setting: TSetting,
-	file: TFile,
+	file: Pick<TFile, "path" | "basename">,
 ): TPeriodicNoteInfo | null {
 	const daily = detectDailyNoteDate(pathBuilder, file);
 	if (daily) {

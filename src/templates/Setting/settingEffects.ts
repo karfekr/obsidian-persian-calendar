@@ -101,6 +101,7 @@ export function createSettingChangeHandler(
 		setNestedValue(plugin.setting, key, value);
 
 		if (
+			(plugin.setting.profiles && key === "vaultEventSources") ||
 			[
 				"dailyNotesPath",
 				"weeklyNotesPath",

@@ -1,5 +1,5 @@
 import type { App, PluginManifest, WorkspaceLeaf } from "obsidian";
-import { Plugin, setTooltip } from "obsidian";
+import { Plugin, setTooltip, Notice } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import {
 	NoteNavigation,
@@ -25,6 +25,14 @@ import {
 	VersionChecker,
 } from "./services";
 import type { RawStoredSettings } from "./services/SettingsMigration";
+import {
+	noteStorage,
+	profilePatch,
+	profiles,
+	selectionKey,
+	validateProfiles,
+} from "./services/profiles";
+import type { Profile } from "./types";
 import CalendarView from "./templates/CalendarView";
 import DailyNotesTimeline, { DAILY_NOTES_TIMELINE_VIEW } from "./templates/DailyNotesTimeline";
 import CalendarSettingTab from "./templates/Setting";
@@ -60,12 +68,8 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	async onload() {
-		// Initialize services
-		this.initializeServices();
-
-		// Load setting
 		await this.loadSetting();
-
+		this.initializeServices();
 		setAdapter(setDefaultEventAdapter());
 
 		// Initialize api service
@@ -177,11 +181,11 @@ export default class PersianCalendarPlugin extends Plugin {
 		return this.vaultEventService.getEvents();
 	}
 
-	public refreshCalendarViews(): void {
+	public refreshCalendarViews(keepMonth = false): void {
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
 		for (const leaf of leaves) {
 			if (leaf.view instanceof CalendarView) {
-				leaf.view.refreshCalendar();
+				leaf.view.refreshCalendar(keepMonth);
 			}
 		}
 	}
@@ -190,7 +194,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		if (this.setting.openDailyNoteOnStartup) {
 			const now = todayTehran();
 			const { jy, jm, jd } = dateToJalali(now);
-			await this.noteService.openOrCreateDailyNote(jy, jm, jd);
+			await this.noteService.current.openOrCreateDailyNote(jy, jm, jd);
 		}
 	}
 
@@ -238,6 +242,14 @@ export default class PersianCalendarPlugin extends Plugin {
 
 		this.setting = applySettingsMigrations(data);
 		setLocal(this.setting.language);
+		let stored: unknown;
+		try {
+			stored = this.app.loadLocalStorage?.(selectionKey);
+		} catch {
+			new Notice(t("profiles.localFailed"));
+		}
+		this.activeProfileId =
+			profiles(this.setting).find((p) => p.id === stored)?.id ?? profiles(this.setting)[0].id;
 
 		if (
 			data === null ||
@@ -248,8 +260,61 @@ export default class PersianCalendarPlugin extends Plugin {
 		}
 	}
 
-	async saveSetting() {
-		await this.saveData(this.setting);
+	activeProfileId = "default";
+	private saving?: Promise<void>;
+	private enqueueSave(write: () => Promise<void>) {
+		const pending = this.saving ? this.saving.then(write) : write();
+		const complete = () => {
+			if (this.saving === queued) this.saving = undefined;
+		};
+		const queued = pending.then(complete, complete);
+		this.saving = queued;
+		return pending;
+	}
+	saveSetting() {
+		return this.enqueueSave(() => this.saveData(this.setting));
+	}
+	async saveProfiles(list: Profile[], expected: TSetting["profiles"]) {
+		await this.enqueueSave(async () => {
+			if (this.setting.profiles !== expected) throw Error(t("profiles.stale"));
+			const patch = profilePatch(list);
+			const next = { ...this.setting, ...patch };
+			validateProfiles(next);
+			const before = profiles(this.setting);
+			const unchanged =
+				expected &&
+				before.length === list.length &&
+				before.every((old) =>
+					list.some(
+						(p) =>
+							p.id === old.id &&
+							JSON.stringify(noteStorage(p.notes)) === JSON.stringify(noteStorage(old.notes)),
+					),
+				);
+			await this.saveData(next);
+			Object.assign(this.setting, patch);
+			if (unchanged) this.periodicLinks.rebindProfiles();
+			else this.periodicLinks.filesChanged();
+		});
+		if (!list.some((p) => p.id === this.activeProfileId)) this.activeProfileId = list[0].id;
+		this.storeSelection(this.activeProfileId);
+		this.refreshCalendarViews();
+		this.refreshTimeline();
+		this.noteNavigation.refreshAll();
+	}
+	private storeSelection(id: string) {
+		try {
+			this.app.saveLocalStorage?.(selectionKey, id);
+		} catch {
+			new Notice(t("profiles.localFailed"));
+		}
+	}
+	selectProfile(id: string) {
+		if (!profiles(this.setting).some((p) => p.id === id) || id === this.activeProfileId) return;
+		this.storeSelection(id);
+		this.activeProfileId = id;
+		this.refreshCalendarViews(true);
+		this.refreshTimeline();
 	}
 
 	async activateView(): Promise<WorkspaceLeaf | null> {
@@ -294,10 +359,13 @@ export default class PersianCalendarPlugin extends Plugin {
 				leaf.view.render();
 			}
 		});
+		this.refreshTimeline();
+		this.noteNavigation?.refreshAll();
+	}
+	refreshTimeline() {
 		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
 			if (view instanceof DailyNotesTimeline) view.refresh();
 		}
-		this.noteNavigation?.refreshAll();
 	}
 
 	onunload() {
@@ -308,6 +376,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.commandRegistry?.destroy();
 		this.eventManager?.destroy();
 		this.periodicLinks?.stop();
+		this.noteService?.stop();
 		this.liveExpression?.destroy();
 		this.noteNavigation?.destroy();
 		for (const type of ["persian-calendar", DAILY_NOTES_TIMELINE_VIEW]) {

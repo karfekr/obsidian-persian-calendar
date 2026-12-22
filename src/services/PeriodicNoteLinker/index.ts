@@ -1,5 +1,6 @@
 import type { FrontMatterCache, TAbstractFile } from "obsidian";
 import { TFile } from "obsidian";
+import type NoteService from "../NoteService";
 import type PersianCalendarPlugin from "src/main";
 import type { TPeriodicNoteInfo } from "src/types";
 import { DatePatternFormatError } from "src/utils/dateEngine";
@@ -76,7 +77,11 @@ function sameLinks(current: unknown, desired: string[] | undefined): boolean {
 }
 
 export default class PeriodicNoteLinker {
-	private periods = new WeakMap<TFile, Period | null>();
+	private periods = new Map<TFile, Period & { service: NoteService }>();
+	private managed = new Set<TFile>();
+	private indexed = false;
+	private revision = 0;
+	private conflicts = new Set<TFile>();
 	private byFirstDay?: Map<number, TFile[]>;
 	private pending = new Set<TFile>();
 	private allPending = false;
@@ -89,14 +94,43 @@ export default class PeriodicNoteLinker {
 
 	// A non-periodic namesake can also change Obsidian's shortest unique link path.
 	filesChanged(file?: TAbstractFile) {
-		if (file instanceof TFile) this.periods.delete(file);
-		else this.periods = new WeakMap();
+		this.revision++;
+		if (file instanceof TFile) {
+			this.periods.delete(file);
+			this.managed.delete(file);
+			this.conflicts.delete(file);
+			if (
+				this.indexed &&
+				file.path.endsWith(".md") &&
+				this.plugin.app.vault.getFileByPath(file.path) === file
+			)
+				this.track(file);
+		} else this.indexed = false;
 		this.byFirstDay = undefined;
 		this.awaitingResolution = true;
 		this.allPending = true;
 		this.schedule();
 	}
 
+	// A label change or promotion leaves path membership unchanged.
+	rebindProfiles() {
+		this.revision++;
+		const services = new Map(
+			this.plugin.noteService.all.map((service) => [service.profile?.id, service]),
+		);
+		for (const period of this.periods.values()) {
+			const service = services.get(period.service.profile?.id);
+			if (!service) {
+				this.filesChanged();
+				return;
+			}
+			period.service = service;
+		}
+		if (this.running) {
+			this.allPending = true;
+			this.schedule();
+		}
+	}
 	cacheResolved() {
 		// File events can precede the cache that Obsidian uses to disambiguate links.
 		if (!this.awaitingResolution) return;
@@ -106,7 +140,11 @@ export default class PeriodicNoteLinker {
 	}
 
 	metadataChanged(file: TFile, frontmatter?: FrontMatterCache) {
-		if (!hasLinkProperties(frontmatter)) return;
+		if (!hasLinkProperties(frontmatter)) {
+			this.managed.delete(file);
+			return;
+		}
+		this.managed.add(file);
 		this.pending.add(file);
 		this.schedule();
 	}
@@ -124,10 +162,11 @@ export default class PeriodicNoteLinker {
 	private async flush() {
 		this.timer = undefined;
 		this.running = true;
-		const files = this.allPending ? this.plugin.app.vault.getMarkdownFiles() : this.pending;
-		this.pending = new Set();
-		this.allPending = false;
 		try {
+			this.ensureIndex();
+			const files = this.allPending ? new Set(this.managed) : this.pending;
+			this.pending = new Set();
+			this.allPending = false;
 			for (const file of files) {
 				if (this.stopped) break;
 				if (!file.path.endsWith(".md")) continue;
@@ -145,35 +184,57 @@ export default class PeriodicNoteLinker {
 					}
 				}
 			}
+		} catch (error) {
+			this.allPending = false;
+			this.pending.clear();
+			reportError(error);
 		} finally {
 			this.running = false;
 			if (this.allPending || this.pending.size) this.schedule();
 		}
 	}
 
-	private period(file: TFile): Period | null {
-		const cached = this.periods.get(file);
-		if (cached !== undefined) return cached;
-		let period: Period | null = null;
+	private track(file: TFile) {
+		if (hasLinkProperties(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter))
+			this.managed.add(file);
 		try {
-			period = periodOf(this.plugin.noteService.getPeriodicNoteInfo(file));
+			const owner = this.plugin.noteService.resolvePath(file.path);
+			if (owner === "conflict") {
+				this.conflicts.add(file);
+				return;
+			}
+			if (!owner) return;
+			const period = periodOf(owner.info);
+			if (period) this.periods.set(file, { ...period, service: owner.service });
 		} catch (error) {
-			// A path token unavailable for this note type must not block other periods.
-			if (!(error instanceof DatePatternFormatError)) throw error;
+			if (!(error instanceof DatePatternFormatError)) this.conflicts.add(file);
 		}
-		this.periods.set(file, period);
-		return period;
 	}
-
+	private ensureIndex() {
+		if (this.indexed) return;
+		this.periods.clear();
+		this.managed.clear();
+		this.conflicts.clear();
+		for (const file of this.plugin.app.vault.getMarkdownFiles()) this.track(file);
+		this.indexed = true;
+	}
+	dailyNotes() {
+		this.ensureIndex();
+		const active = this.plugin.noteService.current;
+		const result = [];
+		for (const [file, { info, service }] of this.periods) {
+			if (service === active && info.type === "daily") result.push({ file, date: info });
+		}
+		return result;
+	}
 	private childrenByFirstDay(): Map<number, TFile[]> {
 		if (this.byFirstDay) return this.byFirstDay;
 		const days = new Map<number, TFile[]>();
-		for (const note of this.plugin.app.vault.getMarkdownFiles()) {
-			const period = this.period(note);
+		for (const [note, period] of this.periods) {
 			if (!period || period.info.type === "yearly") continue;
 			if (period.info.type === "weekly") {
 				const { weekYear, weekNumber } = period.info;
-				if (this.plugin.noteService.getWeeklyNoteFile(weekYear, weekNumber) !== note) continue;
+				if (period.service.getWeeklyNoteFile(weekYear, weekNumber) !== note) continue;
 			}
 			const bucket = days.get(period.firstDay);
 			if (bucket) bucket.push(note);
@@ -184,9 +245,9 @@ export default class PeriodicNoteLinker {
 		return days;
 	}
 
-	private linksFor(file: TFile, selection: unknown): string[] | undefined {
+	private linksFor(file: TFile, selection: unknown, previous: unknown): string[] | undefined {
 		if (!Array.isArray(selection)) return;
-		const parent = this.period(file);
+		const parent = this.periods.get(file);
 		if (!parent || parent.info.type === "daily") return;
 		const types = children[parent.info.type].filter((type) => selection.includes(type));
 		const links: string[] = [];
@@ -195,30 +256,72 @@ export default class PeriodicNoteLinker {
 		// Only a weekly child can start before its parent and still overlap it.
 		for (let day = parent.firstDay - 6; day < parent.firstDay + parent.length; day++) {
 			for (const note of days.get(day) ?? []) {
-				const child = this.period(note);
-				if (!child || day + child.length <= parent.firstDay) continue;
+				const child = this.periods.get(note);
+				if (!child || child.service !== parent.service || day + child.length <= parent.firstDay)
+					continue;
 				if (!types.some((type) => type === child.info.type)) continue;
-				const path = this.plugin.app.metadataCache.fileToLinktext(note, file.path, true);
+				const cache = this.plugin.app.metadataCache;
+				let path = cache.fileToLinktext(note, file.path, true);
+				if (
+					this.plugin.setting.profiles &&
+					cache.getFirstLinkpathDest &&
+					cache.getFirstLinkpathDest(path, file.path) !== note
+				)
+					path = note.path.slice(0, -3);
 				links.push(`[[${path}]]`);
+			}
+		}
+		// Keep existing references to detached files while their parent remains managed.
+		if (this.plugin.setting.profiles && Array.isArray(previous)) {
+			const cache = this.plugin.app.metadataCache;
+			const existing = new Set(links);
+			for (const link of previous) {
+				if (
+					typeof link !== "string" ||
+					!link.startsWith("[[") ||
+					!link.endsWith("]]") ||
+					existing.has(link)
+				)
+					continue;
+				const path = link.slice(2, -2);
+				const target =
+					this.plugin.app.vault.getFileByPath(path + ".md") ??
+					cache.getFirstLinkpathDest?.(path, file.path);
+				if (target && !this.periods.has(target)) {
+					links.push(link);
+					existing.add(link);
+				}
 			}
 		}
 		return links;
 	}
-
 	private async sync(file: TFile, fm: FrontMatterCache) {
-		const desired = this.linksFor(file, fm[AUTO]);
+		const revision = this.revision;
+		const parent = this.periods.get(file);
+		if (this.conflicts.size || !this.indexed) return;
+		if (
+			this.plugin.setting.profiles &&
+			(!parent || parent.info.type === "daily" || !parent.service.valid)
+		)
+			return;
+		if (this.plugin.setting.profiles && typeof this.plugin.noteService.owner(file) === "string")
+			return;
+		const desired = this.linksFor(file, fm[AUTO], fm[LINKS]);
 		if (sameLinks(fm[LINKS], desired)) return;
 		const path = file.path;
 		await this.plugin.app.fileManager.processFrontMatter(file, (live: Record<string, unknown>) => {
 			if (
 				this.stopped ||
+				(this.plugin.setting.profiles &&
+					(!parent?.service.valid || !parent.service.getPeriodicNoteInfo(file))) ||
+				revision !== this.revision ||
 				file.path !== path ||
 				this.plugin.app.vault.getFileByPath(path) !== file
 			) {
 				throw skipWrite;
 			}
 			// A user may have changed the selection while the atomic write was waiting.
-			const links = this.linksFor(file, live[AUTO]);
+			const links = this.linksFor(file, live[AUTO], live[LINKS]);
 			if (sameLinks(live[LINKS], links)) throw skipWrite;
 			if (links === undefined) delete live[LINKS];
 			else live[LINKS] = links;

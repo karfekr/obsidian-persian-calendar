@@ -36,7 +36,11 @@ export default class Suggestion extends EditorSuggest<string> {
 		});
 	}
 
-	onTrigger(cursor: EditorPosition, editor: Editor): EditorSuggestContext | null {
+	onTrigger(
+		cursor: EditorPosition,
+		editor: Editor,
+		file?: TFile | null,
+	): EditorSuggestContext | null {
 		const line = editor.getLine(cursor.line).substring(0, cursor.ch);
 
 		for (const provider of this.providers) {
@@ -45,7 +49,7 @@ export default class Suggestion extends EditorSuggest<string> {
 			if (!match) continue;
 			const trigger = match[1] ?? match[0];
 
-			const activeFile = this.app.workspace.getActiveFile();
+			const activeFile = file ?? this.app.workspace.getActiveFile();
 
 			if (!(activeFile instanceof TFile)) {
 				return null;

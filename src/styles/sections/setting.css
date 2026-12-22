@@ -84,3 +84,61 @@
 .persian-calendar-event-repositories .extra-setting-button.is-disabled {
 	opacity: 0.5;
 }
+.persian-calendar-profile-row {
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
+.persian-calendar-profile-row > .setting-item-info {
+	flex: 1 1 0;
+	min-inline-size: 0;
+}
+
+.persian-calendar-profile-row .setting-item-name,
+.persian-calendar-profile-row .setting-item-description {
+	direction: inherit;
+	unicode-bidi: isolate;
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+
+.persian-calendar-profile-row > .setting-item-control {
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.persian-calendar-profile-page-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	inline-size: 100%;
+	max-inline-size: var(--setting-group-max-width, 100%);
+	margin-inline: auto;
+	gap: var(--size-4-3);
+	margin-block-end: var(--size-4-4);
+}
+
+.persian-calendar-profile-page-title {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	margin: 0;
+	font-size: var(--font-ui-large);
+	font-weight: var(--font-semibold);
+	overflow-wrap: anywhere;
+	text-align: start;
+}
+
+.persian-calendar-profile-page-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	flex: 0 0 auto;
+	max-inline-size: 100%;
+	gap: var(--size-4-2);
+	margin-inline-start: auto;
+}
+
+.persian-calendar input.persian-calendar-profile-required[aria-invalid="true"] {
+	border-color: var(--text-error);
+}

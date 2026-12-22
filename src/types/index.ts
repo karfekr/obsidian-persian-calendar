@@ -104,61 +104,58 @@ export type TWeekDays = {
 	friday: boolean;
 };
 
-export type TSetting = {
-	lastSeenVersion?: string;
-	legacyPathPatternsMigrated?: boolean;
-	bracketedPathPatternsMigrated?: boolean;
-	dismissPlaceholderDeprecationNotice: boolean;
-	language: TLocale;
-	liveExpressionNumeralLanguage: TLiveExpressionNumeralLanguage;
-	liveExpressionOutputLanguage: TLocale;
-	versionUpdate: boolean;
-	askForCreateNote: boolean;
-	askForDeleteNote: boolean;
-	openDailyNoteOnStartup: boolean;
-	dateFormat: TDateFormatWithoutHijri;
-	monthlyNoteNaming: TDateFormatWithoutHijri;
-	yearlyNoteNaming: TDateFormatWithoutHijri;
+export type NoteKind = TNoteNavTarget["mode"];
+export type NoteStorage = Record<`${NoteKind}NotesPath` | `${NoteKind}TemplatePath`, string>;
+export type NoteNaming = {
 	dailyNoteFormat: string;
 	weekCalculation: TWeekCalculationMode;
-	showSeasonalNotes: boolean;
-	showInNoteNavigation: boolean;
-	// calendar appearance
-	primaryCalendar: TPrimaryCalendar;
-	// show holidays
-	showHolidays: boolean;
-	weekendDays: TWeekDays;
-	// show dates
-	hijriBase: THijriBase;
-	showGeorgianDates: boolean;
-	showHijriDates: boolean;
-	showJalaliDates: boolean;
-	// notes folder path
-	dailyNotesPath: string;
-	weeklyNotesPath: string;
-	monthlyNotesPath: string;
-	seasonalNotesPath: string;
-	yearlyNotesPath: string;
-	// template folder path
-	dailyTemplatePath: string;
-	weeklyTemplatePath: string;
-	monthlyTemplatePath: string;
-	seasonalTemplatePath: string;
-	yearlyTemplatePath: string;
-	// show events
-	showIROfficialEvents: boolean;
-	showIRHistoricalEvents: boolean;
-	showIRAncientEvents: boolean;
-	showShiaEvents: boolean;
-	showSunniEvents: boolean;
-	showGlobalEvents: boolean;
-	showCustomEvents: boolean;
-	vaultEventSources: TVaultEventSource[];
+	monthlyNoteNaming: TDateFormatWithoutHijri;
+	yearlyNoteNaming: TDateFormatWithoutHijri;
+};
+export type Profile = { id: string; name: string; notes: NoteStorage };
+export type ProfileData = {
+	version: 1;
+	defaultProfile: Pick<Profile, "id" | "name">;
+	additional: Profile[];
 };
 
-//? Utility type that extracts the keys of TSetting whose values are assignable to V.
-type KeysOfType<V> = { [K in keyof TSetting]-?: TSetting[K] extends V ? K : never }[keyof TSetting];
-export type StringKey = KeysOfType<string>;
+export type TSetting = NoteStorage &
+	NoteNaming & {
+		profiles?: ProfileData;
+		lastSeenVersion?: string;
+		legacyPathPatternsMigrated?: boolean;
+		bracketedPathPatternsMigrated?: boolean;
+		dismissPlaceholderDeprecationNotice: boolean;
+		language: TLocale;
+		liveExpressionNumeralLanguage: TLiveExpressionNumeralLanguage;
+		liveExpressionOutputLanguage: TLocale;
+		versionUpdate: boolean;
+		askForCreateNote: boolean;
+		askForDeleteNote: boolean;
+		openDailyNoteOnStartup: boolean;
+		dateFormat: TDateFormatWithoutHijri;
+		showSeasonalNotes: boolean;
+		showInNoteNavigation: boolean;
+		// calendar appearance
+		primaryCalendar: TPrimaryCalendar;
+		// show holidays
+		showHolidays: boolean;
+		weekendDays: TWeekDays;
+		// show dates
+		hijriBase: THijriBase;
+		showGeorgianDates: boolean;
+		showHijriDates: boolean;
+		showJalaliDates: boolean;
+		// show events
+		showIROfficialEvents: boolean;
+		showIRHistoricalEvents: boolean;
+		showIRAncientEvents: boolean;
+		showShiaEvents: boolean;
+		showSunniEvents: boolean;
+		showGlobalEvents: boolean;
+		showCustomEvents: boolean;
+		vaultEventSources: TVaultEventSource[];
+	};
 
 export type TLocale = "fa" | "en";
 export type TDirection = "rtl" | "ltr";

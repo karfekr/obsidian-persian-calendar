@@ -9,11 +9,11 @@ import { getExtraCalendarSettings } from "./sections/ExtraCalendarSection";
 import { getGeneralSettings } from "./sections/GeneralSection";
 import { getHolidaySettings } from "./sections/HolidaySection";
 import { getNameSettings } from "./sections/NameSection";
-import { getPathSettings } from "./sections/PathSection";
-import { getTemplateSettings } from "./sections/TemplateSection";
+import { getProfileSettings, ProfileEditorPage } from "./sections/ProfileSection";
+import type { Profile } from "src/types";
 import { createSettingChangeHandler, getNestedValue } from "./settingEffects";
 
-const SETTINGS_TABS = ["general", "periodicNotes", "calendars", "events"] as const;
+const SETTINGS_TABS = ["general", "noteNaming", "profiles", "calendars", "events"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export default class CalendarSettingTab extends PluginSettingTab {
@@ -22,6 +22,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 	private readonly applySettingChange: (key: string, value: unknown) => Promise<void>;
 	private cleanupBannerLinks?: () => void;
 	private activeTab: SettingsTab = "general";
+	private profilePage?: ProfileEditorPage;
 
 	constructor(app: App, plugin: PersianCalendarPlugin) {
 		super(app, plugin);
@@ -39,7 +40,9 @@ export default class CalendarSettingTab extends PluginSettingTab {
 	}
 
 	getControlValue(key: string): unknown {
-		return getNestedValue(this.plugin.setting, key);
+		return this.profilePage
+			? this.profilePage.getControlValue(key)
+			: getNestedValue(this.plugin.setting, key);
 	}
 
 	private renderBanner(container: HTMLElement): void {
@@ -59,6 +62,10 @@ export default class CalendarSettingTab extends PluginSettingTab {
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (this.profilePage) {
+			this.profilePage.setControlValue(key, value);
+			return;
+		}
 		const change = this.applySettingChange(key, value);
 		if (key === "showCustomEvents" || key === "primaryCalendar") this.update();
 		await change;
@@ -85,10 +92,36 @@ export default class CalendarSettingTab extends PluginSettingTab {
 		});
 	}
 
+	private openProfile(source?: Profile) {
+		this.activeTab = "profiles";
+		const page = new ProfileEditorPage(
+			this.plugin,
+			() => {
+				if (this.profilePage !== page) return;
+				this.profilePage = undefined;
+				this.update();
+			},
+			source,
+		);
+		this.profilePage = page;
+		this.update();
+	}
+
+	hide(): void {
+		this.profilePage = undefined;
+		super.hide();
+	}
+
 	getSettingDefinitions(): SettingDefinitionItem[] {
+		if (this.profilePage) return this.profilePage.getSettingDefinitions(this.containerEl);
 		const sections: Record<SettingsTab, SettingDefinitionItem[]> = {
 			general: getGeneralSettings(),
-			periodicNotes: [...getPathSettings(), ...getNameSettings(), ...getTemplateSettings()],
+			noteNaming: getNameSettings(this.plugin),
+			profiles: getProfileSettings(
+				this.plugin,
+				(source) => this.openProfile(source),
+				() => this.update(),
+			),
 			calendars: [
 				...getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
 				...getHolidaySettings(),

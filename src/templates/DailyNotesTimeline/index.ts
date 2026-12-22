@@ -1,5 +1,5 @@
 import type { TFile, WorkspaceLeaf } from "obsidian";
-import { Component, debounce, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
+import { Component, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TJalali, TSetting } from "src/types";
@@ -33,7 +33,7 @@ export default class DailyNotesTimeline extends ItemView {
 	private results?: Results;
 	private notes: DailyNote[] = [];
 	private visibleLimit = PAGE_SIZE;
-	private readonly scheduleRefresh = debounce(() => this.refresh(), 150, true);
+	private selected?: string;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -79,19 +79,10 @@ export default class DailyNotesTimeline extends ItemView {
 			this.visibleLimit += PAGE_SIZE;
 			void this.appendEntries(PAGE_SIZE);
 		});
-		this.registerEvent(this.app.vault.on("create", this.scheduleRefresh));
-		this.registerEvent(this.app.vault.on("delete", this.scheduleRefresh));
-		this.registerEvent(this.app.vault.on("rename", this.scheduleRefresh));
-		this.registerEvent(
-			this.app.metadataCache.on("changed", (file) => {
-				if (this.noteService.getDailyNoteDate(file)) this.scheduleRefresh();
-			}),
-		);
 		this.refresh();
 	}
 
 	async onClose() {
-		this.scheduleRefresh.cancel();
 		this.releaseRenderedMarkdown();
 		this.filterButtons.clear();
 		this.contentEl.empty();
@@ -128,11 +119,14 @@ export default class DailyNotesTimeline extends ItemView {
 			option.setText(t(`timeline.dates.${option.value}`));
 		}
 		this.moreButton.textContent = t("timeline.loadMore");
-		this.notes = this.app.vault.getMarkdownFiles().flatMap((file) => {
-			const date = this.noteService.getDailyNoteDate(file);
-			return date ? [{ file, date }] : [];
-		});
-
+		const active = this.noteService.current.profile;
+		if (this.selected !== active?.id) {
+			this.selected = active?.id;
+			this.visibleLimit = PAGE_SIZE;
+			this.contentEl.scrollTop = 0;
+		}
+		this.dateLabel.setText((active ? active.name + " · " : "") + t("timeline.dates.label"));
+		this.notes = this.noteService.plugin.periodicLinks.dailyNotes();
 		this.renderEntries();
 	}
 
@@ -265,7 +259,14 @@ export default class DailyNotesTimeline extends ItemView {
 			cls: "persian-calendar-timeline__note-date",
 			text: locale === "fa" ? toFaNumber(dateText) : dateText,
 		});
+		const service = this.noteService.current;
 		title.addEventListener("click", () => {
+			if (
+				service.profile &&
+				(this.noteService.current !== service ||
+					service.getDailyNoteFile(date.jy, date.jm, date.jd) !== file)
+			)
+				return;
 			void this.app.workspace.getLeaf("tab").openFile(file, { active: true });
 		});
 		const body = entry.createDiv({

@@ -95,6 +95,7 @@ export default class CalendarBodyRender {
 	}
 
 	public renderSeasonalNotesRow(containerEl: HTMLElement, local: TLocale = "fa") {
+		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
 		const seasonsRow = containerEl.createDiv({
 			cls: "persian-calendar__seasons-row",
 		});
@@ -104,7 +105,7 @@ export default class CalendarBodyRender {
 		const seasonState = jalaliToSeason(jMonthState);
 		const activeSeason = this.calendarState.getActiveSeason?.() ?? null;
 
-		const seasonsWithNotes = this.notesService.getSeasonsWithNotes(jYearState);
+		const seasonsWithNotes = notes.getSeasonsWithNotes(jYearState);
 		const seasons = SEASONS_NAME[local];
 
 		for (let seasonNumber = 1; seasonNumber <= 4; seasonNumber++) {
@@ -131,27 +132,31 @@ export default class CalendarBodyRender {
 			this.rippleController.attach(seasonEl, `season:${jYearState}-${seasonNumber}`);
 
 			seasonEl.addEventListener("click", () => {
-				void this.notesService.openOrCreateSeasonalNote(jYearState, seasonNumber);
+				void notes.openOrCreateSeasonalNote(jYearState, seasonNumber);
 			});
 
 			seasonEl.addEventListener("contextmenu", (e) => {
-				const file = this.notesService.getSeasonalNoteFile(jYearState, seasonNumber);
+				const file = notes.getSeasonalNoteFile(jYearState, seasonNumber);
 				openNoteContextMenu(
 					e,
 					(openMode) => {
-						void this.notesService.openOrCreateSeasonalNote(jYearState, seasonNumber, openMode);
+						void notes.openOrCreateSeasonalNote(jYearState, seasonNumber, openMode);
 					},
 					file
 						? () => {
-								void this.notesService.deleteSeasonalNote(jYearState, seasonNumber);
+								void notes.deleteSeasonalNote(jYearState, seasonNumber);
 							}
 						: undefined,
+					notes,
+					{ mode: "seasonal", jy: jYearState, seasonNumber },
+					file,
 				);
 			});
 		}
 	}
 
 	private renderWeekNumbers(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
+		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
 		containerEl.querySelector(".persian-calendar__week-numbers")?.remove();
 
 		const weekNumbersEl = containerEl.createDiv({
@@ -169,19 +174,6 @@ export default class CalendarBodyRender {
 			this.setting.weekCalculation,
 		);
 
-		const weeksWithNotesCache = new Map<number, number[]>();
-
-		const getWeeksWithNotes = (weekYear: number) => {
-			let cached = weeksWithNotesCache.get(weekYear);
-
-			if (!cached) {
-				cached = this.notesService.getWeeksWithNotes(weekYear);
-				weeksWithNotesCache.set(weekYear, cached);
-			}
-
-			return cached;
-		};
-
 		const isFa = this.setting.language === "fa";
 		const activeWeek = this.calendarState.getActiveWeek?.() ?? null;
 
@@ -193,7 +185,7 @@ export default class CalendarBodyRender {
 				text: isFa ? toFaNumber(weekNumber) : String(weekNumber),
 			});
 
-			if (!getWeeksWithNotes(weekYear).includes(weekNumber)) {
+			if (!notes.getWeeklyNoteFile(weekYear, weekNumber)) {
 				weekEl.addClass("persian-calendar__no-note");
 			}
 
@@ -204,21 +196,24 @@ export default class CalendarBodyRender {
 			this.rippleController.attach(weekEl, `week:${weekYear}-${weekNumber}`);
 
 			weekEl.addEventListener("click", () => {
-				void this.notesService.openOrCreateWeeklyNote(weekYear, weekNumber);
+				void notes.openOrCreateWeeklyNote(weekYear, weekNumber);
 			});
 
 			weekEl.addEventListener("contextmenu", (e) => {
-				const file = this.notesService.getWeeklyNoteFile(weekYear, weekNumber);
+				const file = notes.getWeeklyNoteFile(weekYear, weekNumber);
 				openNoteContextMenu(
 					e,
 					(openMode) => {
-						void this.notesService.openOrCreateWeeklyNote(weekYear, weekNumber, openMode);
+						void notes.openOrCreateWeeklyNote(weekYear, weekNumber, openMode);
 					},
 					file
 						? () => {
-								void this.notesService.deleteWeeklyNote(weekYear, weekNumber);
+								void notes.deleteWeeklyNote(weekYear, weekNumber);
 							}
 						: undefined,
+					notes,
+					{ mode: "weekly", weekYear, weekNumber },
+					file,
 				);
 			});
 		}
@@ -228,7 +223,8 @@ export default class CalendarBodyRender {
 		this.tooltip.hideTooltip();
 		const { jy, jm } = jalaliDate;
 
-		const daysWithNotesArray = this.notesService.getDaysWithNotes(jy, jm);
+		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
+		const daysWithNotesArray = notes.getDaysWithNotes(jy, jm);
 		const daysWithNotes = new Set(daysWithNotesArray);
 
 		const cells = this.gridService.buildMonthGrid(jy, jm);
@@ -367,7 +363,7 @@ export default class CalendarBodyRender {
 
 			const activateDay = () => {
 				this.tooltip.hideTooltip();
-				void this.notesService.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
+				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
 				if (!cell.isInCurrentMonth && cell.jd > 15) {
 					this.navigation.changeMonth("prev");
@@ -391,17 +387,20 @@ export default class CalendarBodyRender {
 
 			dayEl.addEventListener("contextmenu", (e) => {
 				this.tooltip.hideTooltip();
-				const file = this.notesService.getDailyNoteFile(cell.jy, cell.jm, cell.jd);
+				const file = notes.getDailyNoteFile(cell.jy, cell.jm, cell.jd);
 				openNoteContextMenu(
 					e,
 					(openMode) => {
-						void this.notesService.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, openMode);
+						void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, openMode);
 					},
 					file
 						? () => {
-								void this.notesService.deleteDailyNote(cell.jy, cell.jm, cell.jd);
+								void notes.deleteDailyNote(cell.jy, cell.jm, cell.jd);
 							}
 						: undefined,
+					notes,
+					{ mode: "daily", jy: cell.jy, jm: cell.jm, jd: cell.jd },
+					file,
 				);
 			});
 

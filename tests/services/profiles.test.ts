@@ -1,0 +1,427 @@
+import PersianCalendarPlugin from "src/main";
+import type { Setting, SettingDefinitionItem, SettingGroup } from "obsidian";
+import * as confirmModal from "src/components/ConfirmModal";
+import { setLocal, t } from "src/languages";
+import CalendarSettingTab from "src/templates/Setting";
+import { getNameSettings } from "src/templates/Setting/sections/NameSection";
+import en from "src/languages/local/en.json";
+import fa from "src/languages/local/fa.json";
+import { describe, it, expect } from "vitest";
+import { applySettingsMigrations } from "src/services/SettingsMigration";
+import { profilePatch, profiles, kinds, validateProfiles } from "src/services/profiles";
+
+function fixture() {
+	const s = applySettingsMigrations(null);
+	const personal = profiles(s)[0];
+	const work = {
+		id: "work",
+		name: "Work",
+		notes: { ...personal.notes },
+	};
+	for (const kind of kinds)
+		work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
+	return { s, work, personal };
+}
+describe("profiles", () => {
+	it("keeps flat defaults through reload", () => {
+		const { s, work, personal } = fixture();
+		expect(s.profiles).toBeUndefined();
+		const next = { ...s, ...profilePatch([work, personal]) };
+		expect(applySettingsMigrations(next)).toEqual(next);
+		expect(profiles(next)).toEqual([work, personal]);
+		expect(next.dailyNotesPath).toBe(work.notes.dailyNotesPath);
+		expect(next.dailyNoteFormat).toBe(s.dailyNoteFormat);
+		expect(profilePatch([work, personal])).not.toHaveProperty("dailyNoteFormat");
+		expect(Object.keys(next.profiles.additional[0].notes).sort()).toEqual(
+			kinds.flatMap((kind) => [`${kind}NotesPath`, `${kind}TemplatePath`]).sort(),
+		);
+	});
+	it("rejects uncertain cross-type destinations and incomplete formats", () => {
+		const { s, work, personal } = fixture();
+		const check = () => validateProfiles({ ...s, ...profilePatch([personal, work]) });
+		expect(check).not.toThrow();
+		s.dailyNoteFormat = "YYYY-MM";
+		expect(check).toThrow();
+		s.dailyNoteFormat = "YYYY-MM-DD";
+		work.notes.dailyNotesPath = "journal/1405/Weekly";
+		expect(check).toThrow();
+	});
+});
+function lifecycle() {
+	const { s, personal, work } = fixture();
+	let local = "missing";
+	const app = {
+		loadLocalStorage: () => local,
+		saveLocalStorage: vi.fn((_key: string, id: string) => {
+			local = id;
+		}),
+	};
+	const saveData = vi.fn(async (next: typeof s) => {
+		stored = structuredClone(next);
+	});
+	let stored = s;
+	const filesChanged = vi.fn();
+	const plugin = Object.assign(
+		Object.create(PersianCalendarPlugin.prototype) as PersianCalendarPlugin,
+		{
+			app,
+			saveData,
+			loadData: async () => structuredClone(stored),
+			setting: s,
+			periodicLinks: { filesChanged, rebindProfiles: vi.fn() },
+			refreshCalendarViews: vi.fn(),
+			refreshTimeline: vi.fn(),
+			noteNavigation: { refreshAll: vi.fn() },
+			activeProfileId: "default",
+		},
+	);
+	return { plugin, personal, work, saveData, filesChanged };
+}
+it("persists selection locally and retains the ID across edits and restarts", async () => {
+	const { plugin, personal, work, saveData, filesChanged } = lifecycle();
+	await plugin.loadSetting();
+	expect(plugin.activeProfileId).toBe(personal.id);
+	await plugin.saveProfiles([personal, work], undefined);
+	plugin.selectProfile(work.id);
+	expect(saveData).toHaveBeenCalledTimes(1);
+	expect(filesChanged).toHaveBeenCalledTimes(1);
+	await plugin.loadSetting();
+	expect(plugin.activeProfileId).toBe(work.id);
+	await plugin.saveProfiles([personal, { ...work, name: "Office" }], plugin.setting.profiles);
+	await plugin.loadSetting();
+	expect(plugin.activeProfileId).toBe(work.id);
+	expect(profiles(plugin.setting)[1].name).toBe("Office");
+	await plugin.saveProfiles([personal], plugin.setting.profiles);
+	await plugin.loadSetting();
+	expect(plugin.activeProfileId).toBe(personal.id);
+	expect(profiles(plugin.setting)).toEqual([personal]);
+});
+it("retries failed writes and rejects a competing stale draft", async () => {
+	const { plugin, personal, work, saveData } = lifecycle();
+	saveData.mockRejectedValueOnce(Error("disk"));
+	await expect(plugin.saveProfiles([personal, work], undefined)).rejects.toThrow("disk");
+	expect(plugin.setting.profiles).toBeUndefined();
+	const pending = plugin.saveProfiles([personal, work], undefined);
+	const stale = plugin.saveProfiles([personal], undefined);
+	await pending;
+	await expect(stale).rejects.toThrow();
+	await plugin.saveSetting();
+	expect(saveData).toHaveBeenLastCalledWith(plugin.setting);
+	expect(profiles(plugin.setting)).toHaveLength(2);
+});
+it("fails closed on corrupt, conflicting or unsupported stored settings", () => {
+	const { s, personal, work } = fixture();
+	const next = { ...s, ...profilePatch([personal, work]) };
+	for (const invalid of [
+		{ ...next.profiles, version: 2 },
+		{ ...next.profiles, additional: [personal] },
+		{ ...next.profiles, additional: [{ ...work, name: personal.name }] },
+	]) {
+		expect(() => applySettingsMigrations({ ...next, profiles: invalid } as typeof next)).toThrow();
+	}
+	for (const path of ["../Other", "A/[jYYYY/B]", "a//b", "Journal/[jYYYY]/daily", "A[]"]) {
+		work.notes.weeklyNotesPath = path;
+		expect(() => validateProfiles({ ...s, ...profilePatch([personal, work]) })).toThrow();
+	}
+});
+it("ships matching English and Persian actions", () => {
+	expect(Object.keys(fa.profiles).sort()).toEqual(Object.keys(en.profiles).sort());
+	expect(Object.values(fa.profiles).every((v) => v.trim())).toBe(true);
+});
+it("does not save over unreadable or unsupported settings at startup", async () => {
+	const { plugin, saveData } = lifecycle();
+	const load = vi
+		.fn()
+		.mockRejectedValueOnce(Error("read"))
+		.mockResolvedValueOnce({ ...plugin.setting, profiles: { version: 42 } });
+	plugin.loadData = load;
+	await expect(plugin.onload()).rejects.toThrow("read");
+	await expect(plugin.onload()).rejects.toThrow();
+	expect(saveData).not.toHaveBeenCalled();
+});
+it("accepts disjoint nested roots and rejects a reserved file as a periodic destination", () => {
+	const { s, work, personal } = fixture();
+	s.dailyNoteFormat = "jYYYY-jMM-jDD";
+	work.notes.dailyNotesPath = "Journal/[jYYYY]/Daily/Work";
+	const validate = () => validateProfiles({ ...s, ...profilePatch([personal, work]) });
+	expect(validate).not.toThrow();
+	personal.notes.weeklyTemplatePath = "Journal/1405/Daily/Work/1405-08-12.md";
+	expect(validate).toThrow();
+});
+
+function renderActions(item: SettingDefinitionItem) {
+	const actions = new Map<string, () => unknown>();
+	let label = "";
+	const button = {
+		setButtonText(text: string) {
+			label = text;
+			return this;
+		},
+		setIcon(icon: string) {
+			label = icon;
+			return this;
+		},
+		setTooltip() {
+			return this;
+		},
+		setCta() {
+			return this;
+		},
+		onClick(callback: () => unknown) {
+			actions.set(label, callback);
+			return this;
+		},
+	};
+	const setting = {
+		setClass: vi.fn(),
+		setDesc: vi.fn(),
+		nameEl: { empty: vi.fn(), createEl: vi.fn() },
+		addButton: (render: (b: typeof button) => void) => render(button),
+		addExtraButton: (render: (b: typeof button) => void) => render(button),
+	};
+	if ("render" in item) item.render!(setting as unknown as Setting, {} as SettingGroup);
+	if (setting.setClass.mock.calls.some(([cls]) => cls === "persian-calendar-profile-row")) {
+		expect(setting.nameEl.empty).toHaveBeenCalledOnce();
+		expect(setting.nameEl.createEl).toHaveBeenCalledWith("bdi", {
+			text: "name" in item ? item.name : "",
+			attr: { dir: "auto" },
+		});
+	}
+	return actions;
+}
+
+function renderRequiredInput(item: SettingDefinitionItem, settingEl?: HeaderNode) {
+	const attrs = new Map<string, string>();
+	let initial = "";
+	let change: (value: string) => void;
+	const input = {
+		inputEl: {
+			addClass: vi.fn(),
+			setAttribute: (key: string, value: string) => attrs.set(key, value),
+		},
+		setValue(value: string) {
+			initial = value;
+			return this;
+		},
+		onChange(callback: (value: string) => void) {
+			change = callback;
+			return this;
+		},
+	};
+	const setting = {
+		settingEl,
+		nameEl: { textContent: "name" in item ? item.name : "" },
+		addText: (render: (component: typeof input) => void) => render(input),
+	};
+	const cleanup =
+		"render" in item ? item.render!(setting as unknown as Setting, {} as SettingGroup) : undefined;
+	return {
+		initial,
+		attrs,
+		change: (value: string) => change(value),
+		cleanup,
+	};
+}
+
+type ElementOptions = {
+	cls?: string;
+	text?: string;
+	attr?: Record<string, string>;
+};
+
+class HeaderNode {
+	children: HeaderNode[] = [];
+	readonly classes = new Set<string>();
+	readonly attrs: Record<string, string>;
+	textContent: string;
+	click?: () => unknown;
+
+	constructor(
+		readonly tag: string,
+		readonly parent?: HeaderNode,
+		options: ElementOptions = {},
+	) {
+		if (options.cls) this.addClass(options.cls);
+		this.textContent = options.text ?? "";
+		this.attrs = options.attr ?? {};
+	}
+
+	createEl(tag: string, options?: ElementOptions) {
+		const child = new HeaderNode(tag, this, options);
+		this.children.push(child);
+		return child;
+	}
+
+	createDiv(options?: ElementOptions) {
+		return this.createEl("div", options);
+	}
+
+	prepend(child: HeaderNode) {
+		this.children = [child, ...this.children.filter((node) => node !== child)];
+	}
+
+	contains(child: HeaderNode): boolean {
+		return this === child || this.children.some((node) => node.contains(child));
+	}
+
+	remove() {
+		if (this.parent) this.parent.children = this.parent.children.filter((node) => node !== this);
+	}
+
+	setAttribute(key: string, value: string) {
+		this.attrs[key] = value;
+	}
+
+	addClass(cls: string) {
+		this.classes.add(cls);
+	}
+
+	addEventListener(event: string, callback: () => unknown) {
+		if (event === "click") this.click = callback;
+	}
+}
+
+it("lists profiles and uses Save and Cancel in the editor header in both languages", async () => {
+	const { plugin, personal, saveData } = lifecycle();
+	const cleanups: (() => void)[] = [];
+	plugin.register = (cleanup) => {
+		cleanups.push(cleanup);
+	};
+	const tab = new CalendarSettingTab(plugin.app, plugin);
+	const container = new HeaderNode("div");
+	tab.containerEl = container as unknown as HTMLElement;
+	let cleanupHeader: (() => void) | void;
+	tab.update = vi.fn(() => {
+		cleanupHeader?.();
+		cleanupHeader = undefined;
+	});
+	const findRow = (name: string) =>
+		tab.getSettingDefinitions().find((item) => "name" in item && item.name === name)!;
+	const renderEditor = async (title: string, direction: "ltr" | "rtl") => {
+		const page = tab.getSettingDefinitions();
+		expect(page).toHaveLength(3);
+		expect(page[0]).toMatchObject({ name: t("profiles.name") });
+		container.children = [];
+		const card = container.createDiv({ cls: "setting-group" });
+		const name = renderRequiredInput(page[0], card.createDiv({ cls: "setting-item" }));
+		cleanupHeader = name.cleanup;
+		// The native settings renderer removes children that are not settings cards.
+		container.children = [card];
+		await Promise.resolve();
+		const [header, firstCard] = container.children;
+		expect(firstCard).toBe(card);
+		expect(header.tag).toBe("header");
+		expect(header.attrs.dir).toBe(direction);
+		expect(container.attrs.dir).toBe(direction);
+		expect(header.classes.has("persian-calendar-profile-page-header")).toBe(true);
+		const [heading, actions] = header.children;
+		expect(heading.tag).toBe("h2");
+		expect(heading.textContent).toBe(title);
+		expect(actions.classes.has("persian-calendar-profile-page-actions")).toBe(true);
+		expect(actions.children.map((button) => button.textContent)).toEqual([
+			t("modal.confirmModal.cancelBtn"),
+			t("profiles.save"),
+		]);
+		expect(actions.children[1].classes.has("mod-cta")).toBe(true);
+		expect(card.children).toHaveLength(1);
+		return { name, cancel: actions.children[0].click!, save: actions.children[1].click! };
+	};
+	try {
+		const defaultRow = renderActions(findRow(personal.name));
+		expect([...defaultRow.keys()]).toEqual([t("profiles.edit")]);
+		defaultRow.get(t("profiles.edit"))!();
+		const edit = await renderEditor(t("profiles.edit"), "ltr");
+		expect(tab.getControlValue("dailyNotesPath")).toBe(personal.notes.dailyNotesPath);
+		await tab.setControlValue("dailyNotesPath", "");
+		await edit.save();
+		await tab.setControlValue("profileName", "Draft name");
+		edit.cancel();
+		expect(container.children.some((node) => node.tag === "header")).toBe(false);
+		expect(tab.getControlValue("dailyNotesPath")).toBe(personal.notes.dailyNotesPath);
+		expect(saveData).not.toHaveBeenCalled();
+		expect(profiles(plugin.setting)).toEqual([personal]);
+
+		setLocal("fa");
+		renderActions(findRow(t("profiles.title"))).get(t("profiles.add"))!();
+		const rtlCreate = await renderEditor(t("profiles.add"), "rtl");
+		await rtlCreate.save();
+		expect(rtlCreate.name.attrs.get("aria-invalid")).toBe("true");
+		rtlCreate.cancel();
+		expect(saveData).not.toHaveBeenCalled();
+		expect(
+			tab
+				.getSettingDefinitions()
+				.some((item) => "name" in item && item.name === t("profiles.title")),
+		).toBe(true);
+		setLocal("en");
+
+		renderActions(findRow(t("profiles.title"))).get(t("profiles.add"))!();
+		const { name, save } = await renderEditor(t("profiles.add"), "ltr");
+		expect(tab.getControlValue("dailyNoteFormat")).toBeUndefined();
+		expect(tab.getControlValue("monthlyNoteNaming")).toBeUndefined();
+		expect(tab.getControlValue("yearlyNoteNaming")).toBeUndefined();
+		const [, paths] = tab.getSettingDefinitions();
+		if (!("items" in paths) || !paths.items) throw Error("Missing profile path fields");
+		const inputs = paths.items.map((item) => renderRequiredInput(item));
+		expect(inputs).toHaveLength(5);
+		for (const field of [name, ...inputs]) {
+			expect(field.initial).toBe("");
+			expect(field.attrs.get("aria-required")).toBe("true");
+			expect(field.attrs.get("aria-invalid")).toBe("false");
+		}
+
+		await save();
+		expect(saveData).not.toHaveBeenCalled();
+		for (const field of [name, ...inputs]) expect(field.attrs.get("aria-invalid")).toBe("true");
+		name.change("   ");
+		expect(name.attrs.get("aria-invalid")).toBe("true");
+		name.change("Work");
+		expect(name.attrs.get("aria-invalid")).toBe("false");
+
+		for (const [index, field] of inputs.entries()) {
+			const kind = kinds[index];
+			expect(field.attrs.get("aria-invalid")).toBe("true");
+			field.change("Work/" + personal.notes[`${kind}NotesPath`]);
+			expect(field.attrs.get("aria-invalid")).toBe("false");
+		}
+		inputs[0].change("");
+		expect(inputs[0].attrs.get("aria-invalid")).toBe("true");
+		await save();
+		expect(saveData).not.toHaveBeenCalled();
+		inputs[0].change("Work/" + personal.notes.dailyNotesPath);
+		expect(inputs[0].attrs.get("aria-invalid")).toBe("false");
+		await tab.setControlValue("dailyTemplatePath", "Templates/work.md");
+		await save();
+		expect(saveData).toHaveBeenCalledOnce();
+		expect(profiles(plugin.setting)[1]).toMatchObject({
+			name: "Work",
+			notes: { dailyTemplatePath: "Templates/work.md", weeklyTemplatePath: "" },
+		});
+
+		const workActions = renderActions(findRow("Work"));
+		expect([...workActions.keys()]).toEqual([t("profiles.edit"), "trash"]);
+		setLocal("fa");
+		renderActions(findRow("Work")).get(t("profiles.edit"))!();
+		(await renderEditor(t("profiles.edit"), "rtl")).cancel();
+		setLocal("en");
+		const confirm = vi.spyOn(confirmModal, "default").mockResolvedValue(true);
+		try {
+			await renderActions(findRow("Work")).get("trash")!();
+			expect(profiles(plugin.setting)).toEqual([personal]);
+			expect(plugin.activeProfileId).toBe(personal.id);
+		} finally {
+			confirm.mockRestore();
+		}
+	} finally {
+		cleanups.forEach((cleanup) => cleanup());
+		setLocal("en");
+	}
+});
+
+it("shows only configurable note naming settings", () => {
+	const { plugin } = lifecycle();
+	const [group] = getNameSettings(plugin);
+	expect(
+		"items" in group && group.items?.map((item) => "control" in item && item.control?.key),
+	).toEqual(["dailyNoteFormat", "weekCalculation", "monthlyNoteNaming", "yearlyNoteNaming"]);
+});

@@ -46,7 +46,7 @@ export default class CommandRegistry {
 		this.unregisterCallbacks = [];
 	}
 
-	private reloadCommands() {
+	reloadCommands() {
 		this.unregisterAll();
 		this.registerAllCommands();
 	}
@@ -93,7 +93,10 @@ export default class CommandRegistry {
 			name: t("command.replace"),
 			editorCallback: async (_, view) => {
 				if (view.file) {
-					await this.plugin.placeholder.insertPersianDate(view.file);
+					if ((await this.plugin.placeholder.insertPersianDate(view.file)) === false) {
+						Notice(t("profiles.conflict"), getDirection());
+						return;
+					}
 					Notice(t("notice.success.placeholder"), getDirection());
 				}
 			},
@@ -134,7 +137,7 @@ export default class CommandRegistry {
 				const now = todayTehran();
 				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
 				const { jy, weekNumber } = calculator.getWeekNumber(now);
-				await this.plugin.noteService.openOrCreateWeeklyNote(jy, weekNumber);
+				await this.plugin.noteService.current.openOrCreateWeeklyNote(jy, weekNumber);
 			},
 		});
 
@@ -145,7 +148,7 @@ export default class CommandRegistry {
 				const now = todayTehran();
 				const { jy, jm } = dateToJalali(now);
 				const season = jalaliToSeason(jm);
-				await this.plugin.noteService.openOrCreateSeasonalNote(jy, season);
+				await this.plugin.noteService.current.openOrCreateSeasonalNote(jy, season);
 			},
 		});
 
@@ -154,7 +157,7 @@ export default class CommandRegistry {
 			name: t("command.monthly"),
 			callback: async () => {
 				const { jy, jm } = dateToJalali(todayTehran());
-				await this.plugin.noteService.openOrCreateMonthlyNote(jy, jm);
+				await this.plugin.noteService.current.openOrCreateMonthlyNote(jy, jm);
 			},
 		});
 
@@ -163,7 +166,7 @@ export default class CommandRegistry {
 			name: t("command.yearly"),
 			callback: async () => {
 				const { jy } = dateToJalali(todayTehran());
-				await this.plugin.noteService.openOrCreateYearlyNote(jy);
+				await this.plugin.noteService.current.openOrCreateYearlyNote(jy);
 			},
 		});
 	}
@@ -197,6 +200,6 @@ export default class CommandRegistry {
 
 	private async openNoteForDate(date: CalendarDate) {
 		const { jy, jm, jd } = dateToJalali(date);
-		await this.plugin.noteService.openOrCreateDailyNote(jy, jm, jd);
+		await this.plugin.noteService.current.openOrCreateDailyNote(jy, jm, jd);
 	}
 }

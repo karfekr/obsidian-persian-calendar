@@ -314,7 +314,14 @@ function resolveJalaliFromContext(
  */
 export function resolveNoteDate(plugin: PersianCalendarPlugin, file: TFile): CalendarDate | null {
 	try {
-		if (plugin.noteService) {
+		if (plugin.setting.profiles) {
+			const owner = plugin.noteService.owner(file);
+			if (typeof owner === "string") return null;
+			if (owner) {
+				const d = owner.info;
+				return d.type === "daily" ? jalaliToCalendarDate(d.jy, d.jm, d.jd) : null;
+			}
+		} else if (plugin.noteService) {
 			const dailyDate = plugin.noteService.getDailyNoteDate(file);
 			if (dailyDate) {
 				return jalaliToCalendarDate(dailyDate.jy, dailyDate.jm, dailyDate.jd);
