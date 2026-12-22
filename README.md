@@ -80,6 +80,14 @@ The same date tokens are available in folder paths for all five note types and i
 
 </div>
 
+### Calendar profiles
+
+Under **Note Naming**, configure naming conventions shared by every profile. In **Profiles**, create or edit a profile to set its five note folders and optional templates. Enter `/` to use the vault root. Use the selector above the calendar to change the journal used for indicators, the timeline and note commands. The selection is local to this vault on this device. Use **Open in profile…** from a period’s context menu for a one-time choice. Navigation and smart links in an existing periodic note follow that note’s journal.
+
+Changing paths or removing a profile leaves its files in place. A matching path can associate an existing file with a journal. The default profile is always available for editing.
+
+**Before downgrading**, back up the vault and plugin settings. Older builds only understand the flat default settings and may clear managed links in other journals. Test rollback on a copy.
+
 ### <a name="quick_reference"></a> Quick reference to calendar notes
 
 Type `@` and pick a Persian date phrase such as `امروز` (today) or `این هفته` (this week) to insert a note link. Type `@/` to insert the resolved date or period as plain text. Suggestions cover days, weekdays, weeks, months, seasons, and years.

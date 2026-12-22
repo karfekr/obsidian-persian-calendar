@@ -30,9 +30,9 @@ This document covers the sidebar `CalendarView`, Settings tab, reusable componen
 ### Sections (`src/templates/Setting/sections/`)
 
 1. `GeneralSection.ts` — language, live expression numeral/output languages, startup daily note, confirm create/delete modals, seasonal row, version update modal.
-2. `PathSection.ts` — folder paths for daily, weekly, monthly, seasonal, yearly notes (v5 `"bracketed"` pattern syntax).
-3. `NameSection.ts` — `dailyNoteFormat` (`"standard"` pattern syntax), `dateFormat`, `weekCalculation`, `monthlyNoteNaming`, `yearlyNoteNaming`.
-4. `TemplateSection.ts` — template file paths for each periodic note type.
+2. `NameSection.ts` — global `dailyNoteFormat` (`"standard"` pattern syntax), `weekCalculation`, `monthlyNoteNaming`, and `yearlyNoteNaming`. Seasonal filenames follow the fixed Jalali year and season format.
+3. `ProfileSection.ts` — profile list and create/edit settings pages, including the default profile. The profile name and five folder paths are required. New profile paths start empty. Save and Cancel are at the top of the editor, and required fields are validated inline before saving the draft.
+4. `PathSection.ts` and `TemplateSection.ts` — folder paths (v5 `"bracketed"` syntax) and template files for the five periodic note types, reused by the profile editor.
 5. `ExtraCalendarSection.ts` — show Gregorian/Hijri sub-dates, `hijriBase` (`iran` vs `umalqura`).
 6. `HolidaySection.ts` — `showHolidays` toggle and per-weekday `weekendDays` toggles (`weekendDays.friday`, etc., accessed via dot-path helpers `getNestedValue` / `setNestedValue`).
 7. `EventSection.ts` — built-in event category toggles (`showIROfficialEvents`, etc.), `showCustomEvents`, and CRUD UI for `vaultEventSources` (using `VaultEventModal`).
