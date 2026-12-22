@@ -5,7 +5,12 @@ import type { TLocale, TSetting } from "src/types";
 
 const REFRESH_DEBOUNCE_MS = 400;
 
-type EffectKind = "refresh-immediate" | "refresh-debounced" | "language" | "note-navigation";
+type EffectKind =
+	| "refresh-immediate"
+	| "refresh-debounced"
+	| "language"
+	| "note-navigation"
+	| "timeline";
 
 const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	language: "language",
@@ -16,6 +21,9 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	showSeasonalNotes: "refresh-immediate",
 	primaryCalendar: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
+	showTimelineTasks: "timeline",
+	showTimelineLists: "timeline",
+	showTimelineCallouts: "timeline",
 
 	dailyNotesPath: "refresh-debounced",
 	weeklyNotesPath: "refresh-debounced",
@@ -125,6 +133,12 @@ export function createSettingChangeHandler(
 
 		if (effect === "note-navigation") {
 			plugin.noteNavigation?.refreshAll();
+			await plugin.saveSetting();
+			return;
+		}
+
+		if (effect === "timeline") {
+			plugin.refreshTimeline();
 			await plugin.saveSetting();
 			return;
 		}

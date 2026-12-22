@@ -127,6 +127,17 @@
 				"name": "Show seasons in calendar"
 			}
 		},
+		"timeline": {
+			"tasks": {
+				"name": "Show the Tasks button"
+			},
+			"lists": {
+				"name": "Show the Lists button"
+			},
+			"callouts": {
+				"name": "Show the Callouts button"
+			}
+		},
 		"liveExpressions": {
 			"outputLanguage": {
 				"name": "Output language",

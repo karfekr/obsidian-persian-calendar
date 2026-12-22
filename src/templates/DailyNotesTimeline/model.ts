@@ -1,10 +1,24 @@
 import type { ListItemCache } from "obsidian";
 import { WEEKDAYS_NAME } from "src/constants";
-import type { TJalali, TLocale } from "src/types";
+import type { TJalali, TLocale, TSetting } from "src/types";
 import { getWeekdayTehran, jalaliToCalendarDate } from "src/utils/dateUtils";
 
 export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts"] as const;
 export type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
+
+const FILTER_SETTINGS = {
+	tasks: "showTimelineTasks",
+	lists: "showTimelineLists",
+	callouts: "showTimelineCallouts",
+} as const;
+
+/** The filters whose buttons the user wants to see. "All" always stays, as the way back to every note. */
+export function visibleFilters(
+	setting: Pick<TSetting, (typeof FILTER_SETTINGS)[keyof typeof FILTER_SETTINGS]>,
+): TimelineFilter[] {
+	return TIMELINE_FILTERS.filter((filter) => filter === "all" || setting[FILTER_SETTINGS[filter]]);
+}
+
 type ListFilter = Extract<TimelineFilter, "tasks" | "lists">;
 
 export function newestFirst(a: TJalali, b: TJalali): number {

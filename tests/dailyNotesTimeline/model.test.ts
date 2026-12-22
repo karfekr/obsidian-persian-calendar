@@ -1,7 +1,9 @@
 import type { ListItemCache } from "obsidian";
+import { DEFAULT_SETTING } from "src/constants";
 import {
 	filterListMarkdown,
 	newestFirst,
+	visibleFilters,
 	weekdayName,
 } from "src/templates/DailyNotesTimeline/model";
 import { describe, expect, it } from "vitest";
@@ -24,6 +26,17 @@ describe("daily notes timeline", () => {
 		expect(weekdayName({ jy: 1405, jm: 10, jd: 1 }, "fa")).toBe("سه‌شنبه");
 		expect(weekdayName({ jy: 1404, jm: 12, jd: 29 }, "en")).toBe("Friday");
 		expect(weekdayName({ jy: 1403, jm: 12, jd: 30 }, "fa")).toBe("پنج‌شنبه");
+	});
+
+	it("leaves out the buttons that are switched off, but never the one for all notes", () => {
+		const none = {
+			showTimelineTasks: false,
+			showTimelineLists: false,
+			showTimelineCallouts: false,
+		};
+		expect(visibleFilters(DEFAULT_SETTING)).toEqual(["all", "tasks", "lists", "callouts"]);
+		expect(visibleFilters({ ...none, showTimelineLists: true })).toEqual(["all", "lists"]);
+		expect(visibleFilters(none)).toEqual(["all"]);
 	});
 
 	it("sorts dates newest first across Jalali year, month, and day boundaries", () => {

@@ -136,6 +136,10 @@ export type TSetting = NoteStorage &
 		dateFormat: TDateFormatWithoutHijri;
 		showSeasonalNotes: boolean;
 		showInNoteNavigation: boolean;
+		// buttons of the daily notes timeline
+		showTimelineTasks: boolean;
+		showTimelineLists: boolean;
+		showTimelineCallouts: boolean;
 		// calendar appearance
 		primaryCalendar: TPrimaryCalendar;
 		// show holidays

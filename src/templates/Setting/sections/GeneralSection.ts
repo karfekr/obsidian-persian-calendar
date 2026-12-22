@@ -43,6 +43,24 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 		},
 		{
 			type: "group",
+			heading: t("timeline.title"),
+			items: [
+				{
+					name: t("setting.timeline.tasks.name"),
+					control: { type: "toggle", key: "showTimelineTasks" },
+				},
+				{
+					name: t("setting.timeline.lists.name"),
+					control: { type: "toggle", key: "showTimelineLists" },
+				},
+				{
+					name: t("setting.timeline.callouts.name"),
+					control: { type: "toggle", key: "showTimelineCallouts" },
+				},
+			],
+		},
+		{
+			type: "group",
 			heading: t("setting.sections.liveExpressions"),
 			items: [
 				{

@@ -15,6 +15,7 @@ import {
 	matchesFilter,
 	newestFirst,
 	TIMELINE_FILTERS,
+	visibleFilters,
 	weekdayName,
 } from "./model";
 
@@ -118,8 +119,17 @@ export default class DailyNotesTimeline extends ItemView {
 		if (this.filterButtons.size === 0) return;
 
 		this.contentEl.dir = getDirection();
+		const visible = visibleFilters(this.setting);
 		for (const [filter, button] of this.filterButtons) {
 			button.textContent = t(`timeline.filters.${filter}`);
+			button.hidden = !visible.includes(filter);
+		}
+		// A single button has nothing to choose from.
+		this.filtersEl.hidden = visible.length < 2;
+		if (!visible.includes(this.filter)) {
+			this.filter = "all";
+			this.visibleLimit = PAGE_SIZE;
+			this.contentEl.scrollTop = 0;
 		}
 		for (const option of Array.from(this.dateSelect.options)) {
 			option.setText(t(`timeline.dates.${option.value}`));

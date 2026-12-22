@@ -127,6 +127,17 @@
 				"name": "نمایش فصل‌ها در تقویم"
 			}
 		},
+		"timeline": {
+			"tasks": {
+				"name": "نمایش دکمهٔ «وظیفه»"
+			},
+			"lists": {
+				"name": "نمایش دکمهٔ «لیست»"
+			},
+			"callouts": {
+				"name": "نمایش دکمهٔ «کادر برجسته»"
+			}
+		},
 		"liveExpressions": {
 			"outputLanguage": {
 				"name": "زبان خروجی",
