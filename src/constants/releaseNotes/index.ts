@@ -3,6 +3,21 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.0.0",
+		changes: {
+			fa: [
+				"امکان افزودن تقویم به یادداشت‌ها با بلوک کد و شخصی‌سازی بالا YAML اختصاصی هر تقویم",
+				"افزودن پروفایل‌های متعدد تقویم با مسیرها و قالب‌های جداگانه و امکان جابه‌جایی میان آن‌ها",
+				"ساده‌سازی پنجره‌های تأیید ساخت یادداشت‌های تقویمی",
+			],
+			en: [
+				"Added embedded Persian Calendar blocks for notes with persianCalendar code blocks",
+				"Added multiple calendar profiles with separate note paths and templates, plus profile switching",
+				"Simplified periodic note creation confirmation dialogs",
+			],
+		},
+	},
+	{
 		version: "5.7.0",
 		changes: {
 			fa: ["آپدیت مناسبت‌های تقویم", "امکان جدول زمانی روزنوشت‌ها برای مشاهده‌ی سریع"],
