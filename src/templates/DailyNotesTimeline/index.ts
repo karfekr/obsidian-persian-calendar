@@ -1,5 +1,14 @@
 import type { TFile, WorkspaceLeaf } from "obsidian";
-import { Component, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
+import {
+	Component,
+	debounce,
+	getAllTags,
+	ItemView,
+	MarkdownRenderer,
+	SearchComponent,
+	setIcon,
+	setTooltip,
+} from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TJalali, TSetting } from "src/types";
@@ -17,13 +26,23 @@ import {
 	TIMELINE_FILTERS,
 	weekdayName,
 } from "./model";
+import type { TimelineQuery } from "./search";
+import { matchesTags, matchesWords, parseQuery } from "./search";
 
 export const DAILY_NOTES_TIMELINE_VIEW = "persian-calendar-daily-notes-timeline";
 
 const PAGE_SIZE = 20;
+/** Notes read at the same time while searching. */
+const SEARCH_BATCH = 50;
 
-type DailyNote = { file: TFile; date: TJalali };
-type Results = { component: Component; notes: DailyNote[]; nextIndex: number };
+/** A note that was searched already carries the text to show. */
+type DailyNote = { file: TFile; date: TJalali; markdown?: string };
+type Results = {
+	component: Component;
+	notes: DailyNote[];
+	nextIndex: number;
+	query: TimelineQuery | null;
+};
 
 export default class DailyNotesTimeline extends ItemView {
 	private filter: TimelineFilter = "all";
@@ -35,6 +54,8 @@ export default class DailyNotesTimeline extends ItemView {
 	private dateLabel!: HTMLElement;
 	private dateSelect!: HTMLSelectElement;
 	private sortButton!: HTMLButtonElement;
+	private search!: SearchComponent;
+	private readonly searchSoon = debounce(() => this.applyFilters(), 250, true);
 	private oldestFirst = false;
 	private results?: Results;
 	private notes: DailyNote[] = [];
@@ -89,6 +110,7 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	async onClose() {
+		this.searchSoon.cancel();
 		this.releaseRenderedMarkdown();
 		this.filterButtons.clear();
 		this.contentEl.empty();
@@ -112,6 +134,9 @@ export default class DailyNotesTimeline extends ItemView {
 			this.oldestFirst = !this.oldestFirst;
 			this.applyFilters();
 		});
+
+		const search = options.createDiv({ cls: "persian-calendar-timeline__search" });
+		this.search = new SearchComponent(search).onChange(() => this.searchSoon());
 	}
 
 	refresh() {
@@ -125,6 +150,8 @@ export default class DailyNotesTimeline extends ItemView {
 			option.setText(t(`timeline.dates.${option.value}`));
 		}
 		this.moreButton.textContent = t("timeline.loadMore");
+		this.search.setPlaceholder(t("timeline.search"));
+		this.search.inputEl.setAttribute("aria-label", t("timeline.search"));
 		const active = this.noteService.current.profile;
 		if (this.selected !== active?.id) {
 			this.selected = active?.id;
@@ -179,7 +206,8 @@ export default class DailyNotesTimeline extends ItemView {
 			return;
 		}
 
-		this.results = {
+		const query = parseQuery(this.search.getValue());
+		const results: Results = {
 			component: this.addChild(new Component()),
 			notes:
 				filter === "tasks" || filter === "lists"
@@ -190,20 +218,51 @@ export default class DailyNotesTimeline extends ItemView {
 						)
 					: notes,
 			nextIndex: 0,
+			query,
 		};
-		void this.appendEntries(this.visibleLimit);
+		this.results = results;
+		if (query) void this.searchNotes(results, query);
+		else void this.appendEntries(this.visibleLimit);
+	}
+
+	/** Keeps the notes whose shown text has the words, and reads all of them so that they can be counted. */
+	private async searchNotes(results: Results, query: TimelineQuery) {
+		this.statusEl.setText(t("timeline.searching"));
+		const { filter } = this;
+		const tagged = results.notes.filter(({ file }) => {
+			const cache = this.app.metadataCache.getFileCache(file);
+			return matchesTags(query, (cache && getAllTags(cache)) ?? []);
+		});
+		const found: DailyNote[] = [];
+		for (let index = 0; index < tagged.length; index += SEARCH_BATCH) {
+			const batch = tagged.slice(index, index + SEARCH_BATCH);
+			const texts = await Promise.all(
+				batch.map(({ file }) => this.readShown(file, filter).catch(() => null)),
+			);
+			if (results !== this.results) return;
+			for (const [position, markdown] of texts.entries()) {
+				const note = batch[position];
+				// Only the "All" button also shows notes that have nothing to show.
+				if (markdown === null || (filter !== "all" && !markdown)) continue;
+				if (matchesWords(query, `${note.file.basename}\n${markdown}`)) {
+					found.push({ ...note, markdown });
+				}
+			}
+		}
+		results.notes = found;
+		await this.appendEntries(this.visibleLimit);
 	}
 
 	private async appendEntries(limit: number) {
 		const results = this.results;
 		if (!results) return;
 
-		const { notes, component } = results;
+		const { notes, component, query } = results;
 		const filter = this.filter;
 		let remaining = limit;
 		this.moreButton.disabled = true;
 
-		if (filter === "callouts") {
+		if (filter === "callouts" && !query) {
 			this.statusEl.setText(t("timeline.loading"));
 			while (results.nextIndex < notes.length && remaining > 0) {
 				const batch = notes.slice(
@@ -211,11 +270,13 @@ export default class DailyNotesTimeline extends ItemView {
 					results.nextIndex + Math.min(PAGE_SIZE, remaining),
 				);
 				results.nextIndex += batch.length;
-				const previews = await Promise.all(batch.map(({ file }) => this.readCallouts(file)));
+				const previews = await Promise.all(
+					batch.map(({ file }) => this.readShown(file, filter).catch(() => "")),
+				);
 				if (results !== this.results) return;
 				for (const [index, preview] of previews.entries()) {
 					if (!preview) continue;
-					void this.renderNote(batch[index], filter, component, preview);
+					void this.renderNote({ ...batch[index], markdown: preview }, filter, component);
 					remaining--;
 				}
 			}
@@ -228,26 +289,38 @@ export default class DailyNotesTimeline extends ItemView {
 
 		this.moreButton.hidden = results.nextIndex >= notes.length;
 		this.moreButton.disabled = false;
+		if (query) {
+			const count = getLocal() === "fa" ? toFaNumber(notes.length) : String(notes.length);
+			this.statusEl.setText(
+				notes.length === 0
+					? t("timeline.emptySearch")
+					: t(notes.length === 1 ? "timeline.foundOne" : "timeline.found").replace(
+							"{count}",
+							count,
+						),
+			);
+			return;
+		}
 		this.statusEl.setText(
 			this.entriesEl.childElementCount === 0 ? t(`timeline.emptyFilters.${filter}`) : "",
 		);
 	}
 
-	private async readCallouts(file: TFile): Promise<string> {
-		try {
-			const source = await this.app.vault.cachedRead(file);
-			const start = this.app.metadataCache.getFileCache(file)?.frontmatterPosition?.end.offset ?? 0;
-			return extractCalloutMarkdown(source.slice(start));
-		} catch {
-			return "";
+	/** The part of a note that a filter shows. */
+	private async readShown(file: TFile, filter: TimelineFilter): Promise<string> {
+		const source = await this.app.vault.cachedRead(file);
+		const cache = this.app.metadataCache.getFileCache(file);
+		if (filter === "tasks" || filter === "lists") {
+			return filterListMarkdown(source, cache?.listItems ?? [], filter);
 		}
+		const body = source.slice(cache?.frontmatterPosition?.end.offset ?? 0);
+		return filter === "callouts" ? extractCalloutMarkdown(body) : body;
 	}
 
 	private async renderNote(
-		{ file, date }: DailyNote,
+		{ file, date, markdown: shown }: DailyNote,
 		filter: TimelineFilter,
 		component: Component,
-		callouts?: string,
 	) {
 		const entry = this.entriesEl.createEl("article", { cls: "persian-calendar-timeline__note" });
 		const title = entry.createEl("h2").createEl("button", {
@@ -285,16 +358,9 @@ export default class DailyNotesTimeline extends ItemView {
 		});
 
 		try {
-			const source = callouts ?? (await this.app.vault.cachedRead(file));
+			const markdown = shown ?? (await this.readShown(file, filter));
 			if (this.results?.component !== component) return;
 
-			const cache = this.app.metadataCache.getFileCache(file);
-			let markdown = source;
-			if (filter === "all") {
-				markdown = source.slice(cache?.frontmatterPosition?.end.offset ?? 0);
-			} else if (filter === "tasks" || filter === "lists") {
-				markdown = filterListMarkdown(source, cache?.listItems ?? [], filter);
-			}
 			await MarkdownRenderer.render(this.app, markdown, body, file.path, component);
 			for (const checkbox of body.querySelectorAll<HTMLInputElement>(
 				"input.task-list-item-checkbox",

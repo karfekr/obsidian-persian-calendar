@@ -63,6 +63,11 @@
 			"season": "This season"
 		},
 		"sort": "Sort by date",
+		"search": "Search text or #tag",
+		"searching": "Searching…",
+		"found": "{count} notes found",
+		"foundOne": "1 note found",
+		"emptySearch": "No daily notes match your search.",
 		"order": { "newest": "Newest first", "oldest": "Oldest first" },
 		"emptyRange": "No daily notes in this date range.",
 		"loading": "Loading callouts…",

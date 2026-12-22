@@ -49,6 +49,11 @@
 	padding-inline: 0;
 }
 
+.persian-calendar-timeline__search {
+	flex: 1 1 12rem;
+	max-inline-size: 20rem;
+}
+
 .persian-calendar-timeline [hidden],
 .persian-calendar-timeline [role="status"]:empty {
 	display: none;
