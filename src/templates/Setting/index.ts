@@ -1,5 +1,6 @@
 import type { App, SettingDefinitionItem } from "obsidian";
-import { PluginSettingTab, Setting } from "obsidian";
+import { PluginSettingTab } from "obsidian";
+import type { Setting } from "obsidian";
 import SocialLinks from "src/components/SocialLinks";
 import { getDirection, onLocalChange, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
@@ -41,12 +42,8 @@ export default class CalendarSettingTab extends PluginSettingTab {
 		return getNestedValue(this.plugin.setting, key);
 	}
 
-	private renderBanner(setting: Setting): void {
-		setting.settingEl.addClass("persian-calendar-banner");
-
-		const contentEl = setting.settingEl.createDiv({
-			cls: "persian-calendar-banner-content",
-		});
+	private renderBanner(container: HTMLElement): void {
+		const contentEl = container.createDiv({ cls: "persian-calendar-banner" });
 
 		contentEl.createDiv({
 			cls: "persian-calendar-banner-title",
@@ -113,7 +110,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 					this.containerEl.addClass("persian-calendar");
 					this.containerEl.setAttr("dir", getDirection());
 
-					this.renderBanner(new Setting(setting.settingEl));
+					this.renderBanner(setting.settingEl);
 					this.renderTabs(setting.settingEl);
 				},
 			},

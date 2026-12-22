@@ -52,105 +52,89 @@
 			"events": "Events"
 		},
 		"banner": {
-			"title": "For help, bug reports or feedback"
+			"title": "Help and feedback"
 		},
+		"narrowSidebar": "Hidden in narrow sidebars.",
 		"sections": {
 			"general": "General Settings",
 			"liveExpressions": "Live Expressions",
 			"paths": "Calendar Note Paths",
 			"names": "Calendar Note Names",
 			"templates": "Calendar Note Templates",
-			"extraCalendars": "Additional Calendars",
-			"holidays": "Holiday Display",
-			"events": "Event Display"
+			"extraCalendars": "Calendar display",
+			"holidays": "Holidays",
+			"events": "Event display"
 		},
 		"general": {
 			"language": {
 				"name": "Language | زبان",
 				"options": {
-					"fa": "Fa",
-					"en": "En"
+					"fa": "فارسی",
+					"en": "English"
 				}
 			},
 			"askBeforeCreate": {
-				"name": "Confirm Before Creating Notes",
-				"desc": "Show a confirmation dialog before creating a note."
+				"name": "Confirm before creating notes"
 			},
 			"askBeforeDelete": {
-				"name": "Confirm Before Deleting Notes",
-				"desc": "Show a confirmation dialog before deleting a note."
+				"name": "Confirm before deleting notes"
 			},
 			"openDailyOnStartup": {
-				"name": "Open Today's Daily Note on Startup",
-				"desc": "When enabled, Obsidian will automatically open today's daily note on launch."
+				"name": "Open today's daily note on startup"
 			},
 			"showInNoteNavigation": {
-				"name": "Show In-Note Navigation",
-				"desc": "Show the Persian calendar navigation bar in daily, weekly, monthly, seasonal, and yearly notes."
+				"name": "Show navigation in periodic notes"
 			},
 			"showSeasons": {
-				"name": "Show Seasons in Calendar",
-				"desc": "* This setting is ignored when the sidebar is too narrow."
+				"name": "Show seasons in calendar"
 			}
 		},
 		"liveExpressions": {
 			"outputLanguage": {
 				"name": "Output language",
-				"desc": "Controls generated labels such as month names, weekdays, and Yes/No values.",
+				"desc": "Month and weekday names, and Yes/No values.",
 				"options": { "fa": "Persian", "en": "English" }
 			},
 			"numeralLanguage": {
 				"name": "Numerals",
-				"desc": "Controls digits in Live Expression output independently of the output language.",
+				"desc": "Digits used in expression output.",
 				"options": { "fa": "Persian", "en": "English" }
 			}
 		},
 		"paths": {
 			"daily": {
-				"name": "Daily Notes Folder",
-				"desc": "Daily notes will be created in this folder."
+				"name": "Daily notes folder"
 			},
 			"weekly": {
-				"name": "Weekly Notes Folder",
-				"desc": "Weekly notes will be created in this folder."
+				"name": "Weekly notes folder"
 			},
 			"monthly": {
-				"name": "Monthly Notes Folder",
-				"desc": "Monthly notes will be created in this folder."
+				"name": "Monthly notes folder"
 			},
 			"seasonal": {
-				"name": "Seasonal Notes Folder",
-				"desc": "Seasonal notes will be created in this folder."
+				"name": "Seasonal notes folder"
 			},
 			"yearly": {
-				"name": "Yearly Notes Folder",
-				"desc": "Yearly notes will be created in this folder."
-			},
-			"naming": {
-				"options": {
-					"jalali": "Jalali",
-					"gregorian": "Gregorian"
-				}
+				"name": "Yearly notes folder"
 			}
 		},
 		"naming": {
 			"daily": {
 				"name": "Daily note naming format",
-				"desc": "* For better compatibility with other plugins, using the Gregorian format is recommended."
+				"desc": "Gregorian format (YYYY-MM-DD) improves compatibility with other plugins."
 			},
 			"weekCalculation": {
-				"name": "Calendar week calculation",
-				"desc": "Choose how the first week of the year is determined and how week numbers are calculated.",
+				"name": "Week calculation",
+				"desc": "Determines the week year and number in filenames (e.g. 1405-W01).",
 				"options": {
-					"firstDayOfYear": "Based on the first day of the Jalali year",
-					"firstWeekStart": "Based on the first full Jalali week",
-					"gregorianFirstDayOfYear": "Based on the first day of the Gregorian year",
-					"gregorianFirstWeekStart": "Based on the first full Gregorian week"
+					"firstDayOfYear": "First day of the Jalali year",
+					"firstWeekStart": "First full Jalali week",
+					"gregorianFirstDayOfYear": "First day of the Gregorian year",
+					"gregorianFirstWeekStart": "First full Gregorian week"
 				}
 			},
 			"monthly": {
 				"name": "Monthly note naming",
-				"desc": "Choose how monthly note files are named and recognized.",
 				"options": {
 					"jalali": "Jalali",
 					"gregorian": "Gregorian"
@@ -158,7 +142,6 @@
 			},
 			"yearly": {
 				"name": "Yearly note naming",
-				"desc": "Choose how yearly note files are named and recognized.",
 				"options": {
 					"jalali": "Jalali",
 					"gregorian": "Gregorian"
@@ -167,30 +150,25 @@
 		},
 		"templates": {
 			"daily": {
-				"name": "Daily Note Template",
-				"desc": "Template used when creating daily notes."
+				"name": "Daily note template"
 			},
 			"weekly": {
-				"name": "Weekly Note Template",
-				"desc": "Template used when creating weekly notes."
+				"name": "Weekly note template"
 			},
 			"monthly": {
-				"name": "Monthly Note Template",
-				"desc": "Template used when creating monthly notes."
+				"name": "Monthly note template"
 			},
 			"seasonal": {
-				"name": "Seasonal Note Template",
-				"desc": "Template used when creating seasonal notes."
+				"name": "Seasonal note template"
 			},
 			"yearly": {
-				"name": "Yearly Note Template",
-				"desc": "Template used when creating yearly notes."
+				"name": "Yearly note template"
 			}
 		},
 		"extraCalendars": {
 			"primaryCalendar": {
-				"name": "Primary Calendar for Days",
-				"desc": "Choose which calendar shows the large number in each day.",
+				"name": "Primary calendar",
+				"desc": "Large date in each day cell.",
 				"options": {
 					"jalali": "Jalali",
 					"gregorian": "Gregorian",
@@ -198,20 +176,17 @@
 				}
 			},
 			"showJalali": {
-				"name": "Show Jalali Calendar",
-				"desc": "* This setting is ignored when the sidebar is too narrow."
+				"name": "Show Jalali dates"
 			},
 			"showGregorian": {
-				"name": "Show Gregorian Calendar",
-				"desc": "* This setting is ignored when the sidebar is too narrow."
+				"name": "Show Gregorian dates"
 			},
 			"showHijri": {
-				"name": "Show Hijri Calendar",
-				"desc": "* This setting is ignored when the sidebar is too narrow."
+				"name": "Show Hijri dates"
 			},
 			"hijriBase": {
-				"name": "Hijri Calendar Base",
-				"desc": "Hijri dates may vary depending on the selected reference.",
+				"name": "Hijri calendar base",
+				"desc": "Dates may differ by method.",
 				"options": {
 					"iran": "Iran",
 					"umalqura": "Umm al-Qura"
@@ -220,65 +195,58 @@
 		},
 		"holidays": {
 			"showOfficial": {
-				"name": "Show Official Iranian Holidays",
-				"desc": "Display official Iranian holidays in red within the calendar."
+				"name": "Show official Iranian holidays",
+				"desc": "Mark holidays in red."
 			},
 			"weekendDays": {
 				"saturday": {
-					"name": "Saturday off",
-					"desc": "Display Saturdays in red as weekly days off in the calendar."
+					"name": "Saturday off"
 				},
 				"sunday": {
-					"name": "Sunday off",
-					"desc": "Display Sundays in red as weekly days off in the calendar."
+					"name": "Sunday off"
 				},
 				"monday": {
-					"name": "Monday off",
-					"desc": "Display Mondays in red as weekly days off in the calendar."
+					"name": "Monday off"
 				},
 				"tuesday": {
-					"name": "Tuesday off",
-					"desc": "Display Tuesdays in red as weekly days off in the calendar."
+					"name": "Tuesday off"
 				},
 				"wednesday": {
-					"name": "Wednesday off",
-					"desc": "Display Wednesdays in red as weekly days off in the calendar."
+					"name": "Wednesday off"
 				},
 				"thursday": {
-					"name": "Thursday off",
-					"desc": "Display Thursdays in red as weekly days off in the calendar."
+					"name": "Thursday off"
 				},
 				"friday": {
-					"name": "Friday off",
-					"desc": "Display Fridays in red as weekly days off in the calendar."
+					"name": "Friday off"
 				}
 			}
 		},
 		"events": {
 			"official": {
-				"name": "Show Official Iranian Events"
+				"name": "Show official Iranian events"
 			},
 			"historical": {
-				"name": "Show Historical Events"
+				"name": "Show historical events"
 			},
 			"ancient": {
-				"name": "Show Ancient Iranian Events"
+				"name": "Show ancient Iranian events"
 			},
 			"global": {
-				"name": "Show Global Events"
+				"name": "Show global events"
 			},
 			"shia": {
-				"name": "Show Shia Events"
+				"name": "Show Shia events"
 			},
 			"sunni": {
-				"name": "Show Sunni Events"
+				"name": "Show Sunni events"
 			},
 			"custom": {
-				"name": "Show Custom Events"
+				"name": "Show custom events"
 			},
 			"vault": {
-				"addBtn": "Add Custom Events",
-				"empty": "No event repository notes registered yet.",
+				"addBtn": "Add event repository",
+				"empty": "No event repositories.",
 				"edit": "Edit repository",
 				"delete": "Remove repository",
 				"notePathLabel": "Repository note",

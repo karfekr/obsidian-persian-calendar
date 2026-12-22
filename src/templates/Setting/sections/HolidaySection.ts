@@ -14,7 +14,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.saturday.name"),
-					desc: t("setting.holidays.weekendDays.saturday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.saturday",
@@ -22,7 +21,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.sunday.name"),
-					desc: t("setting.holidays.weekendDays.sunday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.sunday",
@@ -30,7 +28,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.monday.name"),
-					desc: t("setting.holidays.weekendDays.monday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.monday",
@@ -38,7 +35,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.tuesday.name"),
-					desc: t("setting.holidays.weekendDays.tuesday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.tuesday",
@@ -46,7 +42,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.wednesday.name"),
-					desc: t("setting.holidays.weekendDays.wednesday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.wednesday",
@@ -54,7 +49,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.thursday.name"),
-					desc: t("setting.holidays.weekendDays.thursday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.thursday",
@@ -62,7 +56,6 @@ export function getHolidaySettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.holidays.weekendDays.friday.name"),
-					desc: t("setting.holidays.weekendDays.friday.desc"),
 					control: {
 						type: "toggle",
 						key: "weekendDays.friday",

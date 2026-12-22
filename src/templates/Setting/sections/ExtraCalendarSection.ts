@@ -25,7 +25,6 @@ export function getExtraCalendarSettings(
 	if (primaryCalendar !== "jalali") {
 		items.push({
 			name: t("setting.extraCalendars.showJalali.name"),
-			desc: t("setting.extraCalendars.showJalali.desc"),
 			control: { type: "toggle", key: "showJalaliDates" },
 		});
 	}
@@ -33,7 +32,7 @@ export function getExtraCalendarSettings(
 	if (primaryCalendar !== "gregorian") {
 		items.push({
 			name: t("setting.extraCalendars.showGregorian.name"),
-			desc: t("setting.extraCalendars.showGregorian.desc"),
+			desc: t("setting.narrowSidebar"),
 			control: { type: "toggle", key: "showGeorgianDates" },
 		});
 	}
@@ -41,7 +40,7 @@ export function getExtraCalendarSettings(
 	if (primaryCalendar !== "hijri") {
 		items.push({
 			name: t("setting.extraCalendars.showHijri.name"),
-			desc: t("setting.extraCalendars.showHijri.desc"),
+			desc: t("setting.narrowSidebar"),
 			control: { type: "toggle", key: "showHijriDates" },
 		});
 	}

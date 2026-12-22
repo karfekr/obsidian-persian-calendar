@@ -14,65 +14,17 @@
 }
 
 .persian-calendar-banner {
-	display: block;
-	width: 100%;
-	margin-bottom: 20px;
-}
-
-.persian-calendar-banner .setting-item-info {
-	display: none;
-}
-
-.persian-calendar-banner .setting-item-control {
-	display: block;
-	width: 100%;
+	margin-block-end: var(--size-4-3);
+	padding: var(--size-4-3) var(--size-4-4);
+	text-align: center;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
 }
 
 .persian-calendar-banner-title {
-	margin-bottom: 10px;
+	margin-block-end: var(--size-4-2);
 	font-weight: 600;
-}
-
-.persian-calendar-banner-content {
-	position: relative;
-	overflow: hidden;
-
-	width: 100%;
-	text-align: center;
-
-	padding: 16px 20px;
-
-	background: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 10px;
-}
-
-.persian-calendar-banner-content::after {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: -100%;
-	width: 50%;
-	height: 100%;
-
-	background: linear-gradient(90deg, transparent, var(--background-modifier-hover), transparent);
-
-	animation: persian-calendar-banner-shimmer 4s ease-in-out infinite;
-	pointer-events: none;
-}
-
-@keyframes persian-calendar-banner-shimmer {
-	0% {
-		left: -100%;
-	}
-
-	83% {
-		left: 150%;
-	}
-
-	100% {
-		left: 150%;
-	}
 }
 
 .persian-calendar-event-repositories,

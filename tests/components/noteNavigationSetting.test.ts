@@ -15,7 +15,7 @@ describe("in-note navigation setting", () => {
 		);
 		if (!toggle || !("control" in toggle)) throw new Error("Note navigation toggle is missing");
 		expect(typeof toggle.name).toBe("string");
-		expect(typeof toggle.desc).toBe("string");
+		expect(toggle.desc).toBeUndefined();
 		expect(toggle.control?.type).toBe("toggle");
 	});
 
