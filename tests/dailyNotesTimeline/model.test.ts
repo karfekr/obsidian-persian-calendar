@@ -1,5 +1,9 @@
 import type { ListItemCache } from "obsidian";
-import { filterListMarkdown, newestFirst } from "src/templates/DailyNotesTimeline/model";
+import {
+	filterListMarkdown,
+	newestFirst,
+	weekdayName,
+} from "src/templates/DailyNotesTimeline/model";
 import { describe, expect, it } from "vitest";
 
 function item(line: number, parent: number, task?: string, end = line): ListItemCache {
@@ -14,6 +18,14 @@ function item(line: number, parent: number, task?: string, end = line): ListItem
 }
 
 describe("daily notes timeline", () => {
+	it("names the weekday of a note date in both languages", () => {
+		expect(weekdayName({ jy: 1405, jm: 1, jd: 1 }, "fa")).toBe("شنبه");
+		expect(weekdayName({ jy: 1405, jm: 1, jd: 1 }, "en")).toBe("Saturday");
+		expect(weekdayName({ jy: 1405, jm: 10, jd: 1 }, "fa")).toBe("سه‌شنبه");
+		expect(weekdayName({ jy: 1404, jm: 12, jd: 29 }, "en")).toBe("Friday");
+		expect(weekdayName({ jy: 1403, jm: 12, jd: 30 }, "fa")).toBe("پنج‌شنبه");
+	});
+
 	it("sorts dates newest first across Jalali year, month, and day boundaries", () => {
 		const lastYear = { jy: 1404, jm: 12, jd: 29 };
 		const firstDay = { jy: 1405, jm: 1, jd: 1 };

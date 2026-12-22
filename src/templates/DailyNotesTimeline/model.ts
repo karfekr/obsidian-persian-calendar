@@ -1,5 +1,7 @@
 import type { ListItemCache } from "obsidian";
-import type { TJalali } from "src/types";
+import { WEEKDAYS_NAME } from "src/constants";
+import type { TJalali, TLocale } from "src/types";
+import { getWeekdayTehran, jalaliToCalendarDate } from "src/utils/dateUtils";
 
 export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts"] as const;
 export type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
@@ -7,6 +9,12 @@ type ListFilter = Extract<TimelineFilter, "tasks" | "lists">;
 
 export function newestFirst(a: TJalali, b: TJalali): number {
 	return b.jy - a.jy || b.jm - a.jm || b.jd - a.jd;
+}
+
+/** The weekday name of a daily note's date, Saturday first as in WEEKDAYS_NAME. */
+export function weekdayName({ jy, jm, jd }: TJalali, locale: TLocale): string {
+	const fromSaturday = (getWeekdayTehran(jalaliToCalendarDate(jy, jm, jd)) + 1) % 7;
+	return WEEKDAYS_NAME[locale][fromSaturday + 1] ?? "";
 }
 
 export function matchesFilter(item: ListItemCache, filter: ListFilter): boolean {

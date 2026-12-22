@@ -96,6 +96,11 @@
 	min-inline-size: 0;
 }
 
+.persian-calendar-timeline__note-weekday {
+	flex-shrink: 0;
+	color: var(--text-muted);
+}
+
 .persian-calendar-timeline__note-date {
 	flex-shrink: 0;
 	max-inline-size: 100%;

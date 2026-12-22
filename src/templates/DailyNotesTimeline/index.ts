@@ -10,7 +10,13 @@ import { extractCalloutMarkdown } from "./callouts";
 import type { DateFilter } from "./dateRange";
 import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
 import type { TimelineFilter } from "./model";
-import { filterListMarkdown, matchesFilter, newestFirst, TIMELINE_FILTERS } from "./model";
+import {
+	filterListMarkdown,
+	matchesFilter,
+	newestFirst,
+	TIMELINE_FILTERS,
+	weekdayName,
+} from "./model";
 
 export const DAILY_NOTES_TIMELINE_VIEW = "persian-calendar-daily-notes-timeline";
 
@@ -254,6 +260,10 @@ export default class DailyNotesTimeline extends ItemView {
 			attr: { dir: "auto" },
 		});
 		const locale = getLocal();
+		title.createSpan({
+			cls: "persian-calendar-timeline__note-weekday",
+			text: weekdayName(date, locale),
+		});
 		const dateText = `${date.jd} ${jalaliMonthName(date.jm, locale)} ${date.jy}`;
 		title.createSpan({
 			cls: "persian-calendar-timeline__note-date",
