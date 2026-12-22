@@ -179,8 +179,8 @@
 	grid-area: next;
 }
 .persian-calendar .persian-calendar__profiles {
-	margin: 10px auto;
-	inline-size: 90%;
+	margin: 2px auto;
+	inline-size: 98%;
 	min-inline-size: 0;
 	max-inline-size: 100%;
 	text-overflow: ellipsis;
