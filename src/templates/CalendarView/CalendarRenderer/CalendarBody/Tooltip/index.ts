@@ -5,23 +5,25 @@ import type { TCalendarEvent } from "src/utils/eventUtils";
 type TTouchMouseEvent = MouseEvent | TouchEvent;
 
 export default class Tooltip {
-	private tooltipWrapperSelector = ".persian-calendar--tooltip-wrapper";
 	private tooltipSelector = ".persian-calendar__tooltip";
 	private offsetX = 10;
 	private offsetY = 10;
 	private visibleTooltip: HTMLElement | null = null;
-	private readonly wrappers = new Set<HTMLElement>();
+	private readonly wrappers = new Map<Document, HTMLElement>();
 	private activeDismissCleanup: (() => void) | null = null;
 
-	private getOrCreateTooltip(doc: Document, local: TLocale): HTMLElement {
-		let wrapper = doc.querySelector<HTMLElement>(this.tooltipWrapperSelector);
+	private getOrCreateTooltip(doc: Document, local: TLocale): HTMLElement | null {
+		let wrapper = this.wrappers.get(doc);
 
 		if (!wrapper) {
-			wrapper = doc.body.createDiv({
-				cls: "persian-calendar persian-calendar--tooltip-wrapper",
-			});
+			// Keep a wrapper per calendar instance so multiple embedded calendars do not share hover state.
+			wrapper =
+				doc.body?.createDiv({
+					cls: "persian-calendar persian-calendar--tooltip-wrapper",
+				}) ?? doc.querySelector<HTMLElement>(".persian-calendar--tooltip-wrapper");
+			if (!wrapper) return null;
+			this.wrappers.set(doc, wrapper);
 		}
-		this.wrappers.add(wrapper);
 
 		const dir = local === "fa" ? "rtl" : "ltr";
 		wrapper.setAttribute("dir", dir);
@@ -107,7 +109,7 @@ export default class Tooltip {
 		let y: number | undefined;
 		let isTouch = false;
 
-		if (e instanceof MouseEvent) {
+		if ("pageX" in e) {
 			x = e.pageX;
 			y = e.pageY;
 		} else if (e.type === "touchstart") {
@@ -121,6 +123,7 @@ export default class Tooltip {
 		if (x === undefined || y === undefined) return;
 
 		const tooltip = this.getOrCreateTooltip(doc, local);
+		if (!tooltip) return;
 
 		tooltip.replaceChildren();
 
@@ -192,8 +195,8 @@ export default class Tooltip {
 
 	public destroy(): void {
 		this.hideTooltip();
-		for (const wrapper of this.wrappers) {
-			wrapper.remove();
+		for (const wrapper of this.wrappers.values()) {
+			wrapper.remove?.();
 		}
 		this.wrappers.clear();
 	}

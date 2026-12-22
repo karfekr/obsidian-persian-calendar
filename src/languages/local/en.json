@@ -1,4 +1,16 @@
 {
+	"embeddedCalendar": {
+		"title": "Invalid calendar configuration.",
+		"yaml": "Invalid YAML.",
+		"mapping": "Expected a mapping of properties.",
+		"boolean": "{property} must be true or false.",
+		"unknown": "Unknown property {property}.",
+		"primaryCalendar": "primaryCalendar must be jalali, gregorian or hijri.",
+		"weekendDays": "weekendDays must be a list of weekday names.",
+		"profile": "profile must be a name or id:… reference.",
+		"missingProfile": "Profile «{property}» was not found.",
+		"date": "date must be a valid Jalali date (YYYY-MM-DD)."
+	},
 	"profiles": {
 		"localFailed": "Local profile selection is unavailable. The default will be used on restart.",
 		"folderFailed": "Could not create the note folder.",

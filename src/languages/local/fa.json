@@ -1,4 +1,16 @@
 {
+	"embeddedCalendar": {
+		"title": "تنظیمات تقویم نامعتبر است.",
+		"yaml": "ساختار YAML نامعتبر است.",
+		"mapping": "ویژگی‌ها باید به‌صورت کلید و مقدار باشند.",
+		"boolean": "مقدار {property} باید true یا false باشد.",
+		"unknown": "ویژگی {property} ناشناخته است.",
+		"primaryCalendar": "مقدار primaryCalendar باید jalali، gregorian یا hijri باشد.",
+		"weekendDays": "مقدار weekendDays باید فهرستی از نام روزهای هفته باشد.",
+		"profile": "مقدار profile باید نام یا شناسه با پیشوند id: باشد.",
+		"missingProfile": "پروفایل «{property}» یافت نشد.",
+		"date": "مقدار date باید تاریخ شمسی معتبر (YYYY-MM-DD) باشد."
+	},
 	"profiles": {
 		"localFailed": "انتخاب محلی پروفایل در دسترس نیست. پس از راه‌اندازی مجدد از پروفایل پیش‌فرض استفاده می‌شود.",
 		"folderFailed": "ساخت پوشهٔ یادداشت ممکن نشد.",

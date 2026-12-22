@@ -8,31 +8,20 @@ import { dateToJalali, jalaliMonthName, todayTehran } from "src/utils/dateUtils"
 import { resolveCalendarDirection, resolvePrimaryCalendar } from "src/utils/calendarLayout";
 import { toFaNumber } from "src/utils/formatters";
 
+import type { CalendarDisplayOptions } from "..";
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
 
 export default class CalendarHeaderRender {
 	constructor(
 		private readonly calendarState: CalendarState,
-		private readonly notesService: NoteService,
 		private readonly setting: TSetting,
 		private readonly navigation: CalendarNavigation,
 		private readonly openTimeline?: () => Promise<void>,
+		private readonly options: CalendarDisplayOptions = {},
 	) {}
 
-	public render(containerEl: HTMLElement) {
-		const notes = this.notesService.current;
-		if (notes.all.length > 1) {
-			const selector = containerEl.createEl("select", {
-				cls: "dropdown persian-calendar__profiles",
-				attr: { "aria-label": t("profiles.switch"), dir: "auto" },
-			});
-			for (const service of notes.all)
-				if (service.profile)
-					selector.createEl("option", { text: service.profile.name }).value = service.profile.id;
-			selector.value = notes.profile?.id ?? "";
-			selector.addEventListener("change", () => notes.plugin.selectProfile(selector.value));
-		}
+	public render(containerEl: HTMLElement, notes: NoteService) {
 		const headerEl = containerEl.createDiv({
 			cls: "persian-calendar__header",
 		});
@@ -43,6 +32,18 @@ export default class CalendarHeaderRender {
 		const headerTopEl = headerEl.createDiv({
 			cls: "persian-calendar__header-top",
 		});
+
+		if (!this.options.embedded && notes.all.length > 1) {
+			const selector = headerTopEl.createEl("select", {
+				cls: "dropdown persian-calendar__profiles",
+				attr: { "aria-label": t("profiles.switch"), dir: "auto" },
+			});
+			for (const service of notes.all)
+				if (service.profile)
+					selector.createEl("option", { text: service.profile.name }).value = service.profile.id;
+			selector.value = notes.profile?.id ?? "";
+			selector.addEventListener("change", () => notes.plugin.selectProfile(selector.value));
+		}
 
 		const additionalCalendarStateEl = headerTopEl.createDiv({
 			cls: "persian-calendar__additional-calendar-state",
@@ -79,7 +80,7 @@ export default class CalendarHeaderRender {
 		const displayedMonth = jYearState * 12 + jMonthState;
 		const currentMonth = today.jy * 12 + today.jm;
 		const actions = headerTopEl.createDiv({ cls: "persian-calendar__header-actions" });
-		if (displayedMonth === currentMonth) {
+		if (this.options.showNavigation !== false && displayedMonth === currentMonth) {
 			const todayButton = actions.createEl("button", {
 				cls: "persian-calendar__today-note",
 				text: t("noteNavigation.daily.current"),
@@ -89,7 +90,7 @@ export default class CalendarHeaderRender {
 			todayButton.addEventListener("click", () => {
 				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd);
 			});
-		} else {
+		} else if (this.options.showNavigation !== false) {
 			const currentButton = actions.createEl("button", {
 				cls: "persian-calendar__go-current",
 				type: "button",
@@ -123,13 +124,15 @@ export default class CalendarHeaderRender {
 		const previousEl = stateControlEl.createDiv({
 			cls: "persian-calendar__nav-previous",
 		});
-		this.createNavArrow(previousEl, `chevrons-${backSide}`, () => {
-			this.navigation.changeYear("prev");
-		});
+		if (this.options.showNavigation !== false) {
+			this.createNavArrow(previousEl, `chevrons-${backSide}`, () => {
+				this.navigation.changeYear("prev");
+			});
 
-		this.createNavArrow(previousEl, `chevron-${backSide}`, () => {
-			this.navigation.changeMonth("prev");
-		});
+			this.createNavArrow(previousEl, `chevron-${backSide}`, () => {
+				this.navigation.changeMonth("prev");
+			});
+		}
 
 		const jalaliStateEl = stateControlEl.createDiv({
 			cls: "persian-calendar__jalali-state",
@@ -201,13 +204,15 @@ export default class CalendarHeaderRender {
 		const nextEl = stateControlEl.createDiv({
 			cls: "persian-calendar__nav-next",
 		});
-		this.createNavArrow(nextEl, `chevron-${forwardSide}`, () => {
-			this.navigation.changeMonth("next");
-		});
+		if (this.options.showNavigation !== false) {
+			this.createNavArrow(nextEl, `chevron-${forwardSide}`, () => {
+				this.navigation.changeMonth("next");
+			});
 
-		this.createNavArrow(nextEl, `chevrons-${forwardSide}`, () => {
-			this.navigation.changeYear("next");
-		});
+			this.createNavArrow(nextEl, `chevrons-${forwardSide}`, () => {
+				this.navigation.changeYear("next");
+			});
+		}
 	}
 
 	private createNavArrow(containerEl: HTMLElement, icon: string, onClick: () => void) {

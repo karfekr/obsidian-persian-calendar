@@ -15,6 +15,7 @@ import {
 import { dateToEvents } from "src/utils/eventUtils";
 import { toFaNumber } from "src/utils/formatters";
 
+import type { CalendarDisplayOptions } from "..";
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
 import GridService from "./GridService";
@@ -29,11 +30,11 @@ export default class CalendarBodyRender {
 
 	constructor(
 		private readonly calendarState: CalendarState,
-		private readonly notesService: NoteService,
 		private readonly setting: TSetting,
 		private readonly onRefresh: () => Promise<void> | void,
 		private readonly navigation: CalendarNavigation,
 		private readonly getCustomEvents?: () => TCustomEvent[],
+		private readonly options: CalendarDisplayOptions = {},
 	) {
 		this.tooltip = new Tooltip();
 		this.gridService = new GridService(calendarState, setting, getCustomEvents);
@@ -48,7 +49,7 @@ export default class CalendarBodyRender {
 		this.tooltip.destroy();
 	}
 
-	public renderContent(contentEl: HTMLElement, _local: TLocale = "fa") {
+	public renderContent(contentEl: HTMLElement, notes: NoteService) {
 		contentEl.replaceChildren();
 		const { jYearState, jMonthState } = this.calendarState.getJState();
 		const jalaliDate = { jy: jYearState, jm: jMonthState };
@@ -61,22 +62,26 @@ export default class CalendarBodyRender {
 		const gridBody = contentEl.createDiv({
 			cls: "persian-calendar__grid-body",
 		});
-		this.renderWeekNumbers(gridBody, jalaliDate);
-		this.renderDaysGrid(gridBody, jalaliDate);
+		const weeksCount = this.calendarState.getWeeksCountForMonth(jYearState, jMonthState);
+		gridBody.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
+		if (this.options.showWeekNumbers !== false) this.renderWeekNumbers(gridBody, jalaliDate, notes);
+		this.renderDaysGrid(gridBody, jalaliDate, notes);
 	}
 
 	private renderGridHeader(headerEl: HTMLElement) {
-		const refreshEl = headerEl.createDiv({
-			cls: "persian-calendar__refresh",
-		});
+		if (this.options.showWeekNumbers !== false) {
+			const refreshEl = headerEl.createDiv({
+				cls: "persian-calendar__refresh",
+			});
 
-		setIcon(refreshEl, "refresh-ccw");
+			setIcon(refreshEl, "refresh-ccw");
 
-		refreshEl.addEventListener("click", (e) => {
-			e.stopPropagation();
-			void this.onRefresh();
-			Notice(t("notice.success.refreshView"), getDirection());
-		});
+			refreshEl.addEventListener("click", (e) => {
+				e.stopPropagation();
+				void this.onRefresh();
+				Notice(t("notice.success.refreshView"), getDirection());
+			});
+		}
 
 		const weekdaysHeader = headerEl.createDiv({
 			cls: "persian-calendar__weekday--container",
@@ -94,8 +99,11 @@ export default class CalendarBodyRender {
 		}
 	}
 
-	public renderSeasonalNotesRow(containerEl: HTMLElement, local: TLocale = "fa") {
-		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
+	public renderSeasonalNotesRow(
+		containerEl: HTMLElement,
+		notes: NoteService,
+		local: TLocale = "fa",
+	) {
 		const seasonsRow = containerEl.createDiv({
 			cls: "persian-calendar__seasons-row",
 		});
@@ -155,8 +163,11 @@ export default class CalendarBodyRender {
 		}
 	}
 
-	private renderWeekNumbers(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
-		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
+	private renderWeekNumbers(
+		containerEl: HTMLElement,
+		jalaliDate: { jy: number; jm: number },
+		notes: NoteService,
+	) {
 		containerEl.querySelector(".persian-calendar__week-numbers")?.remove();
 
 		const weekNumbersEl = containerEl.createDiv({
@@ -164,9 +175,6 @@ export default class CalendarBodyRender {
 		});
 
 		const { jy, jm } = jalaliDate;
-
-		const weeksCount = this.calendarState.getWeeksCountForMonth(jy, jm);
-		containerEl.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
 
 		const weekNumbers = this.calendarState.getWeekNumbersForMonth(
 			jy,
@@ -219,11 +227,14 @@ export default class CalendarBodyRender {
 		}
 	}
 
-	private renderDaysGrid(containerEl: HTMLElement, jalaliDate: { jy: number; jm: number }) {
+	private renderDaysGrid(
+		containerEl: HTMLElement,
+		jalaliDate: { jy: number; jm: number },
+		notes: NoteService,
+	) {
 		this.tooltip.hideTooltip();
 		const { jy, jm } = jalaliDate;
 
-		const notes = this.setting.profiles ? this.notesService.current : this.notesService;
 		const daysWithNotesArray = notes.getDaysWithNotes(jy, jm);
 		const daysWithNotes = new Set(daysWithNotesArray);
 
@@ -365,6 +376,8 @@ export default class CalendarBodyRender {
 				this.tooltip.hideTooltip();
 				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
+				if (this.options.showNavigation === false) return;
+
 				if (!cell.isInCurrentMonth && cell.jd > 15) {
 					this.navigation.changeMonth("prev");
 					return;
@@ -404,7 +417,11 @@ export default class CalendarBodyRender {
 				);
 			});
 
-			if (cell.isInCurrentMonth) {
+			if (
+				cell.isInCurrentMonth &&
+				this.options.showTooltips !== false &&
+				this.options.showEvents !== false
+			) {
 				attachTooltipListeners(dayEl, cell.date);
 			}
 		}

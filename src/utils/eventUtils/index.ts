@@ -153,16 +153,21 @@ export function dateToEvents(date: CalendarDate, option?: TEventQueryOption): TC
 // (CalendarDate) => (is holiday?)true|false
 export function checkHoliday(
 	date: CalendarDate,
-	option?: { hijriBase?: THijriBase; customEvents?: TCustomEvent[]; showCustomEvents?: boolean },
+	option?: {
+		hijriBase?: THijriBase;
+		customEvents?: TCustomEvent[];
+		showCustomEvents?: boolean;
+		showEvents?: Partial<TShowEvents>;
+	},
 ): boolean {
 	const showEvents: TShowEvents = {
-		showIROfficialEvents: true,
-		showIRHistoricalEvents: true,
-		showIRAncientEvents: true,
-		showShiaEvents: true,
-		showSunniEvents: true,
-		showGlobalEvents: true,
-		showCustomEvents: option?.showCustomEvents ?? true,
+		showIROfficialEvents: option?.showEvents?.showIROfficialEvents ?? true,
+		showIRHistoricalEvents: option?.showEvents?.showIRHistoricalEvents ?? true,
+		showIRAncientEvents: option?.showEvents?.showIRAncientEvents ?? true,
+		showShiaEvents: option?.showEvents?.showShiaEvents ?? true,
+		showSunniEvents: option?.showEvents?.showSunniEvents ?? true,
+		showGlobalEvents: option?.showEvents?.showGlobalEvents ?? true,
+		showCustomEvents: option?.showCustomEvents ?? option?.showEvents?.showCustomEvents ?? true,
 	};
 
 	const events = dateToEvents(date, {

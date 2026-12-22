@@ -34,6 +34,7 @@ import {
 } from "./services/profiles";
 import type { Profile } from "./types";
 import CalendarView from "./templates/CalendarView";
+import EmbeddedCalendar from "./templates/EmbeddedCalendar";
 import DailyNotesTimeline, { DAILY_NOTES_TIMELINE_VIEW } from "./templates/DailyNotesTimeline";
 import CalendarSettingTab from "./templates/Setting";
 import type { TCustomEvent, TSetting } from "./types";
@@ -57,6 +58,7 @@ export default class PersianCalendarPlugin extends Plugin {
 	vaultEventService!: VaultEventService;
 	versionChecker!: VersionChecker;
 
+	private readonly embeddedCalendars = new Set<EmbeddedCalendar>();
 	private apiService!: ApiService;
 	private cleanupDatePickerInjector?: () => void;
 	private hasShownPlaceholderDeprecationModalThisSession = false;
@@ -147,6 +149,10 @@ export default class PersianCalendarPlugin extends Plugin {
 			]),
 		);
 
+		this.registerMarkdownCodeBlockProcessor("persianCalendar", (source, el, ctx) => {
+			ctx.addChild(new EmbeddedCalendar(el, this, source));
+		});
+
 		// Register live expressions (Reading View + Live Preview)
 		this.registerMarkdownPostProcessor((element, context) => {
 			this.liveExpression.handlePostProcess(element, context);
@@ -181,7 +187,13 @@ export default class PersianCalendarPlugin extends Plugin {
 		return this.vaultEventService.getEvents();
 	}
 
+	registerEmbeddedCalendar(calendar: EmbeddedCalendar): () => void {
+		this.embeddedCalendars.add(calendar);
+		return () => this.embeddedCalendars.delete(calendar);
+	}
+
 	public refreshCalendarViews(keepMonth = false): void {
+		for (const calendar of this.embeddedCalendars) calendar.requestRefresh();
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
 		for (const leaf of leaves) {
 			if (leaf.view instanceof CalendarView) {
@@ -353,6 +365,7 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	refreshViews() {
+		for (const calendar of this.embeddedCalendars) calendar.requestRefresh();
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
 		leaves.forEach((leaf) => {
 			if (leaf.view instanceof CalendarView) {
@@ -377,6 +390,8 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.eventManager?.destroy();
 		this.periodicLinks?.stop();
 		this.noteService?.stop();
+		for (const calendar of this.embeddedCalendars) calendar.unload();
+		this.embeddedCalendars.clear();
 		this.liveExpression?.destroy();
 		this.noteNavigation?.destroy();
 		for (const type of ["persian-calendar", DAILY_NOTES_TIMELINE_VIEW]) {

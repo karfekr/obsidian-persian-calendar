@@ -129,6 +129,7 @@
 }
 
 .persian-calendar__weekday--container {
+	grid-column: 2;
 	align-items: center;
 	color: var(--persian-calendar-color-base-2);
 	display: grid;
@@ -288,4 +289,20 @@
 		animation: none;
 		display: none;
 	}
+}
+
+.persian-calendar__calendar--embedded {
+	height: auto;
+	max-width: none;
+	overflow: visible;
+}
+
+.persian-calendar__calendar--weekless .persian-calendar__grid-header,
+.persian-calendar__calendar--weekless .persian-calendar__grid-body {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.persian-calendar__calendar--weekless .persian-calendar__weekday--container,
+.persian-calendar__calendar--weekless .persian-calendar__days {
+	grid-column: 1;
 }

@@ -265,13 +265,16 @@ describe("seasonal note context menu", () => {
 		};
 		const renderer = new CalendarBodyRender(
 			{ getJState: () => ({ jYearState: 1403, jMonthState: 1 }) } as never,
-			notesService as never,
 			DEFAULT_SETTING,
 			() => {},
 			{} as never,
 		);
 
-		renderer.renderSeasonalNotesRow({ createDiv: () => seasonsRow } as never, "en");
+		renderer.renderSeasonalNotesRow(
+			{ createDiv: () => seasonsRow } as never,
+			notesService as never,
+			"en",
+		);
 		handlers.get("0:contextmenu")?.({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as never);
 		expect(menuItems.every((item) => item.icon !== "trash")).toBe(true);
 

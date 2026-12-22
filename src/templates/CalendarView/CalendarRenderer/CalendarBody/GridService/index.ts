@@ -141,6 +141,7 @@ export default class GridService {
 						hijriBase: this.setting.hijriBase,
 						customEvents: this.getCustomEvents?.(),
 						showCustomEvents: this.setting.showCustomEvents,
+						showEvents: this.setting,
 					})
 				) {
 					isHolidayInIran = true;

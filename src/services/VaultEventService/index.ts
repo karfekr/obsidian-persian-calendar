@@ -15,8 +15,8 @@ export default class VaultEventService {
 
 	constructor(private readonly plugin: PersianCalendarPlugin) {}
 
-	public getEvents(): TCustomEvent[] {
-		return this.plugin.setting.showCustomEvents ? this.cachedEvents : [];
+	public getEvents(showCustomEvents = this.plugin.setting.showCustomEvents): TCustomEvent[] {
+		return showCustomEvents ? this.cachedEvents : [];
 	}
 
 	public isRelevantFile(filePath: string): boolean {

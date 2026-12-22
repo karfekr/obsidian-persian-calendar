@@ -30,7 +30,7 @@ Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](htt
 
 ## <a name="guid"></a><a name="guide-to-the-essential-features"></a> Feature guide
 
-[Calendar](#other) · [Paths and naming](#dynamic_path) · [Quick date links](#quick_reference) · [Automatic links](#auto_links)<br />
+[Calendar](#other) · [Embedded calendar](#embedded_calendar) · [Paths and naming](#dynamic_path) · [Quick date links](#quick_reference) · [Automatic links](#auto_links)<br />
 [Placeholders](#placeholders) · [Live expressions](#live_expressions) · [Custom events](#custom_events)<br />
 [Date picker](#date-picker) · [Persian font](#persian-font) · [API](#api)
 
@@ -43,6 +43,72 @@ The Persian calendar adjusts to the sidebar width.
 <img src="Instructions/responsive.webp" width="720" loading="lazy" alt="The calendar adjusts as the Obsidian sidebar narrows and widens" />
 
 </div>
+
+### <a name="embedded_calendar"></a> Embedded calendar in notes
+
+Add a `persianCalendar` code block to a note to embed an interactive calendar in Reading View and Live Preview. An empty block uses the current global settings and active profile:
+
+<div dir="ltr">
+
+````markdown
+```persianCalendar
+
+```
+````
+
+</div>
+
+Configure a block with YAML properties. They apply only to that block and do not change global settings or the sidebar:
+
+<div dir="ltr">
+
+````markdown
+```persianCalendar
+profile: Work
+date: "1405-05-01"
+primaryCalendar: jalali
+showHolidays: true
+showSeasonalNotes: false
+showJalaliDates: true
+showGregorianDates: true
+showHijriDates: false
+weekendDays: [thursday, friday]
+showTooltips: true
+showEvents: true
+showWeekNumbers: false
+showNavigation: false
+showIROfficialEvents: false
+showGlobalEvents: false
+showCustomEvents: true
+```
+````
+
+</div>
+
+| Property                 | Value                          | Description                                               |
+| ------------------------ | ------------------------------ | --------------------------------------------------------- |
+| `showTooltips`           | `true` / `false`               | Show event tooltips on hover or touch.                    |
+| `showEvents`             | `true` / `false`               | Show events in tooltips; `false` hides event tooltips.    |
+| `showHolidays`           | `true` / `false`               | Highlight holidays.                                       |
+| `showSeasonalNotes`      | `true` / `false`               | Show the seasonal notes row.                              |
+| `showJalaliDates`        | `true` / `false`               | Show Jalali dates as secondary numbers.                   |
+| `showGregorianDates`     | `true` / `false`               | Show Gregorian dates as secondary numbers.                |
+| `showHijriDates`         | `true` / `false`               | Show Lunar Hijri dates as secondary numbers.              |
+| `primaryCalendar`        | `jalali`, `gregorian`, `hijri` | Calendar used for the large day number.                   |
+| `weekendDays`            | list of weekday names          | Days marked as weekend, for example `[thursday, friday]`. |
+| `showWeekNumbers`        | `true` / `false`               | Show week numbers and the refresh control.                |
+| `showNavigation`         | `true` / `false`               | Show month/year navigation and Today controls.            |
+| `showIROfficialEvents`   | `true` / `false`               | Include official Iranian events.                          |
+| `showIRHistoricalEvents` | `true` / `false`               | Include Iranian historical events.                        |
+| `showIRAncientEvents`    | `true` / `false`               | Include ancient Iranian events.                           |
+| `showShiaEvents`         | `true` / `false`               | Include Shia events.                                      |
+| `showSunniEvents`        | `true` / `false`               | Include Sunni events.                                     |
+| `showGlobalEvents`       | `true` / `false`               | Include international events.                             |
+| `showCustomEvents`       | `true` / `false`               | Include events from your custom event notes.              |
+| `profile`                | profile name or `id:stable-id` | Profile used for note indicators and note actions.        |
+| `date`                   | `"YYYY-MM-DD"` Jalali date     | Initial month shown when the note opens. Quote the date.  |
+
+Every property is optional; omitted properties inherit the current settings or defaults. Use `id:` for profiles you may rename. An invalid property or unknown profile shows a short inline error in the note. Each block keeps its own month navigation and tooltip state.
 
 ### <a name="dynamic_path"></a> Dynamic paths and naming
 

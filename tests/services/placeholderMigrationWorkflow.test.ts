@@ -283,6 +283,7 @@ vi.mock("obsidian", async (importOriginal) => {
 		registerView() {}
 		registerEditorSuggest() {}
 		registerMarkdownPostProcessor() {}
+		registerMarkdownCodeBlockProcessor() {}
 		registerEditorExtension() {}
 		addSettingTab() {}
 		addCommand() {}

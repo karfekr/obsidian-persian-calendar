@@ -389,7 +389,7 @@ describe("CalendarView active periodic selection highlighting", () => {
 		expect(openDailySpy).toHaveBeenCalledExactlyOnceWith(today.jy, today.jm, today.jd);
 
 		// Navigating to another month hides Today button and shows go-current
-		view["calendarNavigation"].changeMonth("prev");
+		containerEl.querySelector(".persian-calendar__nav-previous")!.children[1].click();
 		expect(containerEl.querySelectorAll(".persian-calendar__today-note")).toHaveLength(0);
 		const goCurrentBtns = containerEl.querySelectorAll(".persian-calendar__go-current");
 		expect(goCurrentBtns).toHaveLength(1);
@@ -721,6 +721,7 @@ it("marks only the selected profile's notes", async () => {
 	});
 	plugin.selectProfile = select;
 	const selector = containerEl.querySelector(".persian-calendar__profiles")!;
+	expect(selector.parent).toBe(containerEl.querySelector(".persian-calendar__header-top"));
 	Object.assign(selector, { value: "work" });
 	selector.listeners.change[0]();
 	expect(select).toHaveBeenCalledWith("work");

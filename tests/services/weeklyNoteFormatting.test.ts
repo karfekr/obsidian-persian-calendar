@@ -215,12 +215,11 @@ it.each(
 	} as unknown as HTMLElement;
 	const renderer = new CalendarBodyRender(
 		state,
-		plugin.noteService,
 		plugin.setting,
 		() => {},
 		{} as CalendarNavigation,
 	);
-	renderer["renderWeekNumbers"](node, { jy: 1404, jm: 1 });
+	renderer["renderWeekNumbers"](node, { jy: 1404, jm: 1 }, plugin.noteService);
 	const expected = {
 		fa: [
 			["۱", "۲"],

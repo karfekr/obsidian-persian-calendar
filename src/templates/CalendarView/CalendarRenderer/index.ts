@@ -7,6 +7,14 @@ import CalendarHeaderRender from "./CalendarHeader";
 import CalendarNavigation from "./CalendarNavigation";
 import { safeRender } from "./renderErrorBoundary";
 
+export type CalendarDisplayOptions = {
+	embedded?: boolean;
+	showTooltips?: boolean;
+	showEvents?: boolean;
+	showWeekNumbers?: boolean;
+	showNavigation?: boolean;
+};
+
 export default class CalendarRenderer {
 	private readonly headerRenderer: CalendarHeaderRender;
 	private readonly bodyRenderer: CalendarBodyRender;
@@ -15,10 +23,11 @@ export default class CalendarRenderer {
 	constructor(
 		private readonly containerEl: HTMLElement,
 		private readonly calendarState: CalendarState,
-		private readonly notesService: NoteService,
+		private readonly resolveNotes: () => NoteService | undefined,
 		private readonly setting: TSetting,
 		private readonly getCustomEvents?: () => TCustomEvent[],
 		openTimeline?: () => Promise<void>,
+		private readonly options: CalendarDisplayOptions = {},
 	) {
 		this.navigation = new CalendarNavigation(this.calendarState, () => {
 			this.render();
@@ -26,21 +35,21 @@ export default class CalendarRenderer {
 
 		this.headerRenderer = new CalendarHeaderRender(
 			this.calendarState,
-			this.notesService,
 			this.setting,
 			this.navigation,
 			openTimeline,
+			this.options,
 		);
 
 		this.bodyRenderer = new CalendarBodyRender(
 			this.calendarState,
-			this.notesService,
 			this.setting,
 			() => {
 				this.render();
 			},
 			this.navigation,
 			this.getCustomEvents,
+			this.options,
 		);
 	}
 
@@ -52,20 +61,32 @@ export default class CalendarRenderer {
 		this.bodyRenderer.destroy();
 	}
 
+	public goToToday() {
+		return this.navigation.goToToday();
+	}
+
 	public render() {
+		const notes = this.resolveNotes();
+		this.hideTooltip();
 		this.containerEl.replaceChildren();
+		if (!notes) return;
 		const containerEl = this.containerEl.createDiv({
-			cls: "persian-calendar persian-calendar__calendar",
+			cls: [
+				"persian-calendar",
+				"persian-calendar__calendar",
+				...(this.options.embedded ? ["persian-calendar__calendar--embedded"] : []),
+				...(this.options.showWeekNumbers === false ? ["persian-calendar__calendar--weekless"] : []),
+			],
 			attr: { dir: resolveCalendarDirection(this.setting) },
 		});
 
 		safeRender(containerEl, "header", () => {
-			this.headerRenderer.render(containerEl);
+			this.headerRenderer.render(containerEl, notes);
 		});
 
 		if (this.setting.showSeasonalNotes) {
 			safeRender(containerEl, "seasonalNotes", () => {
-				this.bodyRenderer.renderSeasonalNotesRow(containerEl, this.setting.language);
+				this.bodyRenderer.renderSeasonalNotesRow(containerEl, notes, this.setting.language);
 			});
 		}
 
@@ -74,7 +95,7 @@ export default class CalendarRenderer {
 				cls: "persian-calendar__content",
 			});
 
-			this.bodyRenderer.renderContent(contentDiv, this.setting.language);
+			this.bodyRenderer.renderContent(contentDiv, notes);
 		});
 	}
 }

@@ -7,7 +7,6 @@ import type { TJalali, TSetting } from "src/types";
 import { dateToJalali, getWeekStartCalculator, todayTehran } from "src/utils/dateUtils";
 
 import CalendarRenderer from "./CalendarRenderer";
-import CalendarNavigation from "./CalendarRenderer/CalendarNavigation";
 import type { TActiveSeason, TActiveWeek } from "./CalendarState";
 import CalendarState from "./CalendarState";
 
@@ -16,7 +15,6 @@ export default class CalendarView extends View {
 	lastCheckedDate: TJalali = dateToJalali(todayTehran());
 	plugin: PersianCalendarPlugin;
 	setting: TSetting;
-	private calendarNavigation: CalendarNavigation;
 	private calendarState: CalendarState;
 	private notesService: NoteService;
 	private calendarRenderer: CalendarRenderer;
@@ -31,14 +29,10 @@ export default class CalendarView extends View {
 		this.calendarRenderer = new CalendarRenderer(
 			this.containerEl,
 			this.calendarState,
-			this.notesService,
+			() => this.notesService.current,
 			this.setting,
 			() => this.plugin.getAllCustomEvents(),
 			() => this.plugin.openDailyNotesTimeline(),
-		);
-		this.calendarNavigation = new CalendarNavigation(
-			this.calendarState,
-			this.calendarRenderer.render.bind(this.calendarRenderer),
 		);
 	}
 
@@ -104,7 +98,7 @@ export default class CalendarView extends View {
 	}
 
 	public async goToToday() {
-		await this.calendarNavigation.goToToday();
+		await this.calendarRenderer.goToToday();
 	}
 
 	public refreshCalendar(keepMonth = false) {

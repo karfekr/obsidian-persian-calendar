@@ -32,7 +32,7 @@
 
 ## <a name="guid"></a><a name="راهنمای-امکانات-اساسی-این-افزونه"></a> راهنمای امکانات
 
-[تقویم](#other) · [مسیر و نام‌گذاری](#dynamic_path) · [ارجاع سریع](#quick_reference) · [پیوند خودکار](#auto_links)<br />
+[تقویم](#other) · [تقویم جاسازی‌شده](#embedded_calendar) · [مسیر و نام‌گذاری](#dynamic_path) · [ارجاع سریع](#quick_reference) · [پیوند خودکار](#auto_links)<br />
 [عبارت‌های معنادار](#placeholders) · [عبارت‌های زنده](#live_expressions) · [مناسبت‌های سفارشی](#custom_events)<br />
 [انتخاب تاریخ](#date-picker) · [فونت فارسی](#persian-font) · [رابط برنامه‌نویسی](#api)
 
@@ -45,6 +45,76 @@
 <img src="Instructions/responsive.webp" width="720" loading="lazy" alt="نمای تقویم با کم و زیاد شدن عرض نوار کناری تغییر می‌کند" />
 
 </div>
+
+### <a name="embedded_calendar"></a> تقویم جاسازی‌شده در یادداشت
+
+برای جاسازی تقویم تعاملی در نمای خواندن و پیش‌نمایش زنده، یک بلوک کد <code dir="ltr">persianCalendar</code> در یادداشت اضافه کنید. بلوک خالی از تنظیمات جهانی و پروفایل فعال استفاده می‌کند:
+
+<div dir="ltr">
+
+````markdown
+```persianCalendar
+
+```
+````
+
+</div>
+
+تنظیم‌های هر بلوک را با ویژگی‌های YAML بنویسید. این تنظیم‌ها فقط روی همان بلوک اثر دارند و تنظیمات جهانی یا نوار کناری را تغییر نمی‌دهند:
+
+<div dir="ltr">
+
+````markdown
+```persianCalendar
+profile: Work
+date: "1405-05-01"
+primaryCalendar: jalali
+showHolidays: true
+showSeasonalNotes: false
+showJalaliDates: true
+showGregorianDates: true
+showHijriDates: false
+weekendDays: [thursday, friday]
+showTooltips: true
+showEvents: true
+showWeekNumbers: false
+showNavigation: false
+showIROfficialEvents: false
+showGlobalEvents: false
+showCustomEvents: true
+```
+````
+
+</div>
+
+<div align="center">
+
+| ویژگی                                         | مقدار                                                                                         | توضیح                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| <code dir="ltr">showTooltips</code>           | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش راهنمای مناسبت‌ها با نگه‌داشتن نشانگر یا لمس.                                             |
+| <code dir="ltr">showEvents</code>             | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌ها در راهنما؛ مقدار <code dir="ltr">false</code> راهنمای مناسبت‌ها را پنهان می‌کند. |
+| <code dir="ltr">showHolidays</code>           | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | برجسته‌سازی تعطیلات.                                                                            |
+| <code dir="ltr">showSeasonalNotes</code>      | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش ردیف یادداشت‌های فصلی.                                                                   |
+| <code dir="ltr">showJalaliDates</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش تاریخ شمسی به‌عنوان عدد کوچک کنار روز.                                                   |
+| <code dir="ltr">showGregorianDates</code>     | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش تاریخ میلادی به‌عنوان عدد کوچک کنار روز.                                                  |
+| <code dir="ltr">showHijriDates</code>         | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش تاریخ هجری قمری به‌عنوان عدد کوچک کنار روز.                                              |
+| <code dir="ltr">primaryCalendar</code>        | <code dir="ltr">jalali</code>، <code dir="ltr">gregorian</code>، <code dir="ltr">hijri</code> | تقویمی که عدد بزرگ روز را نمایش می‌دهد.                                                        |
+| <code dir="ltr">weekendDays</code>            | فهرست نام روزهای هفته                                                                         | روزهای تعطیل هفتگی، مثل <code dir="ltr">[thursday, friday]</code>.                            |
+| <code dir="ltr">showWeekNumbers</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش شمارهٔ هفته‌ها و دکمهٔ تازه‌سازی.                                                           |
+| <code dir="ltr">showNavigation</code>         | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش پیمایش ماه و سال و دکمه‌های امروز.                                                       |
+| <code dir="ltr">showIROfficialEvents</code>   | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های رسمی ایران.                                                                   |
+| <code dir="ltr">showIRHistoricalEvents</code> | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های تاریخی ایران.                                                                 |
+| <code dir="ltr">showIRAncientEvents</code>    | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های ایران باستان.                                                                 |
+| <code dir="ltr">showShiaEvents</code>         | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های شیعه.                                                                         |
+| <code dir="ltr">showSunniEvents</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های سنی.                                                                          |
+| <code dir="ltr">showGlobalEvents</code>       | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های جهانی.                                                                        |
+| <code dir="ltr">showCustomEvents</code>       | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های یادداشت‌های سفارشی شما.                                                        |
+| <code dir="ltr">profile</code>                | نام پروفایل یا <code dir="ltr">id:شناسه</code>                                                | پروفایل نشانگرهای یادداشت و باز کردن یا ساخت یادداشت‌ها.                                       |
+| <code dir="ltr">date</code>                   | تاریخ شمسی <code dir="ltr">"YYYY-MM-DD"</code>                                                | ماه اولیهٔ نمایش‌داده‌شده هنگام باز شدن یادداشت. تاریخ را داخل گیومه بنویسید.                    |
+
+</div>
+
+همهٔ ویژگی‌ها اختیاری‌اند و مقدارهای حذف‌شده از تنظیمات جهانی یا مقدارهای پیش‌فرض ارث می‌برند. برای پروفایل‌هایی که ممکن است نامشان تغییر کند از <code dir="ltr">id:</code> استفاده کنید. ویژگی نامعتبر یا پروفایل ناشناخته یک خطای کوتاه در همان یادداشت نمایش می‌دهد. هر بلوک پیمایش ماه و وضعیت راهنمای خودش را جدا نگه می‌دارد.
 
 ### <a name="dynamic_path"></a><a name="مسیردهی-و-نام-پویا"></a> مسیر و نام‌گذاری پویا
 
