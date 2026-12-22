@@ -2,28 +2,29 @@ import type { TFile, WorkspaceLeaf } from "obsidian";
 import { Component, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
-import type { TJalali, TSetting } from "src/types";
-import { jalaliMonthName, todayTehran } from "src/utils/dateUtils";
-import { toFaNumber } from "src/utils/formatters";
+import type { TJalali, TPeriodicNoteInfo, TSetting } from "src/types";
+import { todayTehran } from "src/utils/dateUtils";
 
 import { extractCalloutMarkdown } from "./callouts";
 import type { DateFilter } from "./dateRange";
 import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
 import type { TimelineFilter } from "./model";
 import {
+	compareTimelineNotes,
 	filterListMarkdown,
+	formatTimelineNoteHeader,
 	matchesFilter,
-	newestFirst,
+	periodicNoteTarget,
+	periodStartDate,
 	TIMELINE_FILTERS,
-	weekdayName,
 } from "./model";
 
 export const DAILY_NOTES_TIMELINE_VIEW = "persian-calendar-daily-notes-timeline";
 
 const PAGE_SIZE = 20;
 
-type DailyNote = { file: TFile; date: TJalali };
-type Results = { component: Component; notes: DailyNote[]; nextIndex: number };
+type TimelineNote = { file: TFile; info: TPeriodicNoteInfo; date: TJalali };
+type Results = { component: Component; notes: TimelineNote[]; nextIndex: number };
 
 export default class DailyNotesTimeline extends ItemView {
 	private filter: TimelineFilter = "all";
@@ -32,12 +33,11 @@ export default class DailyNotesTimeline extends ItemView {
 	private entriesEl!: HTMLElement;
 	private moreButton!: HTMLButtonElement;
 	private statusEl!: HTMLElement;
-	private dateLabel!: HTMLElement;
 	private dateSelect!: HTMLSelectElement;
 	private sortButton!: HTMLButtonElement;
 	private oldestFirst = false;
 	private results?: Results;
-	private notes: DailyNote[] = [];
+	private notes: TimelineNote[] = [];
 	private visibleLimit = PAGE_SIZE;
 	private selected?: string;
 
@@ -97,7 +97,6 @@ export default class DailyNotesTimeline extends ItemView {
 	private renderOptions(content: HTMLElement) {
 		const options = content.createDiv({ cls: "persian-calendar-timeline__options" });
 		const dateControl = options.createEl("label");
-		this.dateLabel = dateControl.createSpan();
 		this.dateSelect = dateControl.createEl("select", { cls: "dropdown" });
 		for (const value of DATE_FILTERS) {
 			this.dateSelect.createEl("option", { value });
@@ -131,8 +130,9 @@ export default class DailyNotesTimeline extends ItemView {
 			this.visibleLimit = PAGE_SIZE;
 			this.contentEl.scrollTop = 0;
 		}
-		this.dateLabel.setText((active ? active.name + " · " : "") + t("timeline.dates.label"));
-		this.notes = this.noteService.plugin.periodicLinks.dailyNotes();
+		this.notes = this.noteService.plugin.periodicLinks
+			.periodicNotes()
+			.map(({ file, info }) => ({ file, info, date: periodStartDate(info) }));
 		this.renderEntries();
 	}
 
@@ -170,10 +170,9 @@ export default class DailyNotesTimeline extends ItemView {
 				? null
 				: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
 
-		const direction = this.oldestFirst ? -1 : 1;
 		const notes = this.notes
 			.filter(({ date }) => !range || inDateRange(date, range))
-			.sort((a, b) => direction * newestFirst(a.date, b.date));
+			.sort((a, b) => compareTimelineNotes(a, b, this.oldestFirst));
 		if (notes.length === 0) {
 			this.statusEl.setText(t(this.notes.length === 0 ? "timeline.empty" : "timeline.emptyRange"));
 			return;
@@ -244,12 +243,17 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	private async renderNote(
-		{ file, date }: DailyNote,
+		{ file, info }: TimelineNote,
 		filter: TimelineFilter,
 		component: Component,
 		callouts?: string,
 	) {
-		const entry = this.entriesEl.createEl("article", { cls: "persian-calendar-timeline__note" });
+		const entry = this.entriesEl.createEl("article", {
+			cls:
+				info.type === "daily"
+					? "persian-calendar-timeline__note"
+					: ["persian-calendar-timeline__note", `persian-calendar-timeline__note--${info.type}`],
+		});
 		const title = entry.createEl("h2").createEl("button", {
 			cls: "persian-calendar-timeline__note-link",
 			type: "button",
@@ -259,22 +263,25 @@ export default class DailyNotesTimeline extends ItemView {
 			text: file.basename,
 			attr: { dir: "auto" },
 		});
-		const locale = getLocal();
-		title.createSpan({
-			cls: "persian-calendar-timeline__note-weekday",
-			text: weekdayName(date, locale),
-		});
-		const dateText = `${date.jd} ${jalaliMonthName(date.jm, locale)} ${date.jy}`;
-		title.createSpan({
-			cls: "persian-calendar-timeline__note-date",
-			text: locale === "fa" ? toFaNumber(dateText) : dateText,
-		});
+		const { weekday, date: dateText } = formatTimelineNoteHeader(info, getLocal());
+		if (weekday) {
+			title.createSpan({
+				cls: "persian-calendar-timeline__note-weekday",
+				text: weekday,
+			});
+		}
+		if (dateText) {
+			title.createSpan({
+				cls: "persian-calendar-timeline__note-date",
+				text: dateText,
+			});
+		}
 		const service = this.noteService.current;
 		title.addEventListener("click", () => {
 			if (
 				service.profile &&
 				(this.noteService.current !== service ||
-					service.getDailyNoteFile(date.jy, date.jm, date.jd) !== file)
+					service.getPeriodicNoteFile(periodicNoteTarget(info)) !== file)
 			)
 				return;
 			void this.app.workspace.getLeaf("tab").openFile(file, { active: true });

@@ -49,11 +49,11 @@
 		"seasonal": "Open Seasonal Note",
 		"yearly": "Open Yearly Note",
 		"openCalendar": "Open Persian Calendar",
-		"openDailyNotesTimeline": "Open daily notes timeline",
+		"openDailyNotesTimeline": "Open Timeline",
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
 	},
 	"timeline": {
-		"title": "Daily Notes Timeline",
+		"title": "Timeline",
 		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
 		"dateFilter": "Date range",
 		"dates": {
@@ -64,12 +64,12 @@
 		},
 		"sort": "Sort by date",
 		"order": { "newest": "Newest first", "oldest": "Oldest first" },
-		"emptyRange": "No daily notes in this date range.",
+		"emptyRange": "No periodic notes in this date range.",
 		"loading": "Loading callouts…",
-		"empty": "No daily notes match your configured folder and filename format.",
+		"empty": "No periodic notes match your configured folders and filename formats.",
 		"emptyFilters": {
-			"tasks": "No tasks in your daily notes.",
-			"lists": "No list items without checkboxes in your daily notes.",
+			"tasks": "No tasks in your periodic notes.",
+			"lists": "No list items without checkboxes in your periodic notes.",
 			"callouts": "No callouts in this date range."
 		},
 		"loadMore": "Load more notes",
@@ -163,7 +163,6 @@
 			},
 			"weekCalculation": {
 				"name": "Week calculation",
-				"desc": "Determines the week year and number in filenames (e.g. 1405-W01).",
 				"options": {
 					"firstDayOfYear": "First day of the Jalali year",
 					"firstWeekStart": "First full Jalali week",

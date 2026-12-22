@@ -92,6 +92,67 @@
 	background: var(--background-modifier-hover);
 }
 
+.persian-calendar-timeline__note--weekly {
+	--_header-mix: 14%;
+	--_header-hover-mix: 22%;
+}
+
+.persian-calendar-timeline__note--monthly {
+	--_header-mix: 20%;
+	--_header-hover-mix: 28%;
+}
+
+.persian-calendar-timeline__note--seasonal {
+	--_header-mix: 28%;
+	--_header-hover-mix: 36%;
+}
+
+.persian-calendar-timeline__note--yearly {
+	--_header-mix: 36%;
+	--_header-hover-mix: 44%;
+}
+
+.persian-calendar-timeline__note:is(
+		.persian-calendar-timeline__note--weekly,
+		.persian-calendar-timeline__note--monthly,
+		.persian-calendar-timeline__note--seasonal,
+		.persian-calendar-timeline__note--yearly
+	)
+	> h2
+	> .persian-calendar-timeline__note-link {
+	background: color-mix(
+		in srgb,
+		var(--interactive-accent) var(--_header-mix),
+		var(--background-secondary)
+	);
+	color: var(--text-normal);
+}
+
+.persian-calendar-timeline__note:is(
+		.persian-calendar-timeline__note--weekly,
+		.persian-calendar-timeline__note--monthly,
+		.persian-calendar-timeline__note--seasonal,
+		.persian-calendar-timeline__note--yearly
+	)
+	> h2
+	> .persian-calendar-timeline__note-link:hover {
+	background: color-mix(
+		in srgb,
+		var(--interactive-accent) var(--_header-hover-mix),
+		var(--background-secondary)
+	);
+}
+
+.persian-calendar-timeline__note:is(
+		.persian-calendar-timeline__note--weekly,
+		.persian-calendar-timeline__note--monthly,
+		.persian-calendar-timeline__note--seasonal,
+		.persian-calendar-timeline__note--yearly
+	)
+	.persian-calendar-timeline__note-date {
+	color: var(--text-normal);
+}
+
 .persian-calendar-timeline__note-filename {
 	min-inline-size: 0;
 }
