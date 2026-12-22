@@ -51,11 +51,10 @@ export default class NoteService {
 	private async openOrCreateNoteWithConfirm(options: {
 		filePath: string;
 		confirmTitle: string;
-		confirmMessage: string;
 		noteType?: TPeriodicNoteKind;
 		openMode?: TOpenNoteMode;
 	}) {
-		const { filePath, confirmTitle, confirmMessage, noteType, openMode = "current" } = options;
+		const { filePath, confirmTitle, noteType, openMode = "current" } = options;
 
 		const existing = this.app.vault.getAbstractFileByPath(filePath);
 		if (existing instanceof TFile) {
@@ -71,7 +70,8 @@ export default class NoteService {
 		if (this.plugin.setting.askForCreateNote) {
 			const confirmed = await createNoteModal(this.app, {
 				title: confirmTitle,
-				message: confirmMessage,
+				confirmText: t("modal.createNote.confirmBtn"),
+				message: "",
 			});
 
 			if (!confirmed) return;
@@ -268,14 +268,10 @@ export default class NoteService {
 		openMode: TOpenNoteMode = "current",
 	) {
 		const { filePath, dateString } = this.pathBuilder.buildDailyNotePath(jy, jm, jd);
-		const isFa = this.plugin.setting.language === "fa";
 
 		await this.openOrCreateNoteWithConfirm({
 			filePath,
-			confirmTitle: isFa ? "ایجاد روزنوشت جدید" : "Create New Daily Note",
-			confirmMessage: isFa
-				? `روزنوشت \u202A${dateString}\u202C ایجاد شود؟`
-				: `Create daily note for ${dateString}?`,
+			confirmTitle: t("modal.createNote.daily.title").replace("{date}", dateString),
 			noteType: "daily",
 			openMode,
 		});
@@ -290,14 +286,12 @@ export default class NoteService {
 			this.getWeeklyNoteFile(jy, weekNumber)?.path ??
 			this.pathBuilder.buildWeeklyNotePath(jy, weekNumber).filePath;
 		const weekLabel = String(weekNumber).padStart(2, "0");
-		const isFa = this.plugin.setting.language === "fa";
 
 		await this.openOrCreateNoteWithConfirm({
 			filePath,
-			confirmTitle: isFa ? "ایجاد هفته‌نوشت جدید" : "Create New Weekly Note",
-			confirmMessage: isFa
-				? `هفته‌نوشت هفته‌ی ${weekLabel}ام سال ${jy} ایجاد شود؟`
-				: `Create weekly note for week ${weekLabel} of ${jy}?`,
+			confirmTitle: t("modal.createNote.weekly.title")
+				.replace("{week}", weekLabel)
+				.replace("{year}", String(jy)),
 			noteType: "weekly",
 			openMode,
 		});
@@ -308,15 +302,17 @@ export default class NoteService {
 		jm: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const { filePath, jMonthName } = this.pathBuilder.buildMonthlyNotePath(jy, jm);
-		const isFa = this.plugin.setting.language === "fa";
+		const { filePath, jMonthName } = this.pathBuilder.buildMonthlyNotePath(
+			jy,
+			jm,
+			this.plugin.setting.language,
+		);
 
 		await this.openOrCreateNoteWithConfirm({
 			filePath,
-			confirmTitle: isFa ? "ایجاد ماه‌نوشت جدید" : "Create New Monthly Note",
-			confirmMessage: isFa
-				? `ماه‌نوشت ${jMonthName} ${jy} ایجاد شود؟`
-				: `Create monthly note for ${jMonthName} ${jy}?`,
+			confirmTitle: t("modal.createNote.monthly.title")
+				.replace("{month}", jMonthName)
+				.replace("{year}", String(jy)),
 			noteType: "monthly",
 			openMode,
 		});
@@ -327,15 +323,17 @@ export default class NoteService {
 		seasonNumber: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const { filePath, seasonName } = this.pathBuilder.buildSeasonalNotePath(jy, seasonNumber);
-		const isFa = this.plugin.setting.language === "fa";
+		const { filePath, seasonName } = this.pathBuilder.buildSeasonalNotePath(
+			jy,
+			seasonNumber,
+			this.plugin.setting.language,
+		);
 
 		await this.openOrCreateNoteWithConfirm({
 			filePath,
-			confirmTitle: isFa ? "ایجاد فصل‌نوشت جدید" : "Create New Seasonal Note",
-			confirmMessage: isFa
-				? `فصل‌نوشت ${seasonName} ${jy} ایجاد شود؟`
-				: `Create seasonal note for ${seasonName} ${jy}?`,
+			confirmTitle: t("modal.createNote.seasonal.title")
+				.replace("{season}", seasonName)
+				.replace("{year}", String(jy)),
 			noteType: "seasonal",
 			openMode,
 		});
@@ -343,12 +341,10 @@ export default class NoteService {
 
 	public async openOrCreateYearlyNote(jy: number, openMode: TOpenNoteMode = "current") {
 		const { filePath } = this.pathBuilder.buildYearlyNotePath(jy);
-		const isFa = this.plugin.setting.language === "fa";
 
 		await this.openOrCreateNoteWithConfirm({
 			filePath,
-			confirmTitle: isFa ? "ایجاد سال‌نوشت جدید" : "Create New Yearly Note",
-			confirmMessage: isFa ? `سال‌نوشت ${jy} ایجاد شود؟` : `Create yearly note for ${jy}?`,
+			confirmTitle: t("modal.createNote.yearly.title").replace("{year}", String(jy)),
 			noteType: "yearly",
 			openMode,
 		});

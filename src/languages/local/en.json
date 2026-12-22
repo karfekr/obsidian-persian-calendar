@@ -302,6 +302,24 @@
 			"cancelBtn": "Cancel",
 			"confirmBtn": "Confirm"
 		},
+		"createNote": {
+			"confirmBtn": "Create",
+			"daily": {
+				"title": "Create daily note \"{date}\"?"
+			},
+			"weekly": {
+				"title": "Create weekly note \"Week {week}, {year}\"?"
+			},
+			"monthly": {
+				"title": "Create monthly note \"{month} {year}\"?"
+			},
+			"seasonal": {
+				"title": "Create seasonal note \"{season} {year}\"?"
+			},
+			"yearly": {
+				"title": "Create yearly note \"Year {year}\"?"
+			}
+		},
 		"deleteDailyNote": {
 			"title": "Delete Daily Note",
 			"message": "Delete daily note for {date}?"

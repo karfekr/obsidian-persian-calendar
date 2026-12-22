@@ -300,6 +300,24 @@
 			"cancelBtn": "انصراف",
 			"confirmBtn": "تایید"
 		},
+		"createNote": {
+			"confirmBtn": "ایجاد",
+			"daily": {
+				"title": "روزنوشت «\u202A{date}\u202C» ایجاد شود؟"
+			},
+			"weekly": {
+				"title": "هفته‌نوشت «هفتهٔ {week} سال {year}» ایجاد شود؟"
+			},
+			"monthly": {
+				"title": "ماه‌نوشت «{month} {year}» ایجاد شود؟"
+			},
+			"seasonal": {
+				"title": "فصل‌نوشت «{season} {year}» ایجاد شود؟"
+			},
+			"yearly": {
+				"title": "سال‌نوشت «سال {year}» ایجاد شود؟"
+			}
+		},
 		"deleteDailyNote": {
 			"title": "حذف روزنوشت",
 			"message": "روزنوشت \u202A{date}\u202C حذف شود؟"

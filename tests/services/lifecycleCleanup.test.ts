@@ -11,7 +11,12 @@ import LiveExpression from "src/services/LiveExpression";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { openedModals } = vi.hoisted(() => ({
-	openedModals: [] as Array<{ close: () => void; onOpen: () => void; onClose: () => void }>,
+	openedModals: [] as Array<{
+		close: () => void;
+		onOpen: () => void;
+		onClose: () => void;
+		contentEl: { createEl: () => unknown };
+	}>,
 }));
 
 vi.mock("obsidian", async (importOriginal) => {
@@ -134,13 +139,19 @@ describe("Lifecycle ownership and cleanup hardening", () => {
 		expect(insertPersianDate).not.toHaveBeenCalled();
 	});
 
-	it("ConfirmModal resolves to false if dismissed directly via Escape/close()", async () => {
-		const promise = createNoteModal({} as App, { title: "Confirm", message: "Proceed?" });
-		expect(openedModals).toHaveLength(1);
+	it.each(["Proceed?", ""])(
+		"ConfirmModal renders the supplied text and resolves to false on close (%s)",
+		async (message) => {
+			const promise = createNoteModal({} as App, { title: "Confirm", message });
+			expect(openedModals).toHaveLength(1);
+			const modal = openedModals[0];
+			expect(modal.contentEl.createEl).toHaveBeenCalledWith("h2", { text: "Confirm" });
+			expect(modal.contentEl.createEl).toHaveBeenCalledTimes(message ? 2 : 1);
 
-		openedModals[0].close();
-		await expect(promise).resolves.toBe(false);
-	});
+			modal.close();
+			await expect(promise).resolves.toBe(false);
+		},
+	);
 
 	it("LiveExpression handles deferred workspace views without containerEl during construction", () => {
 		const win = Object.assign(new EventTarget(), {
