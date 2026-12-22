@@ -105,4 +105,6 @@
 
 .persian-calendar-timeline__note > .persian-calendar-timeline__preview {
 	padding: var(--size-4-2) var(--size-4-4);
+	/* Note text uses the text font chosen in Obsidian, like other notes do. */
+	font-family: var(--font-text);
 }
