@@ -4,7 +4,7 @@ import type { TJalali, TLocale, TNoteNavTarget, TPeriodicNoteInfo } from "src/ty
 import { getWeekdayTehran, jalaliMonthName, jalaliToCalendarDate } from "src/utils/dateUtils";
 import { toFaNumber } from "src/utils/formatters";
 
-export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts"] as const;
+export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts", "media"] as const;
 export type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
 type ListFilter = Extract<TimelineFilter, "tasks" | "lists">;
 

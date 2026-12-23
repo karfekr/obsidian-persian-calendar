@@ -62,7 +62,10 @@ export default class EventManager {
 			}),
 		);
 		this.plugin.registerEvent(
-			this.plugin.app.metadataCache.on("resolved", () => this.plugin.periodicLinks.cacheResolved()),
+			this.plugin.app.metadataCache.on("resolved", () => {
+				this.plugin.periodicLinks.cacheResolved();
+				this.plugin.refreshPendingTimelines?.();
+			}),
 		);
 	}
 
