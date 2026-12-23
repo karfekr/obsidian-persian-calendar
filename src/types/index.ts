@@ -1,3 +1,4 @@
+import type { TimelinePreferences } from "src/templates/DailyNotesTimeline/state";
 import type { CalendarDate } from "@internationalized/date";
 import type { EditorSuggestContext } from "obsidian";
 import type { TCustomEventColor } from "src/constants/customEventColors";
@@ -123,6 +124,7 @@ export type ProfileData = {
 export type TSetting = NoteStorage &
 	NoteNaming & {
 		profiles?: ProfileData;
+		timeline: TimelinePreferences;
 		lastSeenVersion?: string;
 		legacyPathPatternsMigrated?: boolean;
 		bracketedPathPatternsMigrated?: boolean;

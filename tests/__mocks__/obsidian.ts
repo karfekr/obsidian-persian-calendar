@@ -259,3 +259,14 @@ export function parseYaml(source: string): unknown {
 	if (index !== tokens.length) throw new Error("Invalid YAML");
 	return result;
 }
+
+export function getFrontMatterInfo(content: string) {
+	const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+	return {
+		exists: !!match,
+		frontmatter: match?.[1] ?? "",
+		from: match ? content.indexOf(match[1]) : 0,
+		to: match ? match[0].length - 3 : 0,
+		contentStart: match?.[0].length ?? 0,
+	};
+}

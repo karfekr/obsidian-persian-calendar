@@ -1,40 +1,6 @@
 import { extractCalloutMarkdown } from "src/templates/DailyNotesTimeline/callouts";
-import { getPresetRange, inDateRange } from "src/templates/DailyNotesTimeline/dateRange";
-import { gregorianToCalendarDate, jalaliToCalendarDate } from "src/utils/dateUtils";
+import { extractMediaMarkdown } from "src/templates/DailyNotesTimeline/media";
 import { describe, expect, it } from "vitest";
-
-describe("timeline date ranges", () => {
-	it("uses Jalali month and season boundaries", () => {
-		const today = jalaliToCalendarDate(1405, 6, 8);
-
-		const month = getPresetRange("month", today, "jalali-first-week-start");
-		expect(month).toEqual({
-			start: { jy: 1405, jm: 6, jd: 1 },
-			end: { jy: 1405, jm: 6, jd: 31 },
-		});
-		expect(inDateRange({ jy: 1405, jm: 6, jd: 1 }, month)).toBe(true);
-		expect(inDateRange({ jy: 1405, jm: 6, jd: 31 }, month)).toBe(true);
-		expect(inDateRange({ jy: 1405, jm: 5, jd: 31 }, month)).toBe(false);
-		expect(inDateRange({ jy: 1405, jm: 7, jd: 1 }, month)).toBe(false);
-		expect(getPresetRange("season", today, "jalali-first-week-start")).toEqual({
-			start: { jy: 1405, jm: 4, jd: 1 },
-			end: { jy: 1405, jm: 6, jd: 31 },
-		});
-	});
-
-	it("uses the configured week calculation across the Gregorian new year", () => {
-		const today = gregorianToCalendarDate(2026, 1, 1);
-		const firstDay = getPresetRange("week", today, "gregorian-first-day-of-year");
-		const firstWeekStart = getPresetRange("week", today, "gregorian-first-week-start");
-
-		expect(firstDay.start).toMatchObject({ gy: 2025, gm: 12, gd: 27 });
-		expect(firstDay.end).toMatchObject({ gy: 2026, gm: 1, gd: 2 });
-		expect(firstWeekStart.start).toMatchObject({ gy: 2025, gm: 12, gd: 27 });
-		expect(firstWeekStart.end).toMatchObject({ gy: 2026, gm: 1, gd: 2 });
-		expect(inDateRange({ jy: 1404, jm: 10, jd: 11 }, firstDay)).toBe(true);
-		expect(inDateRange({ jy: 1404, jm: 10, jd: 11 }, firstWeekStart)).toBe(true);
-	});
-});
 
 describe("timeline callouts", () => {
 	it("keeps built-in and custom types, including localized names with spaces", () => {
@@ -89,5 +55,60 @@ describe("timeline callouts", () => {
 		expect(extractCalloutMarkdown(source)).toBe(
 			"> [!project-status] Actual\n> ```md\n> [!tip] Inside example\n> ```",
 		);
+	});
+});
+
+describe("timeline media", () => {
+	it("extracts wiki-style and standard Markdown images, GIFs, videos, and audio exclusively", () => {
+		const note = [
+			"# Daily log",
+			"",
+			"Morning walk with ![[assets/sunrise.PNG|400]] and a quick clip:",
+			"![[recordings/walk.mp4#t=5]]",
+			"- Voice memo: ![[voice-note.m4a]]",
+			"> Animation: ![[memes/laugh.gif|200]]",
+			"",
+			"Standard Markdown media:",
+			'![Cover](images/cover.webp "Cover")',
+			"![](<media/my clip (1).webm>)",
+			"![Podcast](https://cdn.example.com/audio/episode.mp3?token=abc#t=30)",
+			"![Loop](https://example.com/loop.GIF)",
+		].join("\r\n");
+
+		expect(extractMediaMarkdown(note)).toBe(
+			[
+				"![[assets/sunrise.PNG|400]]",
+				"![[recordings/walk.mp4#t=5]]",
+				"![[voice-note.m4a]]",
+				"![[memes/laugh.gif|200]]",
+				'![Cover](images/cover.webp "Cover")',
+				"![](<media/my clip (1).webm>)",
+				"![Podcast](https://cdn.example.com/audio/episode.mp3?token=abc#t=30)",
+				"![Loop](https://example.com/loop.GIF)",
+			].join("\n\n"),
+		);
+	});
+
+	it("excludes non-media embeds, plain links, escaped syntax, code, and HTML comments", () => {
+		const note = [
+			"Plain text and [[photo.png]] wiki link and [label](video.mp4) Markdown link.",
+			"![[Another Note]]",
+			"![[Notes/Subnote.md]]",
+			"![[Report.pdf]]",
+			"![Document](files/report.pdf)",
+			"\\![[escaped.png]] and \\![escaped](escaped.jpg)",
+			"Inline `![[inline.png]]` and ``![inline](inline.mp4)``.",
+			"<!-- ![[commented.png]] ![commented](commented.gif) -->",
+			"```md",
+			"![[fenced.png]]",
+			"![fenced](fenced.mp3)",
+			"```",
+			"> ~~~",
+			"> ![[quoted-fence.webm]]",
+			"> ~~~",
+			"Actual media: ![diagram](img(2).svg)",
+		].join("\n");
+
+		expect(extractMediaMarkdown(note)).toBe("![diagram](img(2).svg)");
 	});
 });

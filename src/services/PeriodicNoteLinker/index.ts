@@ -227,6 +227,22 @@ export default class PeriodicNoteLinker {
 		}
 		return result;
 	}
+	periodicNotes(): { file: TFile; info: TPeriodicNoteInfo }[] {
+		this.ensureIndex();
+		const active = this.plugin.noteService.current;
+		const result: { file: TFile; info: TPeriodicNoteInfo }[] = [];
+		for (const [file, { info, service }] of this.periods) {
+			if (service !== active) continue;
+			if (
+				info.type === "weekly" &&
+				service.getWeeklyNoteFile(info.weekYear, info.weekNumber) !== file
+			) {
+				continue;
+			}
+			result.push({ file, info });
+		}
+		return result;
+	}
 	private childrenByFirstDay(): Map<number, TFile[]> {
 		if (this.byFirstDay) return this.byFirstDay;
 		const days = new Map<number, TFile[]>();

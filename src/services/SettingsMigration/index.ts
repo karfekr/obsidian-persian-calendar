@@ -1,3 +1,4 @@
+import { normalizeTimelinePreferences } from "src/templates/DailyNotesTimeline/state";
 import { DEFAULT_SETTING } from "src/constants/setting";
 import { t } from "src/languages";
 import { validateProfiles } from "../profiles";
@@ -154,6 +155,7 @@ export function applySettingsMigrations(rawStoredData: RawStoredSettings | null)
 	let result = {
 		...DEFAULT_SETTING,
 		...stored,
+		timeline: normalizeTimelinePreferences(stored.timeline),
 		...(typeof weekendDays === "object" ? { weekendDays } : {}),
 	};
 

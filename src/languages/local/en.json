@@ -50,7 +50,7 @@
 		"yearly": "Open Yearly Note",
 		"openCalendar": "Open Persian Calendar",
 		"openTasksDashboard": "Open tasks dashboard",
-		"openDailyNotesTimeline": "Open daily notes timeline",
+		"openDailyNotesTimeline": "Open Timeline",
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
 	},
 	"tasks": {
@@ -99,27 +99,47 @@
 		"readError": "Some tasks could not be loaded."
 	},
 	"timeline": {
-		"title": "Daily Notes Timeline",
-		"filters": { "all": "All", "tasks": "Tasks", "lists": "Lists", "callouts": "Callouts" },
-		"dateFilter": "Date range",
-		"dates": {
-			"all": "All dates",
-			"week": "This week",
-			"month": "This month",
-			"season": "This season"
+		"title": "Timeline",
+		"filters": {
+			"all": "All",
+			"tasks": "Tasks",
+			"lists": "Lists",
+			"callouts": "Callouts",
+			"media": "Media"
 		},
 		"sort": "Sort by date",
-		"order": { "newest": "Newest first", "oldest": "Oldest first" },
-		"emptyRange": "No daily notes in this date range.",
-		"loading": "Loading callouts…",
-		"empty": "No daily notes match your configured folder and filename format.",
-		"emptyFilters": {
-			"tasks": "No tasks in your daily notes.",
-			"lists": "No list items without checkboxes in your daily notes.",
-			"callouts": "No callouts in this date range."
+		"order": {
+			"newest": "Newest first",
+			"oldest": "Oldest first"
 		},
+		"loading": "Loading…",
 		"loadMore": "Load more notes",
-		"readError": "Couldn't preview this note."
+		"readError": "Couldn't preview this note.",
+		"filterTitle": "Filters",
+		"noteTypes": "Periodic note types",
+		"kinds": {
+			"daily": "Daily",
+			"weekly": "Weekly",
+			"monthly": "Monthly",
+			"seasonal": "Seasonal",
+			"yearly": "Yearly"
+		},
+		"customizeCategories": "Category customization",
+		"moveEarlier": "Move earlier",
+		"moveLater": "Move later",
+		"clearFilters": "Clear filters",
+		"cancel": "Cancel",
+		"apply": "Apply",
+		"saveError": "Couldn't save Timeline preferences. Try reopening the filters.",
+		"removeFilter": "Remove filter",
+		"emptySource": "No periodic notes found",
+		"noMatches": "No items found",
+		"error": "Couldn't load Timeline",
+		"retry": "Retry",
+		"noteShown": "{count} note shown",
+		"notesShown": "{count} notes shown",
+		"partialError": "Some notes couldn't be loaded.",
+		"pending": "Some notes are still being indexed."
 	},
 	"links": {
 		"github": "Plugin Documentation",
@@ -209,7 +229,6 @@
 			},
 			"weekCalculation": {
 				"name": "Week calculation",
-				"desc": "Determines the week year and number in filenames (e.g. 1405-W01).",
 				"options": {
 					"firstDayOfYear": "First day of the Jalali year",
 					"firstWeekStart": "First full Jalali week",

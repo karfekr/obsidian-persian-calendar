@@ -421,7 +421,7 @@ describe("CalendarView active periodic selection highlighting", () => {
 		await view.onClose();
 	});
 
-	it("opens the daily notes timeline from beside Today", async () => {
+	it("opens the timeline from beside Today", async () => {
 		const { view, containerEl, openDailyNotesTimeline } = createHarness();
 		await view.onOpen();
 
@@ -429,7 +429,7 @@ describe("CalendarView active periodic selection highlighting", () => {
 		const timeline = containerEl.querySelector(".persian-calendar__open-timeline");
 		expect(timeline?.parent).toBe(today?.parent);
 		expect(timeline?.textContent).toBe("");
-		expect(timeline?.attrs["aria-label"]).toBe("Open daily notes timeline");
+		expect(timeline?.attrs["aria-label"]).toBe("Open Timeline");
 		timeline?.click();
 		expect(openDailyNotesTimeline).toHaveBeenCalledOnce();
 

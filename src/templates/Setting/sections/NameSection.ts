@@ -31,7 +31,6 @@ export function getNameSettings(plugin: PersianCalendarPlugin): SettingDefinitio
 		},
 		{
 			name: t("setting.naming.weekCalculation.name"),
-			desc: t("setting.naming.weekCalculation.desc"),
 			control: {
 				type: "dropdown",
 				key: "weekCalculation",
