@@ -10,6 +10,7 @@
 @import "./sections/tooltip.css";
 @import "./sections/setting.css";
 @import "./sections/daily-notes-timeline.css";
+@import "./sections/tasks-dashboard.css";
 
 /* components */
 @import "./sections/social-links.css";

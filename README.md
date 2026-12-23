@@ -146,6 +146,18 @@ The same date tokens are available in folder paths for all five note types and i
 
 </div>
 
+### Tasks dashboard
+
+Run **Open tasks dashboard** from the command palette to see unchecked `- [ ]` items from daily notes in the active calendar profile. Switch profiles in the calendar to change the dashboard's scope.
+
+The dashboard recognizes standard [Tasks emoji dates](https://publish.obsidian.md/tasks/Getting+Started/Dates) (Gregorian ISO dates in Markdown) and displays them in Jalali:
+
+```markdown
+- [ ] Review pull request ⏳ 2027-03-20 📅 2027-03-21
+```
+
+Choose All open, Overdue (past due date), Today / ready (due today or scheduled for today or earlier), Upcoming, or No date. Overdue deadlines take precedence. Click the source note to edit or complete a task there. The dashboard is read-only: it neither requires Tasks nor changes the Markdown, and it excludes completed and custom checkbox statuses.
+
 ### Calendar profiles
 
 Under **Note Naming**, configure naming conventions shared by every profile. In **Profiles**, create or edit a profile to set its five note folders and optional templates. Enter `/` to use the vault root. Use the selector above the calendar to change the journal used for indicators, the timeline and note commands. The selection is local to this vault on this device. Use **Open in profile…** from a period’s context menu for a one-time choice. Navigation and smart links in an existing periodic note follow that note’s journal.

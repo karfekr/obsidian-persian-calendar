@@ -37,6 +37,7 @@ import CalendarView from "./templates/CalendarView";
 import EmbeddedCalendar from "./templates/EmbeddedCalendar";
 import DailyNotesTimeline, { DAILY_NOTES_TIMELINE_VIEW } from "./templates/DailyNotesTimeline";
 import CalendarSettingTab from "./templates/Setting";
+import TasksDashboard, { TASKS_DASHBOARD_VIEW } from "./templates/TasksDashboard";
 import type { TCustomEvent, TSetting } from "./types";
 import { dateToJalali, todayTehran } from "./utils/dateUtils";
 import { setDefaultEventAdapter } from "./utils/eventUtils/eventAdapter";
@@ -91,6 +92,7 @@ export default class PersianCalendarPlugin extends Plugin {
 			DAILY_NOTES_TIMELINE_VIEW,
 			(leaf) => new DailyNotesTimeline(leaf, this.noteService, this.setting),
 		);
+		this.registerView(TASKS_DASHBOARD_VIEW, (leaf) => new TasksDashboard(leaf, this.noteService));
 		const timelineRibbonIcon = this.addRibbonIcon("list-tree", t("timeline.title"), () => {
 			void this.openDailyNotesTimeline();
 		});
@@ -364,6 +366,23 @@ export default class PersianCalendarPlugin extends Plugin {
 		});
 	}
 
+	async openTasksDashboard(): Promise<void> {
+		const { workspace } = this.app;
+		const [existing] = workspace.getLeavesOfType(TASKS_DASHBOARD_VIEW);
+		if (existing) {
+			await workspace.revealLeaf(existing);
+			workspace.setActiveLeaf(existing, { focus: true });
+			return;
+		}
+		await workspace.getLeaf("tab").setViewState({ type: TASKS_DASHBOARD_VIEW, active: true });
+	}
+
+	refreshTasksDashboard() {
+		for (const { view } of this.app.workspace.getLeavesOfType(TASKS_DASHBOARD_VIEW)) {
+			if (view instanceof TasksDashboard) view.requestRefresh();
+		}
+	}
+
 	refreshViews() {
 		for (const calendar of this.embeddedCalendars) calendar.requestRefresh();
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
@@ -376,6 +395,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.noteNavigation?.refreshAll();
 	}
 	refreshTimeline() {
+		this.refreshTasksDashboard();
 		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
 			if (view instanceof DailyNotesTimeline) view.refresh();
 		}
@@ -394,7 +414,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.embeddedCalendars.clear();
 		this.liveExpression?.destroy();
 		this.noteNavigation?.destroy();
-		for (const type of ["persian-calendar", DAILY_NOTES_TIMELINE_VIEW]) {
+		for (const type of ["persian-calendar", DAILY_NOTES_TIMELINE_VIEW, TASKS_DASHBOARD_VIEW]) {
 			for (const leaf of this.app.workspace.getLeavesOfType(type)) leaf.detach();
 		}
 	}

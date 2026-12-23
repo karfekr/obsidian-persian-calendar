@@ -49,8 +49,27 @@
 		"seasonal": "Open Seasonal Note",
 		"yearly": "Open Yearly Note",
 		"openCalendar": "Open Persian Calendar",
+		"openTasksDashboard": "Open tasks dashboard",
 		"openDailyNotesTimeline": "Open daily notes timeline",
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
+	},
+	"tasks": {
+		"title": "Tasks dashboard",
+		"filtersLabel": "Task filters",
+		"filters": {
+			"all": "All open",
+			"overdue": "Overdue",
+			"today": "Today / ready",
+			"upcoming": "Upcoming",
+			"undated": "No date"
+		},
+		"scheduled": "Scheduled:",
+		"due": "Due:",
+		"openSource": "Open source note",
+		"empty": "No open tasks in this filter.",
+		"loading": "Loading tasks…",
+		"loadMore": "Load more tasks",
+		"readError": "Some tasks could not be loaded."
 	},
 	"timeline": {
 		"title": "Daily Notes Timeline",

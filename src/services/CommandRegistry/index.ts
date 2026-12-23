@@ -62,6 +62,11 @@ export default class CommandRegistry {
 			name: t("command.openDailyNotesTimeline"),
 			callback: () => this.plugin.openDailyNotesTimeline(),
 		});
+		this.register({
+			id: "open-tasks-dashboard",
+			name: t("command.openTasksDashboard"),
+			callback: () => this.plugin.openTasksDashboard(),
+		});
 		this.registerToggleInNoteNavigationCommand();
 	}
 
