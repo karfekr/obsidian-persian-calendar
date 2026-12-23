@@ -12,6 +12,7 @@ export function getPathSettings(
 			heading: t("setting.sections.paths"),
 			items: kinds.map((kind) => ({
 				name: t(`setting.paths.${kind}.name`),
+				desc: t(`setting.paths.${kind}.desc`),
 				render: (setting) => render(setting, `${kind}NotesPath`),
 			})),
 		},

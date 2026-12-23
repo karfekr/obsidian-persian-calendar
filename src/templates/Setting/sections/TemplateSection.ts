@@ -9,6 +9,7 @@ export function getTemplateSettings(): SettingDefinitionItem[] {
 			heading: t("setting.sections.templates"),
 			items: kinds.map((kind) => ({
 				name: t(`setting.templates.${kind}.name`),
+				desc: t(`setting.templates.${kind}.desc`),
 				control: {
 					type: "file" as const,
 					key: `${kind}TemplatePath`,

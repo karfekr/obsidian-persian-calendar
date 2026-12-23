@@ -1,6 +1,12 @@
 import { DEFAULT_SETTING } from "src/constants";
+import en from "src/languages/local/en.json";
+import fa from "src/languages/local/fa.json";
 import type PersianCalendarPlugin from "src/main";
 import { getGeneralSettings } from "src/templates/Setting/sections/GeneralSection";
+import { getHolidaySettings } from "src/templates/Setting/sections/HolidaySection";
+import { getNameSettings } from "src/templates/Setting/sections/NameSection";
+import { getPathSettings } from "src/templates/Setting/sections/PathSection";
+import { getTemplateSettings } from "src/templates/Setting/sections/TemplateSection";
 import { createSettingChangeHandler } from "src/templates/Setting/settingEffects";
 import { describe, expect, it, vi } from "vitest";
 
@@ -15,7 +21,7 @@ describe("in-note navigation setting", () => {
 		);
 		if (!toggle || !("control" in toggle)) throw new Error("Note navigation toggle is missing");
 		expect(typeof toggle.name).toBe("string");
-		expect(toggle.desc).toBeUndefined();
+		expect(typeof toggle.desc).toBe("string");
 		expect(toggle.control?.type).toBe("toggle");
 	});
 
@@ -42,5 +48,23 @@ describe("in-note navigation setting", () => {
 		await enable;
 
 		expect(savedValues).toEqual([false, true]);
+	});
+
+	it("provides matching bilingual descriptions across settings sections", () => {
+		const plugin = { setting: { ...DEFAULT_SETTING } } as unknown as PersianCalendarPlugin;
+		const groups = [
+			...getGeneralSettings(),
+			...getNameSettings(plugin),
+			...getPathSettings(() => {}),
+			...getTemplateSettings(),
+			...getHolidaySettings(),
+		];
+		const items = groups.flatMap((group) => ("items" in group ? (group.items ?? []) : []));
+		for (const item of items) {
+			if ("control" in item && item.control?.key === "language") continue;
+			const desc = "desc" in item ? item.desc : undefined;
+			expect(typeof desc === "string" && desc.length > 0).toBe(true);
+		}
+		expect(Object.keys(fa.setting).sort()).toEqual(Object.keys(en.setting).sort());
 	});
 });

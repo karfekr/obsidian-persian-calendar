@@ -19,6 +19,7 @@ export function getProfileSettings(
 	return [
 		{
 			name: t("profiles.title"),
+			desc: t("profiles.desc"),
 			render: (setting) => {
 				setting.addButton((b) =>
 					b

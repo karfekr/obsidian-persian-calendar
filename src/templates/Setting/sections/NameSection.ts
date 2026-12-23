@@ -31,6 +31,7 @@ export function getNameSettings(plugin: PersianCalendarPlugin): SettingDefinitio
 		},
 		{
 			name: t("setting.naming.weekCalculation.name"),
+			desc: t("setting.naming.weekCalculation.desc"),
 			control: {
 				type: "dropdown",
 				key: "weekCalculation",
@@ -49,6 +50,7 @@ export function getNameSettings(plugin: PersianCalendarPlugin): SettingDefinitio
 		},
 		{
 			name: t("setting.naming.monthly.name"),
+			desc: t("setting.naming.monthly.desc"),
 			control: {
 				type: "dropdown",
 				key: "monthlyNoteNaming",
@@ -61,6 +63,7 @@ export function getNameSettings(plugin: PersianCalendarPlugin): SettingDefinitio
 		},
 		{
 			name: t("setting.naming.yearly.name"),
+			desc: t("setting.naming.yearly.desc"),
 			control: {
 				type: "dropdown",
 				key: "yearlyNoteNaming",

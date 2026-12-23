@@ -20,18 +20,22 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 				},
 				{
 					name: t("setting.general.askBeforeCreate.name"),
+					desc: t("setting.general.askBeforeCreate.desc"),
 					control: { type: "toggle", key: "askForCreateNote" },
 				},
 				{
 					name: t("setting.general.askBeforeDelete.name"),
+					desc: t("setting.general.askBeforeDelete.desc"),
 					control: { type: "toggle", key: "askForDeleteNote" },
 				},
 				{
 					name: t("setting.general.openDailyOnStartup.name"),
+					desc: t("setting.general.openDailyOnStartup.desc"),
 					control: { type: "toggle", key: "openDailyNoteOnStartup" },
 				},
 				{
 					name: t("setting.general.showInNoteNavigation.name"),
+					desc: t("setting.general.showInNoteNavigation.desc"),
 					control: { type: "toggle", key: "showInNoteNavigation" },
 				},
 				{
