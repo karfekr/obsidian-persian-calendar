@@ -8,6 +8,7 @@ import { dateToJalali, jalaliMonthName, todayTehran } from "src/utils/dateUtils"
 import { resolveCalendarDirection, resolvePrimaryCalendar } from "src/utils/calendarLayout";
 import { toFaNumber } from "src/utils/formatters";
 
+import { bindMiddleClick } from "src/components/middleClick";
 import type { CalendarDisplayOptions } from "..";
 import type CalendarNavigation from "../CalendarNavigation";
 import { openNoteContextMenu } from "../noteContextMenu";
@@ -90,6 +91,9 @@ export default class CalendarHeaderRender {
 			todayButton.addEventListener("click", () => {
 				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd);
 			});
+			bindMiddleClick(todayButton, () => {
+				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd, "tab");
+			});
 		} else if (this.options.showNavigation !== false) {
 			const currentButton = actions.createEl("button", {
 				cls: "persian-calendar__go-current",
@@ -159,6 +163,9 @@ export default class CalendarHeaderRender {
 			e.stopPropagation();
 			void notes.openOrCreateYearlyNote(jYearState);
 		});
+		bindMiddleClick(yearEl, () => {
+			void notes.openOrCreateYearlyNote(jYearState, "tab");
+		});
 
 		yearEl.addEventListener("contextmenu", (e) => {
 			const file = notes.getYearlyNoteFile(jYearState);
@@ -181,6 +188,9 @@ export default class CalendarHeaderRender {
 		monthEl.addEventListener("click", (e) => {
 			e.stopPropagation();
 			void notes.openOrCreateMonthlyNote(jYearState, jMonthState);
+		});
+		bindMiddleClick(monthEl, () => {
+			void notes.openOrCreateMonthlyNote(jYearState, jMonthState, "tab");
 		});
 
 		monthEl.addEventListener("contextmenu", (e) => {

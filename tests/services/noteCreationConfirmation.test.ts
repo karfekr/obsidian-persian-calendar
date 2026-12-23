@@ -1,3 +1,4 @@
+import { setAdapter } from "persian-holidays";
 import type { App, TAbstractFile } from "obsidian";
 import type * as Obsidian from "obsidian";
 import { TFile } from "obsidian";
@@ -7,10 +8,13 @@ import type PersianCalendarPlugin from "src/main";
 import NoteService from "src/services/NoteService";
 import { profilePatch, profiles } from "src/services/profiles";
 import CalendarBodyRender from "src/templates/CalendarView/CalendarRenderer/CalendarBody";
+import CalendarHeaderRender from "src/templates/CalendarView/CalendarRenderer/CalendarHeader";
 import CalendarNavigation from "src/templates/CalendarView/CalendarRenderer/CalendarNavigation";
 import CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TSetting } from "src/types";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { dateToJalali, todayTehran } from "src/utils/dateUtils";
+import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const confirmModalMock = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const noticeMock = vi.fn<(...args: unknown[]) => void>();
@@ -27,7 +31,12 @@ vi.mock("obsidian", async (importOriginal) => {
 
 function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	const files = new Map<string, TAbstractFile>();
-	const openFile = vi.fn(async () => {});
+	const activeLeafOpenFile = vi.fn(async () => {});
+	const newTabOpenFile = vi.fn(async () => {});
+	const activeLeaf = { openFile: activeLeafOpenFile };
+	const tabLeaf = { openFile: newTabOpenFile };
+	const getLeaf = vi.fn(() => tabLeaf);
+	const setActiveLeaf = vi.fn();
 	const create = vi.fn(async (path: string) => {
 		const file = Object.assign(new TFile(), {
 			path,
@@ -46,10 +55,10 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 		},
 		workspace: {
 			getLeavesOfType: () => [],
-			getActiveViewOfType: () => null,
-			getMostRecentLeaf: () => ({ openFile }),
-			getLeaf: () => ({ openFile }),
-			setActiveLeaf: vi.fn(),
+			getActiveViewOfType: () => ({ leaf: activeLeaf }),
+			getMostRecentLeaf: () => activeLeaf,
+			getLeaf,
+			setActiveLeaf,
 		},
 	} as unknown as App;
 
@@ -77,7 +86,18 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	const noteService = new NoteService(app, plugin);
 	plugin.noteService = noteService;
 
-	return { app, files, openFile, create, setting, plugin, noteService };
+	return {
+		app,
+		files,
+		openFile: activeLeafOpenFile,
+		newTabOpenFile,
+		getLeaf,
+		setActiveLeaf,
+		create,
+		setting,
+		plugin,
+		noteService,
+	};
 }
 
 function createFakeContainer() {
@@ -123,6 +143,10 @@ function createFakeContainer() {
 	};
 	return make();
 }
+
+beforeAll(() => {
+	setAdapter(setDefaultEventAdapter());
+});
 
 afterEach(() => {
 	confirmModalMock.mockReset();
@@ -179,7 +203,7 @@ describe("periodic note creation confirmation", () => {
 			await invoke(h.noteService);
 			expect(confirmModalMock).toHaveBeenCalledTimes(2);
 			expect(h.create).toHaveBeenCalledWith(expectedPath, "");
-			expect(h.openFile).toHaveBeenCalledOnce();
+			expect(h.newTabOpenFile.mock.calls.length + h.openFile.mock.calls.length).toBe(1);
 		},
 	);
 
@@ -290,6 +314,187 @@ describe("periodic note creation confirmation", () => {
 		await h.noteService.openOrCreateSeasonalNote(1405, 3);
 		expect(confirmModalMock).not.toHaveBeenCalled();
 		expect(h.openFile).toHaveBeenCalledTimes(2);
+	});
+
+	it("opens existing and confirmed periodic notes in a new tab on middle-click across header and body", async () => {
+		type FakeEl = {
+			classes: string[];
+			text: string;
+			attrs: Record<string, string>;
+			listeners: Record<string, Array<(e?: unknown) => void>>;
+			children: FakeEl[];
+			createDiv: (opts?: {
+				cls?: string | string[];
+				text?: string;
+				attr?: Record<string, string>;
+			}) => FakeEl;
+			createSpan: (opts?: {
+				cls?: string | string[];
+				text?: string;
+				attr?: Record<string, string>;
+			}) => FakeEl;
+			createEl: (
+				tag: string,
+				opts?: { cls?: string | string[]; text?: string; attr?: Record<string, string> },
+			) => FakeEl;
+			addClass: (...cls: string[]) => void;
+			setAttribute: (k: string, v: string) => void;
+			setCssProps: () => void;
+			replaceChildren: () => void;
+			addEventListener: (name: string, fn: (e?: unknown) => void) => void;
+			emit: (name: string, payload?: unknown) => void;
+			querySelector: (selector: string) => FakeEl | null;
+			querySelectorAll: (selector: string) => FakeEl[];
+		};
+		const makeNode = (cls: string | string[] = [], text = ""): FakeEl => {
+			const node: FakeEl = {
+				classes: Array.isArray(cls) ? [...cls] : cls ? cls.split(/\s+/).filter(Boolean) : [],
+				text,
+				attrs: {},
+				listeners: {},
+				children: [],
+				createDiv(opts) {
+					return node.createEl("div", opts);
+				},
+				createSpan(opts) {
+					return node.createEl("span", opts);
+				},
+				createEl(_tag, opts) {
+					const child = makeNode(opts?.cls ?? [], opts?.text ?? "");
+					if (opts?.attr) Object.assign(child.attrs, opts.attr);
+					node.children.push(child);
+					return child;
+				},
+				addClass(...names) {
+					for (const name of names) {
+						for (const part of name.split(/\s+/).filter(Boolean)) node.classes.push(part);
+					}
+				},
+				setAttribute(k, v) {
+					node.attrs[k] = v;
+				},
+				setCssProps() {},
+				replaceChildren() {
+					node.children = [];
+				},
+				addEventListener(name, fn) {
+					(node.listeners[name] ??= []).push(fn);
+				},
+				emit(name, payload) {
+					for (const fn of node.listeners[name] ?? []) fn(payload);
+				},
+				querySelector(selector) {
+					return node.querySelectorAll(selector)[0] ?? null;
+				},
+				querySelectorAll(selector) {
+					const target = selector.replace(/^\./, "");
+					const out: FakeEl[] = [];
+					const visit = (cur: FakeEl) => {
+						for (const child of cur.children) {
+							if (child.classes.includes(target)) out.push(child);
+							visit(child);
+						}
+					};
+					visit(node);
+					return out;
+				},
+			};
+			return node;
+		};
+
+		const today = dateToJalali(todayTehran());
+		const h = createHarness({ language: "fa", askForCreateNote: true });
+		const [defaultProfile] = profiles(h.setting);
+		const work = {
+			id: "work",
+			name: "Work",
+			notes: {
+				...defaultProfile.notes,
+				dailyNotesPath: "Work/Daily",
+				weeklyNotesPath: "Work/Weekly",
+				monthlyNotesPath: "Work/Monthly",
+				seasonalNotesPath: "Work/Seasonal",
+				yearlyNotesPath: "Work/Yearly",
+			},
+		};
+		Object.assign(h.setting, profilePatch([defaultProfile, work]));
+		h.plugin.activeProfileId = "work";
+		const activeNotes = h.noteService.current;
+
+		// Pre-create today's daily note so we cover both existing and nonexistent-with-confirm flows
+		const existingTodayPath = activeNotes.pathFor({
+			mode: "daily",
+			jy: today.jy,
+			jm: today.jm,
+			jd: today.jd,
+		});
+		const existingTodayFile = Object.assign(new TFile(), { path: existingTodayPath });
+		h.files.set(existingTodayPath, existingTodayFile);
+
+		const state = new CalendarState({ jYear: today.jy, jMonth: today.jm });
+		const nav = new CalendarNavigation(state, vi.fn());
+		const header = new CalendarHeaderRender(state, h.setting, nav);
+		const body = new CalendarBodyRender(state, h.setting, vi.fn(), nav);
+
+		const root = makeNode();
+		header.render(root as unknown as HTMLElement, activeNotes);
+		body.renderSeasonalNotesRow(root as unknown as HTMLElement, activeNotes, "fa");
+		const content = root.createDiv();
+		body.renderContent(content as unknown as HTMLElement, activeNotes);
+
+		const middleClick = (el: FakeEl) => {
+			const down = { button: 1, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+			el.emit("mousedown", down);
+			expect(down.preventDefault).toHaveBeenCalledOnce();
+			expect(down.stopPropagation).toHaveBeenCalledOnce();
+			const aux = { button: 1, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+			el.emit("auxclick", aux);
+			expect(aux.preventDefault).toHaveBeenCalledOnce();
+			expect(aux.stopPropagation).toHaveBeenCalledOnce();
+		};
+
+		// 1. Existing Today button opens in new tab without confirmation or replacing active leaf
+		const todayBtn = root.querySelector(".persian-calendar__today-note")!;
+		middleClick(todayBtn);
+		await vi.waitFor(() => expect(h.newTabOpenFile).toHaveBeenCalledTimes(1));
+		expect(confirmModalMock).not.toHaveBeenCalled();
+		expect(h.getLeaf).toHaveBeenCalledWith("tab");
+		expect(h.newTabOpenFile).toHaveBeenLastCalledWith(existingTodayFile, { active: true });
+		expect(h.openFile).not.toHaveBeenCalled();
+
+		// 2. Nonexistent monthly note prompts confirmation; canceling does not create or open tab
+		const monthEl = root.querySelector(".persian-calendar__jmonth")!;
+		confirmModalMock.mockResolvedValueOnce(false);
+		middleClick(monthEl);
+		await vi.waitFor(() => expect(confirmModalMock).toHaveBeenCalledTimes(1));
+		expect(h.create).not.toHaveBeenCalled();
+		expect(h.newTabOpenFile).toHaveBeenCalledTimes(1);
+
+		// 3. Confirming nonexistent weekly, seasonal, yearly, and daily notes creates under active profile and opens in new tab
+		const weekEl = content.querySelector(".persian-calendar__week-number")!;
+		const seasonEl = root.querySelector(".persian-calendar__season")!;
+		const yearEl = root.querySelector(".persian-calendar__jyear")!;
+		const dayEl = content
+			.querySelectorAll(".persian-calendar__day")
+			.find((node) => !node.classes.includes("persian-calendar__no-current-month"))!;
+
+		let createdCount = 0;
+		for (const [el, prefix] of [
+			[weekEl, "Work/Weekly/"],
+			[seasonEl, "Work/Seasonal/"],
+			[yearEl, "Work/Yearly/"],
+			[dayEl, "Work/Daily/"],
+		] as const) {
+			confirmModalMock.mockResolvedValueOnce(true);
+			middleClick(el);
+			createdCount += 1;
+			await vi.waitFor(() => expect(h.create).toHaveBeenCalledTimes(createdCount));
+			expect(h.create.mock.calls.at(-1)?.[0]).toMatch(new RegExp(`^${prefix}`));
+			await vi.waitFor(() => expect(h.newTabOpenFile).toHaveBeenCalledTimes(createdCount + 1));
+		}
+
+		expect(h.openFile).not.toHaveBeenCalled();
+		expect(h.newTabOpenFile).toHaveBeenCalledTimes(5);
 	});
 
 	it("shows the confirmation modal when clicking a seasonal cell in the calendar view", async () => {

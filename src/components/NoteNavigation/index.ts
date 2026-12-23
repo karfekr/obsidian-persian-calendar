@@ -1,4 +1,5 @@
 import { MarkdownView, setIcon } from "obsidian";
+import { bindMiddleClick } from "src/components/middleClick";
 import type NoteService from "src/services/NoteService";
 import type PersianCalendarPlugin from "src/main";
 import type { TNoteNavTarget, TOpenNoteMode } from "src/types";
@@ -111,9 +112,7 @@ export default class NoteNavigation {
 			void service.open(target, this.getOpenModeFromEvent(event));
 		});
 
-		el.addEventListener("auxclick", (event) => {
-			if (event.button !== 1) return;
-			event.preventDefault();
+		bindMiddleClick(el, () => {
 			void service.open(target, "tab");
 		});
 	}

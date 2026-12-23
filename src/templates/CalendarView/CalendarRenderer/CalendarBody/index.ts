@@ -1,6 +1,7 @@
 import type { CalendarDate } from "@internationalized/date";
 import { setIcon } from "obsidian";
 import { Notice } from "src/components";
+import { bindMiddleClick } from "src/components/middleClick";
 import { SEASONS_NAME, WEEKDAYS_NAME } from "src/constants";
 import { getDirection, t } from "src/languages";
 import type { NoteService } from "src/services";
@@ -142,6 +143,9 @@ export default class CalendarBodyRender {
 			seasonEl.addEventListener("click", () => {
 				void notes.openOrCreateSeasonalNote(jYearState, seasonNumber);
 			});
+			bindMiddleClick(seasonEl, () => {
+				void notes.openOrCreateSeasonalNote(jYearState, seasonNumber, "tab");
+			});
 
 			seasonEl.addEventListener("contextmenu", (e) => {
 				const file = notes.getSeasonalNoteFile(jYearState, seasonNumber);
@@ -205,6 +209,9 @@ export default class CalendarBodyRender {
 
 			weekEl.addEventListener("click", () => {
 				void notes.openOrCreateWeeklyNote(weekYear, weekNumber);
+			});
+			bindMiddleClick(weekEl, () => {
+				void notes.openOrCreateWeeklyNote(weekYear, weekNumber, "tab");
 			});
 
 			weekEl.addEventListener("contextmenu", (e) => {
@@ -391,6 +398,10 @@ export default class CalendarBodyRender {
 
 			this.rippleController.attach(dayEl, `day:${cell.jy}-${cell.jm}-${cell.jd}`);
 			dayEl.addEventListener("click", activateDay);
+			bindMiddleClick(dayEl, () => {
+				this.tooltip.hideTooltip();
+				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, "tab");
+			});
 			dayEl.addEventListener("keydown", (e: KeyboardEvent) => {
 				if (e.key === "Enter" || e.key === " ") {
 					e.preventDefault();

@@ -871,4 +871,129 @@ date: "1405-05-01"
 		expect(unsubscribe).toHaveBeenCalledTimes(1);
 		expect(unregister).toHaveBeenCalledTimes(1);
 	});
+
+	it("opens periodic notes in a new tab on middle-click across all targets and prevents autoscroll", () => {
+		const today = dateToJalali(todayTehran());
+		const setting = makeSetting({ showSeasonalNotes: true });
+		const notes = noteStorage(setting);
+		setting.profiles = {
+			version: 1,
+			defaultProfile: { id: "default", name: "Default" },
+			additional: [{ id: "work", name: "Work", notes: { ...notes, dailyNotesPath: "Work/Daily" } }],
+		};
+		const [defaultProfile, workProfile] = profiles(setting);
+		const root = makeNoteService();
+		const defaultService = makeNoteService(defaultProfile);
+		const workService = makeNoteService(workProfile);
+		root.all = [defaultService, workService];
+		root.current = defaultService;
+		defaultService.all = root.all;
+		workService.all = root.all;
+		const { plugin } = createPlugin(setting, root);
+		defaultService.plugin = plugin;
+		workService.plugin = plugin;
+		const { calendar, container } = mount(
+			plugin,
+			`profile: "Work"\ndate: "${today.jy}-${String(today.jm).padStart(2, "0")}-01"`,
+		);
+
+		try {
+			const makeEvent = (button: number) => ({
+				button,
+				preventDefault: vi.fn(),
+				stopPropagation: vi.fn(),
+			});
+
+			const targets = [
+				{
+					name: "daily",
+					el: currentMonthDay(container, 5)!,
+					assert: () =>
+						expect(workService.openOrCreateDailyNote).toHaveBeenCalledExactlyOnceWith(
+							today.jy,
+							today.jm,
+							5,
+							"tab",
+						),
+				},
+				{
+					name: "weekly",
+					el: container.querySelector(".persian-calendar__week-number")!,
+					assert: () =>
+						expect(workService.openOrCreateWeeklyNote).toHaveBeenCalledWith(
+							expect.any(Number),
+							expect.any(Number),
+							"tab",
+						),
+				},
+				{
+					name: "monthly",
+					el: container.querySelector(".persian-calendar__jmonth")!,
+					assert: () =>
+						expect(workService.openOrCreateMonthlyNote).toHaveBeenCalledExactlyOnceWith(
+							today.jy,
+							today.jm,
+							"tab",
+						),
+				},
+				{
+					name: "seasonal",
+					el: container.querySelector(".persian-calendar__season")!,
+					assert: () =>
+						expect(workService.openOrCreateSeasonalNote).toHaveBeenCalledExactlyOnceWith(
+							today.jy,
+							1,
+							"tab",
+						),
+				},
+				{
+					name: "yearly",
+					el: container.querySelector(".persian-calendar__jyear")!,
+					assert: () =>
+						expect(workService.openOrCreateYearlyNote).toHaveBeenCalledExactlyOnceWith(
+							today.jy,
+							"tab",
+						),
+				},
+				{
+					name: "today",
+					el: container.querySelector(".persian-calendar__today-note")!,
+					assert: () =>
+						expect(workService.openOrCreateDailyNote).toHaveBeenLastCalledWith(
+							today.jy,
+							today.jm,
+							today.jd,
+							"tab",
+						),
+				},
+			];
+
+			for (const target of targets) {
+				expect(target.el).toBeDefined();
+
+				// Left and right button auxclick/mousedown should not trigger tab opening
+				const leftMouseDown = makeEvent(0);
+				target.el.emit("mousedown", leftMouseDown);
+				expect(leftMouseDown.preventDefault).not.toHaveBeenCalled();
+
+				const rightAux = makeEvent(2);
+				target.el.emit("auxclick", rightAux);
+				expect(rightAux.preventDefault).not.toHaveBeenCalled();
+
+				// Middle mouse button suppresses autoscroll on mousedown and opens in tab on auxclick
+				const middleMouseDown = makeEvent(1);
+				target.el.emit("mousedown", middleMouseDown);
+				expect(middleMouseDown.preventDefault).toHaveBeenCalledOnce();
+				expect(middleMouseDown.stopPropagation).toHaveBeenCalledOnce();
+
+				const middleAux = makeEvent(1);
+				target.el.emit("auxclick", middleAux);
+				expect(middleAux.preventDefault).toHaveBeenCalledOnce();
+				expect(middleAux.stopPropagation).toHaveBeenCalledOnce();
+				target.assert();
+			}
+		} finally {
+			calendar.onunload();
+		}
+	});
 });
