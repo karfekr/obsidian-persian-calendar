@@ -30,7 +30,7 @@ Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](htt
 
 ## <a name="guid"></a><a name="guide-to-the-essential-features"></a> Feature guide
 
-[Calendar](#other) · [Embedded calendar](#embedded_calendar) · [Paths and naming](#dynamic_path) · [Quick date links](#quick_reference) · [Automatic links](#auto_links)<br />
+[Calendar](#other) · [Timeline](#timeline) · [Embedded calendar](#embedded_calendar) · [Paths and naming](#dynamic_path) · [Quick date links](#quick_reference) · [Automatic links](#auto_links)<br />
 [Placeholders](#placeholders) · [Live expressions](#live_expressions) · [Custom events](#custom_events)<br />
 [Date picker](#date-picker) · [Persian font](#persian-font) · [API](#api)
 
@@ -43,6 +43,10 @@ The Persian calendar adjusts to the sidebar width.
 <img src="Instructions/responsive.webp" width="720" loading="lazy" alt="The calendar adjusts as the Obsidian sidebar narrows and widens" />
 
 </div>
+
+### <a name="timeline"></a> Customize the Timeline
+
+Run **Open Timeline** from Obsidian’s command palette and select **Filters** (the sliders icon). Under **Category customization**, use the checkboxes to show or hide **All**, **Tasks**, **Lists**, **Callouts**, and **Media**. Use the up and down arrows to change their order, then select **Apply**. At least one category must stay visible. Your choices apply to every Timeline tab in the vault.
 
 ### <a name="embedded_calendar"></a> Embedded calendar in notes
 
