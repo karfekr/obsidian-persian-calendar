@@ -215,7 +215,6 @@ export default class DailyNotesTimeline extends ItemView {
 
 	private renderControls() {
 		this.contentEl.dir = getDirection();
-		this.filtersEl.setAttribute("aria-label", t("timeline.categories"));
 		const categories = visibleCategories(this.setting.timeline);
 		if (categories.join() !== [...this.filterButtons.keys()].join()) {
 			const focused = this.filtersEl.contains(this.contentEl.ownerDocument.activeElement);
