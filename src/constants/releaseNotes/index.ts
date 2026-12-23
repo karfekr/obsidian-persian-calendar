@@ -3,7 +3,7 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
-		version: "6.1.0",
+		version: "6.1.1",
 		changes: {
 			fa: [
 				"پشتیبانی از کلیک میانی ماوس برای باز کردن یادداشت‌های روزانه، هفتگی، ماهانه، فصلی، سالانه و دکمهٔ «امروز» در تب جدید",
