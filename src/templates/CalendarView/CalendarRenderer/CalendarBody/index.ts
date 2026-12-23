@@ -357,6 +357,14 @@ export default class CalendarBodyRender {
 				dayEl.addClass("persian-calendar__day--active");
 			}
 			dayEl.setAttribute("aria-pressed", isActive ? "true" : "false");
+			const selectedTaskDay = this.options.selectedTaskDay?.();
+			if (
+				selectedTaskDay &&
+				cell.jy === selectedTaskDay.jy &&
+				cell.jm === selectedTaskDay.jm &&
+				cell.jd === selectedTaskDay.jd
+			)
+				dayEl.addClass("persian-calendar__day--task-selected");
 
 			if (cell.isHolidayInIran || cell.isWeekend) {
 				dayEl.addClass("persian-calendar__day--holiday");
@@ -374,6 +382,7 @@ export default class CalendarBodyRender {
 
 			const activateDay = () => {
 				this.tooltip.hideTooltip();
+				this.options.onSelectDay?.({ jy: cell.jy, jm: cell.jm, jd: cell.jd });
 				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
 				if (this.options.showNavigation === false) return;

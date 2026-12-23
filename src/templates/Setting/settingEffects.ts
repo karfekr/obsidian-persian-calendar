@@ -16,6 +16,7 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	showSeasonalNotes: "refresh-immediate",
 	primaryCalendar: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
+	enableTasks: "refresh-immediate",
 
 	dailyNotesPath: "refresh-debounced",
 	weeklyNotesPath: "refresh-debounced",

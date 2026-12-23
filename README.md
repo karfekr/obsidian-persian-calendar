@@ -148,7 +148,7 @@ The same date tokens are available in folder paths for all five note types and i
 
 ### Tasks dashboard
 
-Run **Open tasks dashboard** from the command palette to see unchecked `- [ ]` items from daily notes in the active calendar profile. Switch profiles in the calendar to change the dashboard's scope.
+Run **Open tasks dashboard** from the command palette to see open tasks and today's completed items from daily notes in the active calendar profile. Switch profiles in the calendar to change the dashboard's scope.
 
 The dashboard recognizes standard [Tasks emoji dates](https://publish.obsidian.md/tasks/Getting+Started/Dates) (Gregorian ISO dates in Markdown) and displays them in Jalali:
 
@@ -156,7 +156,7 @@ The dashboard recognizes standard [Tasks emoji dates](https://publish.obsidian.m
 - [ ] Review pull request ⏳ 2027-03-20 📅 2027-03-21
 ```
 
-Choose All open, Overdue (past due date), Today / ready (due today or scheduled for today or earlier), Upcoming, or No date. Overdue deadlines take precedence. Click the source note to edit or complete a task there. The dashboard is read-only: it neither requires Tasks nor changes the Markdown, and it excludes completed and custom checkbox statuses.
+Enable **Tasks** under General settings (off by default). The **Tasks dashboard** command opens an agenda grouped by overdue, today/ready, this week, later and undated tasks, or by source note, with status and tag filters. The collapsible panel beneath the sidebar calendar defaults to today and follows an explicitly selected day. It shows undated tasks from that day's daily note and tasks dated for that day in the active profile. Add a task to the selected day or today's daily note from the dashboard. Simple checkboxes can be completed or reopened in place. Edits are applied only when the note and exact indexed content remain unchanged; recurrence and special status metadata must be edited in the source note. Standard Tasks emoji dates remain Gregorian ISO in Markdown and display as Jalali.
 
 ### Calendar profiles
 

@@ -78,6 +78,7 @@ export type TBoolSettingKeys = Extract<
 	keyof TSetting,
 	| "showSeasonalNotes"
 	| "showInNoteNavigation"
+	| "enableTasks"
 	| "showGeorgianDates"
 	| "showHijriDates"
 	| "showHolidays"
@@ -136,6 +137,7 @@ export type TSetting = NoteStorage &
 		dateFormat: TDateFormatWithoutHijri;
 		showSeasonalNotes: boolean;
 		showInNoteNavigation: boolean;
+		enableTasks: boolean;
 		// calendar appearance
 		primaryCalendar: TPrimaryCalendar;
 		// show holidays

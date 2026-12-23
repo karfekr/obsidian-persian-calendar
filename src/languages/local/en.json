@@ -54,6 +54,33 @@
 		"toggleInNoteNavigation": "Toggle In-Note Navigation"
 	},
 	"tasks": {
+		"enable": "Enable tasks",
+		"enableDescription": "Show the tasks dashboard and day panel. When off, tasks are not indexed or edited.",
+		"agenda": "Agenda",
+		"byNote": "By note",
+		"grouping": "Group tasks",
+		"tags": "Filter by tag",
+		"summary": "{open} open tasks across {notes} daily notes",
+		"add": "Add task",
+		"addPlaceholder": "Add a new task…",
+		"complete": "Complete",
+		"reopen": "Reopen",
+		"editInSource": "Edit this task in its source note (special task metadata)",
+		"stale": "Task or note changed. Refresh and try again.",
+		"writeError": "Could not update the note.",
+		"today": "Today",
+		"todayPanel": "Today’s tasks",
+		"dayPanel": "Tasks for this day",
+		"progress": "{done} of {total} completed",
+		"emptyDay": "No tasks for this day.",
+		"moreInDashboard": "More tasks in the dashboard.",
+		"groups": {
+			"overdue": "Overdue",
+			"today": "Today / ready",
+			"thisWeek": "This week",
+			"later": "Later",
+			"undated": "Undated"
+		},
 		"title": "Tasks dashboard",
 		"filtersLabel": "Task filters",
 		"filters": {

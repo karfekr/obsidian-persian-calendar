@@ -16,6 +16,7 @@ export const DEFAULT_SETTING: TSetting = {
 	openDailyNoteOnStartup: false,
 	showSeasonalNotes: true,
 	showInNoteNavigation: true,
+	enableTasks: false,
 	primaryCalendar: "jalali",
 	showHolidays: true,
 	weekendDays: {

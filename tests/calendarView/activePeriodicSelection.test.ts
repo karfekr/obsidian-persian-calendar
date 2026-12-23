@@ -33,6 +33,9 @@ type MockNode = {
 	parent?: MockNode;
 	listeners: Record<string, Array<(e?: unknown) => void>>;
 	replaceChildren: () => void;
+	empty: () => void;
+	setText: (text: string) => void;
+	removeClass: (...cls: string[]) => void;
 	remove: () => void;
 	getBoundingClientRect?: () => { left: number; top: number; width: number; height: number };
 	createDiv: (opts?: {
@@ -70,6 +73,16 @@ function createMockNode(tag = "div"): MockNode {
 		listeners: {},
 		replaceChildren() {
 			node.children = [];
+		},
+		empty() {
+			node.replaceChildren();
+			node.textContent = "";
+		},
+		setText(text) {
+			node.textContent = text;
+		},
+		removeClass(...cls) {
+			for (const item of cls) node.classes.delete(item);
 		},
 		remove() {
 			if (!node.parent) return;
@@ -728,5 +741,73 @@ it("marks only the selected profile's notes", async () => {
 	expect(view["calendarState"].getJState().jMonthState).toBe(9);
 	expect(containerEl.querySelectorAll(".persian-calendar__profiles")).toHaveLength(1);
 	expect(containerEl.querySelectorAll(".persian-calendar__day--has-note")).toHaveLength(1);
+	await view.onClose();
+});
+
+it("shows the day task panel only when enabled, follows selected calendar cells and retains note opening", async () => {
+	const { view, containerEl, addVaultFile } = createHarness();
+	const notes = view["notesService"];
+	const openDaily = vi.spyOn(notes, "openOrCreateDailyNote").mockResolvedValue();
+	const dates = [
+		{ jy: 1405, jm: 9, jd: 12 },
+		{ jy: 1405, jm: 9, jd: 13 },
+	];
+	const dailyNotes = dates.map((date) => ({
+		date,
+		file: addVaultFile(notes.pathFor({ mode: "daily", ...date })),
+	}));
+	Object.assign(view.plugin, { periodicLinks: { dailyNotes: () => dailyNotes } });
+	Object.assign(view.app, {
+		metadataCache: {
+			getFileCache: () => ({ listItems: [{ task: " ", position: { start: { line: 0 } } }] }),
+		},
+	});
+	Object.assign(view.app.vault, {
+		cachedRead: async (file: TFile) =>
+			file === dailyNotes[0].file ? "- [ ] First day task" : "- [ ] Second day task",
+	});
+	await view.onOpen();
+	expect(containerEl.querySelector(".persian-calendar-tasks-sidebar")).toBeNull();
+	view.setting.enableTasks = true;
+	view.render();
+	expect(containerEl.querySelector(".persian-calendar-tasks__day-title")?.textContent).toContain(
+		"Today",
+	);
+	view["calendarState"].setJState(1405, 9);
+	view.render();
+	const day = containerEl
+		.querySelectorAll(".persian-calendar__day")
+		.find(
+			(cell) =>
+				cell.attrs["data-day"] === "12" && !cell.classes.has("persian-calendar__no-current-month"),
+		)!;
+	day.click();
+	expect(openDaily).toHaveBeenCalledExactlyOnceWith(1405, 9, 12);
+	expect(containerEl.querySelector(".persian-calendar-tasks__day-title")?.textContent).toContain(
+		"1405-09-12",
+	);
+	expect(
+		containerEl.querySelector(".persian-calendar__day--task-selected")?.attrs["data-day"],
+	).toBe("12");
+	await vi.waitFor(() =>
+		expect(containerEl.querySelector(".persian-calendar-tasks__description")?.textContent).toBe(
+			"First day task",
+		),
+	);
+	const nextDay = containerEl
+		.querySelectorAll(".persian-calendar__day")
+		.find(
+			(cell) =>
+				cell.attrs["data-day"] === "13" && !cell.classes.has("persian-calendar__no-current-month"),
+		)!;
+	nextDay.click();
+	expect(containerEl.querySelector(".persian-calendar-tasks__description")?.textContent).toBe(
+		"Second day task",
+	);
+
+	view.setting.enableTasks = false;
+	view.render();
+	expect(containerEl.querySelector(".persian-calendar-tasks-sidebar")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__day--task-selected")).toBeNull();
 	await view.onClose();
 });

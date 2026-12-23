@@ -65,7 +65,11 @@ export default class CommandRegistry {
 		this.register({
 			id: "open-tasks-dashboard",
 			name: t("command.openTasksDashboard"),
-			callback: () => this.plugin.openTasksDashboard(),
+			checkCallback: (checking) => {
+				if (!this.plugin.setting.enableTasks) return false;
+				if (!checking) void this.plugin.openTasksDashboard();
+				return true;
+			},
 		});
 		this.registerToggleInNoteNavigationCommand();
 	}

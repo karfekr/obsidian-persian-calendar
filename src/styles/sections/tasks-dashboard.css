@@ -61,3 +61,146 @@
 	color: var(--text-accent);
 	font-size: var(--font-ui-small);
 }
+
+.persian-calendar-tasks__header,
+.persian-calendar-tasks__grouping,
+.persian-calendar-tasks__entry,
+.persian-calendar-tasks__tags,
+.persian-calendar-tasks__metadata,
+.persian-calendar-tasks__panel-links {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
+.persian-calendar-tasks__header {
+	justify-content: space-between;
+	margin-block-end: var(--size-4-4);
+}
+.persian-calendar-tasks__header h2 {
+	margin-block-end: var(--size-4-1);
+}
+.persian-calendar-tasks__header p {
+	margin: 0;
+	color: var(--text-muted);
+}
+.persian-calendar-tasks__entry {
+	padding: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+	margin-block-end: var(--size-4-3);
+}
+.persian-calendar-tasks__entry input {
+	flex: 1 1 10rem;
+	min-inline-size: 0;
+	width: auto;
+}
+.persian-calendar-tasks__tags {
+	padding-block: var(--size-4-2);
+}
+.persian-calendar-tasks__grouping button[aria-pressed="true"],
+.persian-calendar-tasks__tags button[aria-pressed="true"] {
+	color: var(--text-accent);
+	background: var(--background-modifier-active-hover);
+}
+.persian-calendar-tasks__section {
+	margin-block: var(--size-4-5);
+}
+.persian-calendar-tasks__section h3 {
+	font-size: var(--font-ui-medium);
+	margin-block: var(--size-4-2);
+}
+.persian-calendar-tasks__section.is-overdue h3 {
+	color: var(--text-warning);
+}
+.persian-calendar-tasks__section .persian-calendar-tasks__list {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+.persian-calendar-tasks__item {
+	flex-wrap: nowrap;
+	padding-inline: var(--size-4-3);
+}
+.persian-calendar-tasks__item:last-child {
+	border-block-end: none;
+}
+.persian-calendar-tasks__checkbox {
+	flex: 0 0 auto;
+	margin: 0;
+}
+.persian-calendar-tasks__detail {
+	flex: 1;
+	min-inline-size: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	flex-wrap: wrap;
+}
+.persian-calendar-tasks__description {
+	flex: 1 1 13rem;
+}
+.persian-calendar-tasks__metadata {
+	flex: 0 1 auto;
+	justify-content: flex-end;
+	min-inline-size: 0;
+}
+.persian-calendar-tasks__tag {
+	color: var(--text-accent);
+	font-size: var(--font-ui-small);
+}
+.persian-calendar-tasks__item.is-completed .persian-calendar-tasks__description {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+.persian-calendar-main-host {
+	height: 100%;
+}
+.persian-calendar-main-host.with-tasks,
+.persian-calendar-main-host.with-tasks .persian-calendar__calendar {
+	height: auto;
+}
+.persian-calendar-tasks-sidebar {
+	padding: var(--size-4-2) 5px;
+	max-width: 600px;
+	margin-inline: auto;
+}
+.persian-calendar-tasks__day-panel {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-3);
+	background: var(--background-secondary);
+}
+.persian-calendar-tasks__day-panel summary {
+	cursor: pointer;
+	font-weight: var(--font-semibold);
+}
+.persian-calendar-tasks__day-count {
+	color: var(--text-muted);
+	padding-inline-start: var(--size-4-2);
+}
+.persian-calendar-tasks__day-panel progress {
+	width: 100%;
+	margin-block: var(--size-4-2);
+}
+.persian-calendar-tasks__day-panel .persian-calendar-tasks__list {
+	padding: 0;
+	max-block-size: 18rem;
+	overflow-y: auto;
+}
+.persian-calendar-tasks__day-panel .persian-calendar-tasks__detail {
+	display: block;
+}
+.persian-calendar-tasks__day-panel .persian-calendar-tasks__metadata {
+	justify-content: flex-start;
+}
+.persian-calendar-tasks__day-panel .persian-calendar-tasks__entry {
+	padding: var(--size-4-1);
+}
+
+.persian-calendar__day--task-selected {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}

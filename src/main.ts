@@ -367,6 +367,7 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	async openTasksDashboard(): Promise<void> {
+		if (!this.setting.enableTasks) return;
 		const { workspace } = this.app;
 		const [existing] = workspace.getLeavesOfType(TASKS_DASHBOARD_VIEW);
 		if (existing) {
@@ -378,8 +379,14 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	refreshTasksDashboard() {
+		for (const { view } of this.app.workspace.getLeavesOfType("persian-calendar")) {
+			if (view instanceof CalendarView) view.refreshTasksPanel();
+		}
 		for (const { view } of this.app.workspace.getLeavesOfType(TASKS_DASHBOARD_VIEW)) {
-			if (view instanceof TasksDashboard) view.requestRefresh();
+			if (view instanceof TasksDashboard) {
+				if (this.setting.enableTasks) view.requestRefresh();
+				else view.leaf.detach();
+			}
 		}
 	}
 

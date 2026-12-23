@@ -35,6 +35,11 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					control: { type: "toggle", key: "showInNoteNavigation" },
 				},
 				{
+					name: t("tasks.enable"),
+					desc: t("tasks.enableDescription"),
+					control: { type: "toggle", key: "enableTasks" },
+				},
+				{
 					name: t("setting.general.showSeasons.name"),
 					desc: t("setting.narrowSidebar"),
 					control: { type: "toggle", key: "showSeasonalNotes" },

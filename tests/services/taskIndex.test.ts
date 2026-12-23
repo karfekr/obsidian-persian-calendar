@@ -1,12 +1,19 @@
 import type { App, ListItemCache, WorkspaceLeaf } from "obsidian";
 import { TFile } from "obsidian";
+import { DEFAULT_SETTING } from "src/constants";
+import DayTasksPanel from "src/templates/TasksDashboard/dayPanel";
+import { addTaskForDate, toggleTask } from "src/services/TaskIndex/actions";
 import { setLocal } from "src/languages";
 import TasksDashboard from "src/templates/TasksDashboard";
 import type NoteService from "src/services/NoteService";
 import TaskIndex from "src/services/TaskIndex";
+import { applySettingsMigrations } from "src/services/SettingsMigration";
 import {
+	agendaGroup,
 	compareTasks,
 	formatTaskDate,
+	parseCheckboxLine,
+	tasksForDay,
 	parseTaskLine,
 	taskStatus,
 } from "src/services/TaskIndex/model";
@@ -103,13 +110,32 @@ function harness() {
 							: [meta(0)],
 			}),
 		},
-		vault: { cachedRead },
+		vault: {
+			cachedRead,
+			process: vi.fn(async (file: TFile, updater: (text: string) => string) => {
+				const next = updater(noteMap.get(file) ?? "");
+				noteMap.set(file, next);
+				return next;
+			}),
+		},
 	} as unknown as App;
-	const personalService = { valid: true, getDailyNoteFile: vi.fn(() => personal) };
-	const workService = { valid: true, getDailyNoteFile: vi.fn(() => work) };
+	const personalService = {
+		valid: true,
+		getDailyNoteFile: vi.fn((_jy: number, _jm: number, jd: number) =>
+			jd === 2 ? empty : personal,
+		),
+		pathFor: vi.fn(() => personal.path),
+	};
+	const workService = {
+		valid: true,
+		getDailyNoteFile: vi.fn(() => work),
+		pathFor: vi.fn(() => work.path),
+	};
 	const root = {
 		current: personalService,
 		plugin: {
+			setting: { ...DEFAULT_SETTING, enableTasks: true },
+			refreshTasksDashboard: vi.fn(),
 			periodicLinks: {
 				dailyNotes: () =>
 					root.current === personalService
@@ -193,11 +219,15 @@ class MockNode {
 	classes = new Set<string>();
 	attrs: Record<string, string> = {};
 	dir = "";
-	private clickHandler?: () => void;
+	value = "";
+	checked = false;
+	disabled = false;
+	hidden = false;
+	private handlers = new Map<string, () => void>();
 
 	createEl(_tag: string, options?: NodeOptions) {
 		const child = new MockNode();
-		if (options?.cls) child.classes.add(options.cls);
+		if (options?.cls) for (const cls of options.cls.split(" ")) child.classes.add(cls);
 		child.text = options?.text ?? "";
 		child.attrs = options?.attr ?? {};
 		this.children.push(child);
@@ -223,10 +253,13 @@ class MockNode {
 		this.attrs[name] = value;
 	}
 	addEventListener(event: string, callback: () => void) {
-		if (event === "click") this.clickHandler = callback;
+		this.handlers.set(event, callback);
 	}
 	click() {
-		this.clickHandler?.();
+		this.handlers.get("click")?.();
+	}
+	change() {
+		this.handlers.get("change")?.();
 	}
 	find(predicate: (node: MockNode) => boolean): MockNode | undefined {
 		if (predicate(this)) return this;
@@ -292,4 +325,172 @@ it("opens dashboard, filters task rows, guards source links on profile changes, 
 	}
 	expect(release).toHaveBeenCalledTimes(1);
 	expect(contentEl.children).toHaveLength(0);
+});
+
+describe("interactive task agenda", () => {
+	it("groups named dates and includes undated tasks only for their selected daily note", () => {
+		const noteDate = { jy: 1406, jm: 1, jd: 1 };
+		const personal = { completed: true, noteDate };
+		const scheduled = { completed: false, noteDate, scheduled: date(22) };
+		const due = { completed: false, noteDate, due: date(20) };
+		expect(agendaGroup(personal, date(21), date(27))).toBe("today");
+		expect(agendaGroup(scheduled, date(21), date(27))).toBe("thisWeek");
+		expect(agendaGroup(due, date(21), date(27))).toBe("overdue");
+		expect(tasksForDay([personal, scheduled, due], date(21))).toEqual([personal]);
+		expect(tasksForDay([personal, scheduled, due], date(22))).toEqual([scheduled]);
+		expect(tasksForDay([personal, scheduled, due], date(20))).toEqual([due]);
+		const task = parseCheckboxLine("- [x] Review #work #پروژه `#excluded`", 0)!;
+		expect(task.completed).toBe(true);
+		expect(task.tags).toEqual(["#work", "#پروژه"]);
+		expect(task.editable).toBe(true);
+		expect(parseCheckboxLine("- [ ] Repeat 🔁 every week", 0)?.editable).toBe(false);
+	});
+	it("atomically edits only the exact indexed checkbox and preserves line endings", async () => {
+		const h = harness();
+		const root = h.root as unknown as NoteService;
+		const profile = h.personalService as unknown as NoteService;
+		const task = (await h.taskIndex.load(() => true, true)).tasks[0];
+		expect(await toggleTask(h.app, root, profile, task, () => true)).toBe(true);
+		expect(h.noteMap.get(h.personal)).toBe(
+			"- [x] Home\r\n- [x] finished\r\n    - [ ] Nested\r\n- [/] custom",
+		);
+		expect(await toggleTask(h.app, root, profile, task, () => true)).toBe(false);
+		const completed = (await h.taskIndex.load(() => true, true)).tasks[0];
+		expect(completed.completed).toBe(true);
+		expect(await toggleTask(h.app, root, profile, completed, () => true)).toBe(true);
+		expect(h.noteMap.get(h.personal)).toContain("- [ ] Home\r\n");
+	});
+	it("never edits after a profile switch, feature opt-out or intervening note edit", async () => {
+		const h = harness();
+		const root = h.root as unknown as NoteService;
+		const profile = h.personalService as unknown as NoteService;
+		const task = (await h.taskIndex.load(() => true, true)).tasks[0];
+		h.root.current = h.workService;
+		expect(await toggleTask(h.app, root, profile, task, () => true)).toBe(false);
+		h.root.current = h.personalService;
+		h.root.plugin.setting.enableTasks = false;
+		expect(await toggleTask(h.app, root, profile, task, () => true)).toBe(false);
+		h.root.plugin.setting.enableTasks = true;
+		h.noteMap.set(h.personal, "- [ ] Unrelated edit\n" + task.snapshot);
+		expect(await toggleTask(h.app, root, profile, task, () => true)).toBe(false);
+		expect(h.noteMap.get(h.personal)).toContain("- [ ] Home");
+	});
+	it("adds to the selected day, preserves content, and rejects opt-out, multiline and fenced targets", async () => {
+		const h = harness();
+		const root = h.root as unknown as NoteService;
+		const profile = h.personalService as unknown as NoteService;
+		const selection = { jy: 1406, jm: 1, jd: 2 };
+		expect(
+			await addTaskForDate(h.app, root, profile, selection, "Review #project", () => true),
+		).toBe(true);
+		expect(h.noteMap.get(h.empty)).toBe("- normal\n- [ ] Review #project\n");
+		expect(h.noteMap.get(h.personal)).not.toContain("Review");
+		expect(
+			await addTaskForDate(h.app, root, profile, selection, "Oops\n- [ ] extra", () => true),
+		).toBe(false);
+		h.root.plugin.setting.enableTasks = false;
+		expect(await addTaskForDate(h.app, root, profile, selection, "No", () => true)).toBe(false);
+		h.root.plugin.setting.enableTasks = true;
+		h.noteMap.set(h.empty, "```\nexample");
+		expect(await addTaskForDate(h.app, root, profile, selection, "No", () => true)).toBe(false);
+		expect(h.noteMap.get(h.empty)).toBe("```\nexample");
+	});
+	it("renders selected-day tasks and progress, clears another day's results and disables the index when off", async () => {
+		const h = harness();
+		const host = new MockNode();
+		const panel = new DayTasksPanel(
+			host as unknown as HTMLElement,
+			h.app,
+			h.root as unknown as NoteService,
+		);
+		try {
+			await vi.waitFor(() =>
+				expect(host.find((node) => node.text === "No tasks for this day.")).toBeDefined(),
+			);
+			panel.selectDay({ jy: 1406, jm: 1, jd: 1 });
+			expect(host.find((node) => node.text === "Home")).toBeDefined();
+			expect(host.find((node) => node.text === "finished")).toBeDefined();
+			expect(host.find((node) => node.text === "1/3")).toBeDefined();
+			panel.selectDay({ jy: 1406, jm: 1, jd: 2 });
+			expect(host.find((node) => node.text === "Home")).toBeUndefined();
+			expect(host.find((node) => node.text === "0/0")).toBeDefined();
+			h.cachedRead.mockClear();
+			h.root.plugin.setting.enableTasks = false;
+			panel.requestRefresh();
+			expect(h.cachedRead).not.toHaveBeenCalled();
+		} finally {
+			panel.destroy();
+		}
+		expect(host.children).toHaveLength(0);
+	});
+	it("does not open a disabled tasks dashboard", async () => {
+		const h = harness();
+		h.root.plugin.setting.enableTasks = false;
+		const view = new TasksDashboard({} as WorkspaceLeaf, h.root as unknown as NoteService);
+		const detach = vi.fn();
+		Object.assign(view, { leaf: { detach } });
+		await view.onOpen();
+		expect(detach).toHaveBeenCalledOnce();
+		expect(h.cachedRead).not.toHaveBeenCalled();
+	});
+});
+
+it("is opt-in for existing vault settings and persists an explicit opt-in", () => {
+	expect(DEFAULT_SETTING.enableTasks).toBe(false);
+	expect(applySettingsMigrations(null).enableTasks).toBe(false);
+	expect(
+		applySettingsMigrations({
+			legacyPathPatternsMigrated: true,
+			bracketedPathPatternsMigrated: true,
+		}).enableTasks,
+	).toBe(false);
+	expect(
+		applySettingsMigrations({
+			legacyPathPatternsMigrated: true,
+			bracketedPathPatternsMigrated: true,
+			enableTasks: true,
+		}).enableTasks,
+	).toBe(true);
+});
+
+it("supports agenda tags, by-note grouping and actual checkbox controls", async () => {
+	const h = harness();
+	setLocal("en");
+	vi.useFakeTimers();
+	vi.setSystemTime(new Date("2027-03-21T12:00:00Z"));
+	vi.stubGlobal("window", { setTimeout, clearTimeout });
+	h.noteMap.set(h.personal, "- [ ] Home #work\n- [x] finished\n- [ ] Nested #home\n- [/] custom");
+	Object.assign(h.root.plugin, { liveExpression: { subscribe: () => () => {} } });
+	const contentEl = new MockNode();
+	const view = new TasksDashboard({} as WorkspaceLeaf, h.root as unknown as NoteService);
+	Object.assign(view, { app: h.app, contentEl });
+	const row = (text: string) =>
+		contentEl.find(
+			(node) =>
+				node.classes.has("persian-calendar-tasks__item") &&
+				!!node.find(
+					(item) => item.classes.has("persian-calendar-tasks__description") && item.text === text,
+				),
+		);
+	try {
+		await view.onOpen();
+		expect(row("finished")).toBeDefined();
+		contentEl.find((node) => node.text === "#work")!.click();
+		expect(row("Home")).toBeDefined();
+		expect(row("Nested")).toBeUndefined();
+		contentEl.find((node) => node.text === "By note")!.click();
+		expect(
+			contentEl.find((node) => node.text.includes(h.personal.path) && node.text.endsWith("· 1")),
+		).toBeDefined();
+		row("Home")!
+			.find((node) => node.classes.has("persian-calendar-tasks__checkbox"))!
+			.change();
+		await vi.runAllTimersAsync();
+		expect(h.noteMap.get(h.personal)).toContain("- [x] Home #work");
+	} finally {
+		await view.onClose();
+		vi.unstubAllGlobals();
+		vi.useRealTimers();
+		setLocal("en");
+	}
 });

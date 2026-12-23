@@ -166,6 +166,7 @@ export function applySettingsMigrations(rawStoredData: RawStoredSettings | null)
 
 	result.dismissPlaceholderDeprecationNotice =
 		rawStoredData.dismissPlaceholderDeprecationNotice === true;
+	result.enableTasks = rawStoredData.enableTasks === true;
 
 	const storedPathKeys = LEGACY_PATH_KEYS.filter((key) => rawStoredData[key] !== undefined);
 

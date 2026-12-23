@@ -1,5 +1,5 @@
 import type { NoteService } from "src/services";
-import type { TCustomEvent, TSetting } from "src/types";
+import type { TCustomEvent, TSetting, TJalali } from "src/types";
 import { resolveCalendarDirection } from "src/utils/calendarLayout";
 import type CalendarState from "../CalendarState";
 import CalendarBodyRender from "./CalendarBody";
@@ -13,6 +13,8 @@ export type CalendarDisplayOptions = {
 	showEvents?: boolean;
 	showWeekNumbers?: boolean;
 	showNavigation?: boolean;
+	onSelectDay?: (date: TJalali) => void;
+	selectedTaskDay?: () => TJalali | undefined;
 };
 
 export default class CalendarRenderer {

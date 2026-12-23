@@ -7,6 +7,7 @@ import type { TJalali, TSetting } from "src/types";
 import { dateToJalali, getWeekStartCalculator, todayTehran } from "src/utils/dateUtils";
 
 import CalendarRenderer from "./CalendarRenderer";
+import DayTasksPanel from "../TasksDashboard/dayPanel";
 import type { TActiveSeason, TActiveWeek } from "./CalendarState";
 import CalendarState from "./CalendarState";
 
@@ -18,6 +19,10 @@ export default class CalendarView extends View {
 	private calendarState: CalendarState;
 	private notesService: NoteService;
 	private calendarRenderer: CalendarRenderer;
+	private calendarHost: HTMLElement;
+	private tasksHost?: HTMLElement;
+	private tasksPanel?: DayTasksPanel;
+	private selectedTaskDay?: TJalali;
 
 	constructor(leaf: WorkspaceLeaf, app: App, plugin: PersianCalendarPlugin) {
 		super(leaf);
@@ -26,13 +31,24 @@ export default class CalendarView extends View {
 		this.plugin = plugin;
 		this.calendarState = new CalendarState();
 		this.notesService = plugin.noteService ?? new NoteService(this.app, this.plugin);
+		this.calendarHost = this.containerEl.createDiv({ cls: "persian-calendar-main-host" });
 		this.calendarRenderer = new CalendarRenderer(
-			this.containerEl,
+			this.calendarHost,
 			this.calendarState,
 			() => this.notesService.current,
 			this.setting,
 			() => this.plugin.getAllCustomEvents(),
 			() => this.plugin.openDailyNotesTimeline(),
+			{
+				selectedTaskDay: () =>
+					this.setting.enableTasks
+						? (this.selectedTaskDay ?? dateToJalali(todayTehran()))
+						: undefined,
+				onSelectDay: (date) => {
+					if (!this.setting.enableTasks) return;
+					this.selectTaskDay(date);
+				},
+			},
 		);
 	}
 
@@ -91,13 +107,49 @@ export default class CalendarView extends View {
 		this.stopDailyCheckInterval();
 		this.calendarRenderer.hideTooltip();
 		this.calendarRenderer.destroy();
+		this.removeTasksPanel();
 	}
 
 	public render() {
 		this.calendarRenderer.render();
+		this.syncTasksPanel();
+	}
+	private selectTaskDay(date?: TJalali) {
+		this.selectedTaskDay = date;
+		this.tasksPanel?.selectDay(date);
+		this.calendarRenderer.render();
+	}
+	private removeTasksPanel() {
+		if (!this.tasksHost) return;
+		this.tasksPanel?.destroy();
+		this.tasksHost.remove();
+		this.tasksHost = undefined;
+		this.tasksPanel = undefined;
+		this.selectedTaskDay = undefined;
+		this.calendarHost.removeClass("with-tasks");
+	}
+	private syncTasksPanel() {
+		if (!this.setting.enableTasks) {
+			this.removeTasksPanel();
+			return;
+		}
+		if (!this.tasksPanel) {
+			this.calendarHost.addClass("with-tasks");
+			this.tasksHost = this.containerEl.createDiv({ cls: "persian-calendar-tasks-sidebar" });
+			this.tasksPanel = new DayTasksPanel(this.tasksHost, this.app, this.notesService, () =>
+				this.selectTaskDay(),
+			);
+			if (this.selectedTaskDay) this.tasksPanel.selectDay(this.selectedTaskDay);
+		} else this.tasksPanel.render();
+	}
+	public refreshTasksPanel() {
+		this.syncTasksPanel();
+		this.tasksPanel?.requestRefresh();
 	}
 
 	public async goToToday() {
+		this.selectedTaskDay = undefined;
+		this.tasksPanel?.selectDay(undefined);
 		await this.calendarRenderer.goToToday();
 	}
 

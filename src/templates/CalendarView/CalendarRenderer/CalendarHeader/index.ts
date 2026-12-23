@@ -88,6 +88,7 @@ export default class CalendarHeaderRender {
 				attr: { "aria-label": t("command.today") },
 			});
 			todayButton.addEventListener("click", () => {
+				this.options.onSelectDay?.(today);
 				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd);
 			});
 		} else if (this.options.showNavigation !== false) {
