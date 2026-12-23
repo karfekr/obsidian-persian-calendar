@@ -178,6 +178,32 @@
 	border-block-end: 1px solid var(--background-modifier-border);
 }
 
+.persian-calendar-timeline__search-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-block-start: var(--size-4-2);
+}
+
+.persian-calendar-timeline__search-controls > input {
+	flex: 1 1 12em;
+	min-inline-size: 0;
+}
+
+.persian-calendar-timeline__search-controls > select {
+	max-inline-size: 100%;
+}
+
+.persian-calendar-timeline__match-count {
+	margin-block-start: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.persian-calendar-timeline__match-count:empty {
+	display: none;
+}
+
 .persian-calendar-timeline__sort,
 .persian-calendar-timeline__filter-button {
 	display: inline-flex;

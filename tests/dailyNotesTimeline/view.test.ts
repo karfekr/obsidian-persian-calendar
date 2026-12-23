@@ -89,6 +89,10 @@ vi.mock("obsidian", async (importOriginal) => {
 			this.checked = checked;
 			for (const fn of this.listeners.change ?? []) fn();
 		}
+		enter(value: string, event = "input") {
+			this.value = value;
+			for (const fn of this.listeners[event] ?? []) fn();
+		}
 		querySelectorAll(selector: string): Element[] {
 			return this.children.flatMap((child) => [
 				...((
@@ -127,6 +131,13 @@ vi.mock("obsidian", async (importOriginal) => {
 	}
 	return {
 		...original,
+		getAllTags: (cache: CachedMetadata) => {
+			const tags = cache.frontmatter?.tags as string[] | undefined;
+			return [
+				...(cache.tags?.map(({ tag }) => tag) ?? []),
+				...(tags?.map((tag) => `#${tag}`) ?? []),
+			];
+		},
 		normalizePath: (path: string) => original.normalizePath(path) || "/",
 		ItemView: ItemViewMock,
 		Modal: ModalMock,
@@ -146,6 +157,7 @@ type TestNode = {
 	querySelector: (selector: string) => TestNode | null;
 	click: () => void;
 	change: (checked: boolean) => void;
+	enter: (value: string, event?: string) => void;
 	dir: string;
 	disabled: boolean;
 	checked: boolean;
@@ -241,6 +253,7 @@ beforeEach(() => {
 afterEach(async () => {
 	for (const view of instances.splice(0)) await view.onClose();
 	vi.unstubAllGlobals();
+	vi.useRealTimers();
 	setLocal("en");
 });
 
@@ -285,7 +298,7 @@ describe("Timeline view result lifecycle", () => {
 		await vi.waitFor(() => expect(status()).toBe("5 notes shown"));
 		expect(cards()).toHaveLength(5);
 		expect(cachedRead.mock.calls.map(([file]) => file.path)).toEqual(paths.slice(0, 5));
-		expect(root.querySelectorAll("select")).toHaveLength(0);
+		expect(root.querySelector("select")?.attributes["aria-label"]).toBe("Date range");
 		await view.setState({ noteKinds: ["daily", "yearly"] }, {} as ViewStateResult);
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
 		const filterButton = root.querySelector(".persian-calendar-timeline__filter-button");
@@ -476,6 +489,69 @@ describe("Timeline view result lifecycle", () => {
 		view.refreshPreferences();
 		await vi.waitFor(() => expect(status()).toBe("No items found"));
 		expect(view.getState().category).toBe("lists");
+	});
+});
+
+describe("Timeline search", () => {
+	it("combines projected text, Obsidian tags and the date range, with a total across pages", async () => {
+		vi.setSystemTime(new Date("2026-04-10T12:00:00Z"));
+		const work = {
+			frontmatter: {
+				tags: ["work/meeting"],
+				position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } },
+			},
+		};
+		const notes = Array.from({ length: 21 }, (_, index) =>
+			makeNote(index + 1, "کتاب خواندم", work),
+		);
+		notes[0].source += "\n\n> [!note] Unrelated callout";
+		const outside = makeNote(22, "کتاب خواندم", work);
+		outside.info = { type: "daily", jy: 1405, jm: 2, jd: 1 };
+		const { view, root, cards, status, more } = harness([
+			...notes,
+			outside,
+			makeNote(23, "کتاب خواندم", { frontmatter: { ...work.frontmatter, tags: ["workshop"] } }),
+			makeNote(24, "Unrelated text", work),
+		]);
+		await view.onOpen();
+		root.querySelector("input")?.enter("كتاب #WORK");
+		root.querySelector("select")?.enter("month", "change");
+		await vi.waitFor(() => expect(status()).toBe("21 matching notes"));
+		expect(root.querySelector(".persian-calendar-timeline__match-count")?.textContent).toBe(
+			"21 matching notes",
+		);
+		expect(cards()).toHaveLength(20);
+		more()?.click();
+		await vi.waitFor(() => expect(cards()).toHaveLength(21));
+		await vi.waitFor(() => expect(more()?.hidden).toBe(true));
+		expect(status()).toBe("21 matching notes");
+		root
+			.querySelectorAll("button")
+			.find((button) => button.textContent === "Callouts")
+			?.click();
+		await vi.waitFor(() => expect(status()).toBe("No items found"));
+	});
+
+	it("discards in-flight search results when the query changes", async () => {
+		const { view, root, cards, status, cachedRead } = harness([
+			makeNote(1, "One"),
+			makeNote(2, "Two"),
+		]);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		const oldRead = deferred<string>();
+		cachedRead.mockImplementationOnce(() => oldRead.promise);
+		root.querySelector("input")?.enter("One");
+		view.refresh();
+		root.querySelector("input")?.enter("Two");
+		await vi.waitFor(() => expect(status()).toBe("1 matching note"));
+		oldRead.resolve("One");
+		await oldRead.promise;
+		expect(
+			cards().map(
+				(card) => card.querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+			),
+		).toEqual(["2"]);
 	});
 });
 
