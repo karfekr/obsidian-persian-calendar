@@ -11,9 +11,9 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"بهبود ظاهر تنظیمات پلاگین",
 			],
 			en: [
-				"Added middle-click support to open daily, weekly, monthly, seasonal, yearly notes, and the Today button in a new tab across the calendar view and embedded calendars",
+				"Added middle-click support for opening daily, weekly, monthly, quarterly, and yearly notes, as well as the Today button, in a new tab",
 				"Restored folder path autocomplete in profile creation and editing forms",
-				"Centered the settings top navigation buttons and prevented horizontal layout shifts when switching between settings tabs",
+				"Improved the appearance of plugin settings",
 			],
 		},
 	},
@@ -27,7 +27,7 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 				"ساده‌سازی ظاهر تنظیمات افزونه و پنجره‌های تأیید ساخت یادداشت‌های دوره‌ای",
 			],
 			en: [
-				"Added support for multiple calendar profiles with separate folders and templates, a profile selector in the calendar header, and an 'Open in profile…' context menu option",
+				"Added support for multiple calendar profiles with separate folders and templates",
 				"Added interactive calendars embedded in notes using code blocks",
 				"Improved the timeline interface and filters, and added support for other periodic note types",
 				"Simplified the plugin settings interface and periodic note creation confirmation dialogs",
