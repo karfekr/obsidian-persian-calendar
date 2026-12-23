@@ -15,7 +15,10 @@ const { openedModals } = vi.hoisted(() => ({
 		close: () => void;
 		onOpen: () => void;
 		onClose: () => void;
-		contentEl: { createEl: () => unknown };
+		contentEl: {
+			createEl: ReturnType<typeof vi.fn>;
+			createDiv: ReturnType<typeof vi.fn>;
+		};
 	}>,
 }));
 
@@ -152,6 +155,51 @@ describe("Lifecycle ownership and cleanup hardening", () => {
 			await expect(promise).resolves.toBe(false);
 		},
 	);
+
+	it("ConfirmModal uses identical button placement and preserves destructive styling when destructive is true", async () => {
+		const createPromise = createNoteModal({} as App, {
+			title: "Create daily note «1405-01-02»?",
+			message: "",
+			confirmText: "Create",
+		});
+		const createModal = openedModals[0];
+		const createButtonsDiv = createModal.contentEl.createDiv.mock.results[0].value as {
+			createEl: ReturnType<typeof vi.fn>;
+		};
+		expect(createButtonsDiv.createEl.mock.calls).toEqual([
+			["button", { text: "Cancel", cls: "persian-calendar__cmodal-cancel" }],
+			["button", { text: "Create", cls: "persian-calendar__cmodal-confirm" }],
+		]);
+		createModal.close();
+		await expect(createPromise).resolves.toBe(false);
+
+		const deletePromise = createNoteModal({} as App, {
+			title: "Delete daily note «1405-01-02»?",
+			message: "",
+			confirmText: "Delete",
+			destructive: true,
+		});
+		const deleteModal = openedModals[1];
+		const deleteButtonsDiv = deleteModal.contentEl.createDiv.mock.results[0].value as {
+			createEl: ReturnType<typeof vi.fn>;
+		};
+		expect(deleteButtonsDiv.createEl.mock.calls).toEqual([
+			["button", { text: "Cancel", cls: "persian-calendar__cmodal-cancel" }],
+			[
+				"button",
+				{
+					text: "Delete",
+					cls: [
+						"persian-calendar__cmodal-confirm",
+						"persian-calendar__cmodal-confirm--destructive",
+						"mod-warning",
+					],
+				},
+			],
+		]);
+		deleteModal.close();
+		await expect(deletePromise).resolves.toBe(false);
+	});
 
 	it("LiveExpression handles deferred workspace views without containerEl during construction", () => {
 		const win = Object.assign(new EventTarget(), {

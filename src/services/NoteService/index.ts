@@ -29,6 +29,20 @@ import {
 } from "./workspaceActions";
 import { ProfileNoteIndex, isPermittedNoteTarget } from "./profileOwnership";
 
+function noteFilenameFromPath(filePath: string): string {
+	const name = filePath.split("/").pop() ?? filePath;
+	return name.endsWith(".md") ? name.slice(0, -3) : name;
+}
+
+function formatNoteConfirmTitle(
+	action: "createNote" | "deleteNote",
+	mode: TNoteNavTarget["mode"],
+	filePath: string,
+): string {
+	const filename = noteFilenameFromPath(filePath);
+	return t(`modal.${action}.${mode}.title`).replace("{filename}", () => filename);
+}
+
 export default class NoteService {
 	readonly pathBuilder: NotePathBuilder;
 	readonly setting: TSetting;
@@ -183,11 +197,10 @@ export default class NoteService {
 
 	private async openOrCreateNoteWithConfirm(options: {
 		filePath: string;
-		confirmTitle: string;
 		target: TNoteNavTarget;
 		openMode?: TOpenNoteMode;
 	}) {
-		const { filePath, confirmTitle, target, openMode = "current" } = options;
+		const { filePath, target, openMode = "current" } = options;
 
 		const valid = () =>
 			this.permitted(filePath, target) && (!this.profile || this.pathFor(target) === filePath);
@@ -212,7 +225,7 @@ export default class NoteService {
 
 		if (this.plugin.setting.askForCreateNote) {
 			const confirmed = await createNoteModal(this.app, {
-				title: confirmTitle,
+				title: formatNoteConfirmTitle("createNote", target.mode, filePath),
 				confirmText: t("modal.createNote.confirmBtn"),
 				message: "",
 			});
@@ -344,26 +357,24 @@ export default class NoteService {
 	private async deleteNoteWithConfirm(options: {
 		file: TFile | null;
 		target: TNoteNavTarget;
-		confirmTitle: string;
-		confirmMessage: string;
 		errorNotice: string;
 	}) {
-		const { file, confirmTitle, confirmMessage, errorNotice } = options;
+		const { file, target, errorNotice } = options;
 		if (!file) return;
 		const path = file.path;
 		const valid = () =>
-			this.permitted(path, options.target) &&
-			(!this.profile || this.pathFor(options.target) === path) &&
+			this.permitted(path, target) &&
+			(!this.profile || this.pathFor(target) === path) &&
 			file.path === path &&
 			getNoteFileAtPath(this.app, path) === file;
 		if (!valid()) return;
 
 		if (this.plugin.setting.askForDeleteNote) {
 			const confirmed = await createNoteModal(this.app, {
-				title: confirmTitle,
-				message: this.profile
-					? this.profile.name + "\n" + path + "\n" + confirmMessage
-					: confirmMessage,
+				title: formatNoteConfirmTitle("deleteNote", target.mode, path),
+				confirmText: t("modal.deleteNote.confirmBtn"),
+				message: "",
+				destructive: true,
 			});
 
 			if (!confirmed) return;
@@ -378,59 +389,33 @@ export default class NoteService {
 	}
 
 	public async deleteDailyNote(jy: number, jm: number, jd: number) {
-		const { dateString } = this.pathBuilder.buildDailyNotePath(jy, jm, jd);
 		await this.deleteNoteWithConfirm({
 			target: { mode: "daily", jy, jm, jd },
 			file: this.getDailyNoteFile(jy, jm, jd),
-			confirmTitle: t("modal.deleteDailyNote.title"),
-			confirmMessage: t("modal.deleteDailyNote.message").replace("{date}", dateString),
 			errorNotice: t("notice.error.dailyNoteDeleteFailed"),
 		});
 	}
 
 	public async deleteWeeklyNote(jy: number, weekNumber: number) {
-		const weekLabel = String(weekNumber).padStart(2, "0");
 		await this.deleteNoteWithConfirm({
 			target: { mode: "weekly", weekYear: jy, weekNumber },
 			file: this.getWeeklyNoteFile(jy, weekNumber),
-			confirmTitle: t("modal.deleteWeeklyNote.title"),
-			confirmMessage: t("modal.deleteWeeklyNote.message")
-				.replace("{week}", weekLabel)
-				.replace("{year}", String(jy)),
 			errorNotice: t("notice.error.weeklyNoteDeleteFailed"),
 		});
 	}
 
 	public async deleteMonthlyNote(jy: number, jm: number) {
-		const { jMonthName } = this.pathBuilder.buildMonthlyNotePath(
-			jy,
-			jm,
-			this.plugin.setting.language,
-		);
 		await this.deleteNoteWithConfirm({
 			target: { mode: "monthly", jy, jm },
 			file: this.getMonthlyNoteFile(jy, jm),
-			confirmTitle: t("modal.deleteMonthlyNote.title"),
-			confirmMessage: t("modal.deleteMonthlyNote.message")
-				.replace("{month}", jMonthName)
-				.replace("{year}", String(jy)),
 			errorNotice: t("notice.error.monthlyNoteDeleteFailed"),
 		});
 	}
 
 	public async deleteSeasonalNote(jy: number, seasonNumber: number) {
-		const { seasonName } = this.pathBuilder.buildSeasonalNotePath(
-			jy,
-			seasonNumber,
-			this.plugin.setting.language,
-		);
 		await this.deleteNoteWithConfirm({
 			target: { mode: "seasonal", jy, seasonNumber },
 			file: this.getSeasonalNoteFile(jy, seasonNumber),
-			confirmTitle: t("modal.deleteSeasonalNote.title"),
-			confirmMessage: t("modal.deleteSeasonalNote.message")
-				.replace("{season}", seasonName)
-				.replace("{year}", String(jy)),
 			errorNotice: t("notice.error.seasonalNoteDeleteFailed"),
 		});
 	}
@@ -439,8 +424,6 @@ export default class NoteService {
 		await this.deleteNoteWithConfirm({
 			target: { mode: "yearly", jy },
 			file: this.getYearlyNoteFile(jy),
-			confirmTitle: t("modal.deleteYearlyNote.title"),
-			confirmMessage: t("modal.deleteYearlyNote.message").replace("{year}", String(jy)),
 			errorNotice: t("notice.error.yearlyNoteDeleteFailed"),
 		});
 	}
@@ -464,12 +447,11 @@ export default class NoteService {
 		jd: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const { filePath, dateString } = this.pathBuilder.buildDailyNotePath(jy, jm, jd);
+		const target: TNoteNavTarget = { mode: "daily", jy, jm, jd };
 
 		await this.openOrCreateNoteWithConfirm({
-			filePath,
-			confirmTitle: t("modal.createNote.daily.title").replace("{date}", dateString),
-			target: { mode: "daily", jy, jm, jd },
+			filePath: this.pathFor(target),
+			target,
 			openMode,
 		});
 	}
@@ -479,15 +461,11 @@ export default class NoteService {
 		weekNumber: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const filePath = this.pathFor({ mode: "weekly", weekYear: jy, weekNumber });
-		const weekLabel = String(weekNumber).padStart(2, "0");
+		const target: TNoteNavTarget = { mode: "weekly", weekYear: jy, weekNumber };
 
 		await this.openOrCreateNoteWithConfirm({
-			filePath,
-			confirmTitle: t("modal.createNote.weekly.title")
-				.replace("{week}", weekLabel)
-				.replace("{year}", String(jy)),
-			target: { mode: "weekly", weekYear: jy, weekNumber },
+			filePath: this.pathFor(target),
+			target,
 			openMode,
 		});
 	}
@@ -497,18 +475,11 @@ export default class NoteService {
 		jm: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const { filePath, jMonthName } = this.pathBuilder.buildMonthlyNotePath(
-			jy,
-			jm,
-			this.plugin.setting.language,
-		);
+		const target: TNoteNavTarget = { mode: "monthly", jy, jm };
 
 		await this.openOrCreateNoteWithConfirm({
-			filePath,
-			confirmTitle: t("modal.createNote.monthly.title")
-				.replace("{month}", jMonthName)
-				.replace("{year}", String(jy)),
-			target: { mode: "monthly", jy, jm },
+			filePath: this.pathFor(target),
+			target,
 			openMode,
 		});
 	}
@@ -518,29 +489,21 @@ export default class NoteService {
 		seasonNumber: number,
 		openMode: TOpenNoteMode = "current",
 	) {
-		const { filePath, seasonName } = this.pathBuilder.buildSeasonalNotePath(
-			jy,
-			seasonNumber,
-			this.plugin.setting.language,
-		);
+		const target: TNoteNavTarget = { mode: "seasonal", jy, seasonNumber };
 
 		await this.openOrCreateNoteWithConfirm({
-			filePath,
-			confirmTitle: t("modal.createNote.seasonal.title")
-				.replace("{season}", seasonName)
-				.replace("{year}", String(jy)),
-			target: { mode: "seasonal", jy, seasonNumber },
+			filePath: this.pathFor(target),
+			target,
 			openMode,
 		});
 	}
 
 	public async openOrCreateYearlyNote(jy: number, openMode: TOpenNoteMode = "current") {
-		const { filePath } = this.pathBuilder.buildYearlyNotePath(jy);
+		const target: TNoteNavTarget = { mode: "yearly", jy };
 
 		await this.openOrCreateNoteWithConfirm({
-			filePath,
-			confirmTitle: t("modal.createNote.yearly.title").replace("{year}", String(jy)),
-			target: { mode: "yearly", jy },
+			filePath: this.pathFor(target),
+			target,
 			openMode,
 		});
 	}

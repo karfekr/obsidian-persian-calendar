@@ -362,40 +362,38 @@
 		"createNote": {
 			"confirmBtn": "Create",
 			"daily": {
-				"title": "Create daily note \"{date}\"?"
+				"title": "Create daily note «{filename}»?"
 			},
 			"weekly": {
-				"title": "Create weekly note \"Week {week}, {year}\"?"
+				"title": "Create weekly note «{filename}»?"
 			},
 			"monthly": {
-				"title": "Create monthly note \"{month} {year}\"?"
+				"title": "Create monthly note «{filename}»?"
 			},
 			"seasonal": {
-				"title": "Create seasonal note \"{season} {year}\"?"
+				"title": "Create seasonal note «{filename}»?"
 			},
 			"yearly": {
-				"title": "Create yearly note \"Year {year}\"?"
+				"title": "Create yearly note «{filename}»?"
 			}
 		},
-		"deleteDailyNote": {
-			"title": "Delete Daily Note",
-			"message": "Delete daily note for {date}?"
-		},
-		"deleteWeeklyNote": {
-			"title": "Delete Weekly Note",
-			"message": "Delete weekly note for week {week} of {year}?"
-		},
-		"deleteMonthlyNote": {
-			"title": "Delete Monthly Note",
-			"message": "Delete monthly note for {month} {year}?"
-		},
-		"deleteSeasonalNote": {
-			"title": "Delete Seasonal Note",
-			"message": "Delete seasonal note for {season} {year}?"
-		},
-		"deleteYearlyNote": {
-			"title": "Delete Yearly Note",
-			"message": "Delete yearly note for {year}?"
+		"deleteNote": {
+			"confirmBtn": "Delete",
+			"daily": {
+				"title": "Delete daily note «{filename}»?"
+			},
+			"weekly": {
+				"title": "Delete weekly note «{filename}»?"
+			},
+			"monthly": {
+				"title": "Delete monthly note «{filename}»?"
+			},
+			"seasonal": {
+				"title": "Delete seasonal note «{filename}»?"
+			},
+			"yearly": {
+				"title": "Delete yearly note «{filename}»?"
+			}
 		},
 		"datePicker": {
 			"tooltip": "Choose Jalali Date",

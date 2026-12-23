@@ -135,31 +135,31 @@ describe("periodic note creation confirmation", () => {
 		{
 			kind: "daily",
 			invoke: (service: NoteService) => service.openOrCreateDailyNote(1405, 1, 2),
-			expectedTitle: 'Create daily note "1405-01-02"?',
+			expectedTitle: "Create daily note «1405-01-02»?",
 			expectedPath: "Daily/1405-01-02.md",
 		},
 		{
 			kind: "weekly",
 			invoke: (service: NoteService) => service.openOrCreateWeeklyNote(1405, 3),
-			expectedTitle: 'Create weekly note "Week 03, 1405"?',
+			expectedTitle: "Create weekly note «1405-W03»?",
 			expectedPath: "Weekly/1405-W03.md",
 		},
 		{
 			kind: "monthly",
 			invoke: (service: NoteService) => service.openOrCreateMonthlyNote(1405, 4),
-			expectedTitle: 'Create monthly note "Tir 1405"?',
+			expectedTitle: "Create monthly note «1405-04»?",
 			expectedPath: "Monthly/1405-04.md",
 		},
 		{
 			kind: "seasonal",
 			invoke: (service: NoteService) => service.openOrCreateSeasonalNote(1405, 2),
-			expectedTitle: 'Create seasonal note "Summer 1405"?',
+			expectedTitle: "Create seasonal note «1405-S2»?",
 			expectedPath: "Seasonal/1405-S2.md",
 		},
 		{
 			kind: "yearly",
 			invoke: (service: NoteService) => service.openOrCreateYearlyNote(1405),
-			expectedTitle: 'Create yearly note "Year 1405"?',
+			expectedTitle: "Create yearly note «1405»?",
 			expectedPath: "Yearly/1405.md",
 		},
 	])(
@@ -183,7 +183,7 @@ describe("periodic note creation confirmation", () => {
 		},
 	);
 
-	it("prompts for seasonal note creation in Persian and under named profiles", async () => {
+	it("prompts for periodic note creation in Persian and under named profiles using the target filename", async () => {
 		const base = createHarness({ language: "fa", askForCreateNote: true });
 		const [defaultProfile] = profiles(base.setting);
 		const work = {
@@ -206,13 +206,78 @@ describe("periodic note creation confirmation", () => {
 		h.plugin.activeProfileId = "work";
 
 		confirmModalMock.mockResolvedValueOnce(true);
-		await h.noteService.current.openOrCreateSeasonalNote(1405, 1);
+		await h.noteService.current.openOrCreateDailyNote(1405, 1, 2);
 		expect(confirmModalMock).toHaveBeenCalledWith(h.app, {
-			title: "فصل‌نوشت «بهار 1405» ایجاد شود؟",
+			title: "روزنوشت «\u202A1405-01-02\u202C» ایجاد شود؟",
+			confirmText: "ایجاد",
+			message: "",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(true);
+		await h.noteService.current.openOrCreateWeeklyNote(1405, 3);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "هفته‌نوشت «\u202A1405-W03\u202C» ایجاد شود؟",
+			confirmText: "ایجاد",
+			message: "",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(true);
+		await h.noteService.current.openOrCreateMonthlyNote(1405, 4);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "ماه‌نوشت «\u202A1405-04\u202C» ایجاد شود؟",
+			confirmText: "ایجاد",
+			message: "",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(true);
+		await h.noteService.current.openOrCreateSeasonalNote(1405, 1);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "فصل‌نوشت «\u202A1405-S1\u202C» ایجاد شود؟",
 			confirmText: "ایجاد",
 			message: "",
 		});
 		expect(h.create).toHaveBeenCalledWith("Work/Seasonal/1405-S1.md", "");
+
+		confirmModalMock.mockResolvedValueOnce(true);
+		await h.noteService.current.openOrCreateYearlyNote(1405);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "سال‌نوشت «\u202A1405\u202C» ایجاد شود؟",
+			confirmText: "ایجاد",
+			message: "",
+		});
+	});
+
+	it("displays the actual target filename when Gregorian monthly/yearly naming or custom daily format is configured", async () => {
+		const h = createHarness({
+			askForCreateNote: true,
+			dailyNoteFormat: "[Journal-]YYYY-MM-DD",
+			monthlyNoteNaming: "gregorian",
+			yearlyNoteNaming: "gregorian",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(false);
+		await h.noteService.openOrCreateDailyNote(1405, 1, 2);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "Create daily note «Journal-2026-03-22»?",
+			confirmText: "Create",
+			message: "",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(false);
+		await h.noteService.openOrCreateMonthlyNote(1405, 4);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "Create monthly note «2026-06»?",
+			confirmText: "Create",
+			message: "",
+		});
+
+		confirmModalMock.mockResolvedValueOnce(false);
+		await h.noteService.openOrCreateYearlyNote(1405);
+		expect(confirmModalMock).toHaveBeenLastCalledWith(h.app, {
+			title: "Create yearly note «2026»?",
+			confirmText: "Create",
+			message: "",
+		});
 	});
 
 	it("creates seasonal notes without prompting when askForCreateNote is disabled or note exists", async () => {
@@ -242,7 +307,7 @@ describe("periodic note creation confirmation", () => {
 		springCell.click();
 		await vi.waitFor(() =>
 			expect(confirmModalMock).toHaveBeenCalledWith(h.app, {
-				title: 'Create seasonal note "Spring 1405"?',
+				title: "Create seasonal note «1405-S1»?",
 				confirmText: "Create",
 				message: "",
 			}),

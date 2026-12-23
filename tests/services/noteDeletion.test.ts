@@ -182,24 +182,141 @@ describe("profile-aware asynchronous note deletion", () => {
 });
 
 describe("NoteService periodic note deletion", () => {
-	it("finds and deletes a weekly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
-		const file = addFile("Weekly/1403-W05.md");
-		confirmModalMock.mockResolvedValue(true);
+	it.each([
+		{
+			kind: "daily",
+			path: "Daily/1403-01-02.md",
+			invoke: (service: NoteService) => service.deleteDailyNote(1403, 1, 2),
+			expectedTitle: "Delete daily note «1403-01-02»?",
+		},
+		{
+			kind: "weekly",
+			path: "Weekly/1403-W05.md",
+			invoke: (service: NoteService) => service.deleteWeeklyNote(1403, 5),
+			expectedTitle: "Delete weekly note «1403-W05»?",
+		},
+		{
+			kind: "monthly",
+			path: "Monthly/1403-01.md",
+			invoke: (service: NoteService) => service.deleteMonthlyNote(1403, 1),
+			expectedTitle: "Delete monthly note «1403-01»?",
+		},
+		{
+			kind: "seasonal",
+			path: "Seasonal/1403-S2.md",
+			invoke: (service: NoteService) => service.deleteSeasonalNote(1403, 2),
+			expectedTitle: "Delete seasonal note «1403-S2»?",
+		},
+		{
+			kind: "yearly",
+			path: "Yearly/1403.md",
+			invoke: (service: NoteService) => service.deleteYearlyNote(1403),
+			expectedTitle: "Delete yearly note «1403»?",
+		},
+	])(
+		"finds and deletes a $kind note after confirmation using consistent destructive modal options",
+		async ({ path, invoke, expectedTitle }) => {
+			const { service, plugin, addFile, trashFile, refreshViews } = createHarness({
+				dailyNoteFormat: "jYYYY-jMM-jDD",
+			});
+			const file = addFile(path);
+			confirmModalMock.mockResolvedValue(true);
 
-		expect(service.getWeeklyNoteFile(1403, 5)).toBe(file);
+			await invoke(service);
+
+			expect(confirmModalMock).toHaveBeenCalledWith(plugin.app, {
+				title: expectedTitle,
+				confirmText: "Delete",
+				message: "",
+				destructive: true,
+			});
+			expect(trashFile).toHaveBeenCalledWith(file);
+			expect(refreshViews).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it("prompts with the actual target filename in Persian and under named profiles without profile name or full path", async () => {
+		const base = createHarness({ language: "fa", dailyNoteFormat: "jYYYY-jMM-jDD" });
+		const [personal] = profiles(base.plugin.setting);
+		const work = {
+			id: "work",
+			name: "Work",
+			notes: {
+				...personal.notes,
+				dailyNotesPath: "Work/Daily",
+				weeklyNotesPath: "Work/Weekly",
+				monthlyNotesPath: "Work/Monthly",
+				seasonalNotesPath: "Work/Seasonal",
+				yearlyNotesPath: "Work/Yearly",
+			},
+		};
+		const { plugin, service, addFile, trashFile } = createHarness({
+			language: "fa",
+			dailyNoteFormat: "jYYYY-jMM-jDD",
+			...profilePatch([personal, work]),
+		});
+		plugin.noteService = service;
+		plugin.activeProfileId = "work";
+
+		const cases = [
+			{
+				path: "Work/Daily/1403-01-02.md",
+				invoke: () => service.current.deleteDailyNote(1403, 1, 2),
+				expectedTitle: "روزنوشت «\u202A1403-01-02\u202C» حذف شود؟",
+			},
+			{
+				path: "Work/Weekly/1403-W05.md",
+				invoke: () => service.current.deleteWeeklyNote(1403, 5),
+				expectedTitle: "هفته‌نوشت «\u202A1403-W05\u202C» حذف شود؟",
+			},
+			{
+				path: "Work/Monthly/1403-01.md",
+				invoke: () => service.current.deleteMonthlyNote(1403, 1),
+				expectedTitle: "ماه‌نوشت «\u202A1403-01\u202C» حذف شود؟",
+			},
+			{
+				path: "Work/Seasonal/1403-S2.md",
+				invoke: () => service.current.deleteSeasonalNote(1403, 2),
+				expectedTitle: "فصل‌نوشت «\u202A1403-S2\u202C» حذف شود؟",
+			},
+			{
+				path: "Work/Yearly/1403.md",
+				invoke: () => service.current.deleteYearlyNote(1403),
+				expectedTitle: "سال‌نوشت «\u202A1403\u202C» حذف شود؟",
+			},
+		];
+
+		for (const item of cases) {
+			const file = addFile(item.path);
+			confirmModalMock.mockResolvedValueOnce(true);
+			await item.invoke();
+			expect(confirmModalMock).toHaveBeenLastCalledWith(plugin.app, {
+				title: item.expectedTitle,
+				confirmText: "حذف",
+				message: "",
+				destructive: true,
+			});
+			expect(trashFile).toHaveBeenCalledWith(file);
+		}
+	});
+
+	it("displays the actual legacy unpadded weekly filename when confirming deletion", async () => {
+		const { service, plugin, addFile, trashFile } = createHarness();
+		const file = addFile("Weekly/1403-W5.md");
+		confirmModalMock.mockResolvedValueOnce(true);
 
 		await service.deleteWeeklyNote(1403, 5);
 
 		expect(confirmModalMock).toHaveBeenCalledWith(plugin.app, {
-			title: "Delete Weekly Note",
-			message: "Delete weekly note for week 05 of 1403?",
+			title: "Delete weekly note «1403-W5»?",
+			confirmText: "Delete",
+			message: "",
+			destructive: true,
 		});
 		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
-	it("deletes legacy unpadded weekly notes", async () => {
+	it("deletes legacy unpadded weekly notes without prompting when askForDeleteNote is disabled", async () => {
 		const { service, addFile, trashFile } = createHarness({ askForDeleteNote: false });
 		const file = addFile("Weekly/1403-W5.md");
 
@@ -207,57 +324,6 @@ describe("NoteService periodic note deletion", () => {
 
 		expect(confirmModalMock).not.toHaveBeenCalled();
 		expect(trashFile).toHaveBeenCalledWith(file);
-	});
-
-	it("finds and deletes a monthly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
-		const file = addFile("Monthly/1403-01.md");
-		confirmModalMock.mockResolvedValue(true);
-
-		expect(service.getMonthlyNoteFile(1403, 1)).toBe(file);
-
-		await service.deleteMonthlyNote(1403, 1);
-
-		expect(confirmModalMock).toHaveBeenCalledWith(plugin.app, {
-			title: "Delete Monthly Note",
-			message: "Delete monthly note for Farvardin 1403?",
-		});
-		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(refreshViews).toHaveBeenCalledTimes(1);
-	});
-
-	it("finds and deletes a seasonal note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
-		const file = addFile("Seasonal/1403-S2.md");
-		confirmModalMock.mockResolvedValue(true);
-
-		expect(service.getSeasonalNoteFile(1403, 2)).toBe(file);
-
-		await service.deleteSeasonalNote(1403, 2);
-
-		expect(confirmModalMock).toHaveBeenCalledWith(plugin.app, {
-			title: "Delete Seasonal Note",
-			message: "Delete seasonal note for Summer 1403?",
-		});
-		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(refreshViews).toHaveBeenCalledTimes(1);
-	});
-
-	it("finds and deletes a yearly note after confirmation", async () => {
-		const { service, plugin, addFile, trashFile, refreshViews } = createHarness();
-		const file = addFile("Yearly/1403.md");
-		confirmModalMock.mockResolvedValue(true);
-
-		expect(service.getYearlyNoteFile(1403)).toBe(file);
-
-		await service.deleteYearlyNote(1403);
-
-		expect(confirmModalMock).toHaveBeenCalledWith(plugin.app, {
-			title: "Delete Yearly Note",
-			message: "Delete yearly note for 1403?",
-		});
-		expect(trashFile).toHaveBeenCalledWith(file);
-		expect(refreshViews).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not trash note when confirmation is cancelled", async () => {

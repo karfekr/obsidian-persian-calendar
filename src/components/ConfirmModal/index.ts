@@ -14,6 +14,7 @@ class ConfirmModal extends Modal {
 		messageText: string,
 		resolve: (value: boolean) => void,
 		private readonly confirmText?: string,
+		private readonly destructive = false,
 	) {
 		super(app);
 		this.titleText = titleText;
@@ -55,7 +56,13 @@ class ConfirmModal extends Modal {
 
 		const confirmBtn = buttons.createEl("button", {
 			text: this.confirmText ?? t("modal.confirmModal.confirmBtn"),
-			cls: "persian-calendar__cmodal-confirm",
+			cls: this.destructive
+				? [
+						"persian-calendar__cmodal-confirm",
+						"persian-calendar__cmodal-confirm--destructive",
+						"mod-warning",
+					]
+				: "persian-calendar__cmodal-confirm",
 		});
 
 		confirmBtn.onclick = () => {
@@ -78,12 +85,24 @@ class ConfirmModal extends Modal {
 
 export default function createNoteModal(
 	app: App,
-	options?: { title?: string; message?: string; confirmText?: string },
+	options?: {
+		title?: string;
+		message?: string;
+		confirmText?: string;
+		destructive?: boolean;
+	},
 ): Promise<boolean> {
 	const title = options?.title ?? t("modal.confirmModal.title");
 	const message = options?.message ?? t("modal.confirmModal.message");
 
 	return new Promise((resolve) => {
-		new ConfirmModal(app, title, message, resolve, options?.confirmText).open();
+		new ConfirmModal(
+			app,
+			title,
+			message,
+			resolve,
+			options?.confirmText,
+			options?.destructive,
+		).open();
 	});
 }

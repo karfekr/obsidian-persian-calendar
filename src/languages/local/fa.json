@@ -362,40 +362,38 @@
 		"createNote": {
 			"confirmBtn": "ایجاد",
 			"daily": {
-				"title": "روزنوشت «\u202A{date}\u202C» ایجاد شود؟"
+				"title": "روزنوشت «\u202A{filename}\u202C» ایجاد شود؟"
 			},
 			"weekly": {
-				"title": "هفته‌نوشت «هفتهٔ {week} سال {year}» ایجاد شود؟"
+				"title": "هفته‌نوشت «\u202A{filename}\u202C» ایجاد شود؟"
 			},
 			"monthly": {
-				"title": "ماه‌نوشت «{month} {year}» ایجاد شود؟"
+				"title": "ماه‌نوشت «\u202A{filename}\u202C» ایجاد شود؟"
 			},
 			"seasonal": {
-				"title": "فصل‌نوشت «{season} {year}» ایجاد شود؟"
+				"title": "فصل‌نوشت «\u202A{filename}\u202C» ایجاد شود؟"
 			},
 			"yearly": {
-				"title": "سال‌نوشت «سال {year}» ایجاد شود؟"
+				"title": "سال‌نوشت «\u202A{filename}\u202C» ایجاد شود؟"
 			}
 		},
-		"deleteDailyNote": {
-			"title": "حذف روزنوشت",
-			"message": "روزنوشت \u202A{date}\u202C حذف شود؟"
-		},
-		"deleteWeeklyNote": {
-			"title": "حذف هفته‌نوشت",
-			"message": "هفته‌نوشت هفته‌ی {week}ام سال {year} حذف شود؟"
-		},
-		"deleteMonthlyNote": {
-			"title": "حذف ماه‌نوشت",
-			"message": "ماه‌نوشت {month} {year} حذف شود؟"
-		},
-		"deleteSeasonalNote": {
-			"title": "حذف فصل‌نوشت",
-			"message": "فصل‌نوشت {season} {year} حذف شود؟"
-		},
-		"deleteYearlyNote": {
-			"title": "حذف سال‌نوشت",
-			"message": "سال‌نوشت {year} حذف شود؟"
+		"deleteNote": {
+			"confirmBtn": "حذف",
+			"daily": {
+				"title": "روزنوشت «\u202A{filename}\u202C» حذف شود؟"
+			},
+			"weekly": {
+				"title": "هفته‌نوشت «\u202A{filename}\u202C» حذف شود؟"
+			},
+			"monthly": {
+				"title": "ماه‌نوشت «\u202A{filename}\u202C» حذف شود؟"
+			},
+			"seasonal": {
+				"title": "فصل‌نوشت «\u202A{filename}\u202C» حذف شود؟"
+			},
+			"yearly": {
+				"title": "سال‌نوشت «\u202A{filename}\u202C» حذف شود؟"
+			}
 		},
 		"datePicker": {
 			"tooltip": "انتخاب تاریخ به هجری شمسی",

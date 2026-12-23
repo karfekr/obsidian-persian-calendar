@@ -19,6 +19,11 @@
 	color: var(--color-base-05);
 }
 
+.persian-calendar__cmodal-confirm.persian-calendar__cmodal-confirm--destructive {
+	background-color: var(--background-modifier-error, var(--color-red, #e5484d));
+	color: var(--text-on-accent, var(--color-base-05));
+}
+
 @media (max-width: 600px) {
 	.persian-calendar__cmodal-container {
 		flex-direction: column;
