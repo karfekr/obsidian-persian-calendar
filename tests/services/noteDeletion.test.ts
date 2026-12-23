@@ -1,3 +1,4 @@
+import { deferred } from "../helpers/deferred";
 import type { App, TAbstractFile } from "obsidian";
 import type * as Obsidian from "obsidian";
 import { Platform, TFile } from "obsidian";
@@ -5,6 +6,7 @@ import { DEFAULT_SETTING } from "src/constants";
 import { setLocal } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import NoteService from "src/services/NoteService";
+import { kinds, profilePatch, profiles } from "src/services/profiles";
 import CalendarBodyRender from "src/templates/CalendarView/CalendarRenderer/CalendarBody";
 import { openNoteContextMenu } from "src/templates/CalendarView/CalendarRenderer/noteContextMenu";
 import type { TSetting } from "src/types";
@@ -133,6 +135,50 @@ beforeEach(() => {
 	menuItems.length = 0;
 	separatorCalls.mockReset();
 	showAtMouseEventMock.mockReset();
+});
+
+describe("profile-aware asynchronous note deletion", () => {
+	it.each([false, true])(
+		"revalidates a delayed confirmation after profile switch (edit: %s)",
+		async (edit) => {
+			const { plugin, service, addFile, files, trashFile } = createHarness({
+				dailyNoteFormat: "jYYYY-jMM-jDD",
+			});
+			plugin.noteService = service;
+			const personal = profiles(plugin.setting)[0];
+			const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+			for (const kind of kinds)
+				work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
+			Object.assign(plugin.setting, profilePatch([personal, work]));
+			const [personalService, workService] = service.all;
+			const target = { mode: "daily", jy: 1405, jm: 9, jd: 1 } as const;
+			const personalFile = addFile(personalService.pathFor(target));
+			const workFile = addFile(workService.pathFor(target));
+			const confirmation = deferred<boolean>();
+			confirmModalMock.mockReturnValueOnce(confirmation.promise);
+			plugin.activeProfileId = "work";
+
+			const deletion = service.current.deleteDailyNote(1405, 9, 1);
+			expect(confirmModalMock).toHaveBeenCalledOnce();
+			plugin.activeProfileId = personal.id;
+			if (edit) {
+				const list = profiles(plugin.setting);
+				list[1] = { ...list[1], notes: { ...list[1].notes, dailyNotesPath: "Moved/Daily" } };
+				Object.assign(plugin.setting, profilePatch(list));
+			}
+			confirmation.resolve(true);
+			await deletion;
+
+			expect(files.get(personalFile.path)).toBe(personalFile);
+			if (edit) {
+				expect(trashFile).not.toHaveBeenCalled();
+				expect(files.get(workFile.path)).toBe(workFile);
+			} else {
+				expect(trashFile).toHaveBeenCalledExactlyOnceWith(workFile);
+				expect(files.has(workFile.path)).toBe(false);
+			}
+		},
+	);
 });
 
 describe("NoteService periodic note deletion", () => {

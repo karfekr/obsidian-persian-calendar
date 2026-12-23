@@ -1,4 +1,5 @@
 import { setAdapter } from "persian-holidays";
+import { Platform } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
 import en from "src/languages/local/en.json";
 import fa from "src/languages/local/fa.json";
@@ -28,6 +29,8 @@ type MockNode = {
 	classes: Set<string>;
 	attrs: Record<string, string>;
 	cssProps: Record<string, string>;
+	offsetWidth: number;
+	offsetHeight: number;
 	textContent: string;
 	value?: string;
 	children: MockNode[];
@@ -67,6 +70,8 @@ function createMockNode(tag = "div"): MockNode {
 		classes: new Set<string>(),
 		attrs: {},
 		cssProps: {},
+		offsetWidth: 160,
+		offsetHeight: 50,
 		textContent: "",
 		children: [],
 		listeners: {},
@@ -730,6 +735,87 @@ date: "1405-05-01"
 		expect(missing.container.querySelector(".persian-calendar__calendar")).not.toBeNull();
 		expect(workService.getDaysWithNotes).toHaveBeenCalled();
 	});
+
+	it.each(["en", "fa"] as const)(
+		"renders an accessible %s compact dashboard and handles mobile touch",
+		(language) => {
+			const platform = { ...Platform };
+			Object.assign(Platform, { isMobile: true, isMobileApp: true });
+			setLocal(language);
+			const setting = makeSetting({ ...eventsOff, language, showCustomEvents: true });
+			const root = makeNoteService(undefined, [1]);
+			const { plugin } = createPlugin(setting, root);
+			plugin.vaultEventService.getEvents.mockReturnValue([
+				{
+					id: "event",
+					title: "Event",
+					calendar: "jalali",
+					month: 5,
+					day: 1,
+					isHoliday: false,
+					enabled: true,
+				},
+			]);
+			const { calendar, container } = mount(plugin, 'date: "1405-05-01"\nshowWeekNumbers: false');
+			try {
+				const grid = container.querySelector(".persian-calendar__calendar--embedded");
+				expect(grid?.classes.has("persian-calendar__calendar--weekless")).toBe(true);
+				expect(grid?.attrs.dir).toBe(language === "fa" ? "rtl" : "ltr");
+				expect(container.querySelector(".persian-calendar__week-numbers")).toBeNull();
+				const day = currentMonthDay(container, 1)!;
+				expect(day.attrs.role).toBe("button");
+				expect(day.attrs.tabindex).toBe("0");
+				expect(day.classes.has("persian-calendar__day--has-note")).toBe(true);
+
+				// Supply viewport and tooltip measurements for the positioning logic;
+				// the mock does not apply actual browser CSS or container queries.
+				const body = createMockNode("body");
+				const doc = {
+					body,
+					visibilityState: "visible",
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn(),
+				};
+				const win = {
+					innerWidth: 280,
+					innerHeight: 400,
+					scrollY: 0,
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn(),
+					setTimeout: vi.fn(() => 1),
+					clearTimeout: vi.fn(),
+				};
+				day.emit("touchstart", {
+					doc,
+					win,
+					type: "touchstart",
+					touches: [{ pageX: 5, pageY: 380 }],
+				});
+				const tooltip = body.querySelector(".persian-calendar__tooltip")!;
+				expect(tooltip.classes.has("is-visible")).toBe(true);
+				expect(tooltip.cssProps["--persian-calendar-tooltip-left"]).toBe("15px");
+				expect(tooltip.cssProps["--persian-calendar-tooltip-top"]).toBe("320px");
+				day.emit("touchmove");
+				expect(tooltip.classes.has("is-visible")).toBe(false);
+				expect(win.clearTimeout).toHaveBeenCalledWith(1);
+
+				// The compatibility mouse event following a touch must not reopen the tooltip.
+				day.emit("mouseenter", {
+					doc,
+					win,
+					pageX: 5,
+					pageY: 380,
+					sourceCapabilities: { firesTouchEvents: true },
+				});
+				expect(tooltip.classes.has("is-visible")).toBe(false);
+				day.click();
+				expect(root.openOrCreateDailyNote).toHaveBeenCalledExactlyOnceWith(1405, 5, 1);
+			} finally {
+				calendar.onunload();
+				Object.assign(Platform, platform);
+			}
+		},
+	);
 
 	it("unsubscribes, unregisters, and removes tooltip wrappers on unload", () => {
 		const setting = makeSetting({ showHolidays: true, showIROfficialEvents: true });

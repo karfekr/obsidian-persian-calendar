@@ -2,6 +2,7 @@ import PersianCalendarPlugin from "src/main";
 import type { Setting, SettingDefinitionItem, SettingGroup } from "obsidian";
 import * as confirmModal from "src/components/ConfirmModal";
 import { setLocal, t } from "src/languages";
+import NotePathBuilder from "src/services/NotePathBuilder";
 import CalendarSettingTab from "src/templates/Setting";
 import { getNameSettings } from "src/templates/Setting/sections/NameSection";
 import en from "src/languages/local/en.json";
@@ -96,6 +97,81 @@ it("persists selection locally and retains the ID across edits and restarts", as
 	expect(plugin.activeProfileId).toBe(personal.id);
 	expect(profiles(plugin.setting)).toEqual([personal]);
 });
+it("loads persisted v5.7 settings and preserves existing journal paths through first profile save", async () => {
+	// Shape used by v5.7.0 (tag 08c7b77); deliberately do not derive from v6 defaults.
+	const oldSettings = {
+		lastSeenVersion: "5.7.0",
+		legacyPathPatternsMigrated: true,
+		bracketedPathPatternsMigrated: true,
+		dismissPlaceholderDeprecationNotice: true,
+		language: "en",
+		dateFormat: "gregorian",
+		dailyNoteFormat: "YYYY-MM-DD",
+		monthlyNoteNaming: "gregorian",
+		yearlyNoteNaming: "jalali",
+		weekCalculation: "jalali-first-week-start",
+		dailyNotesPath: "My journal/[jYYYY]/Daily",
+		weeklyNotesPath: "My journal/[jYYYY]/Weekly",
+		monthlyNotesPath: "My journal/[jYYYY]/Monthly",
+		seasonalNotesPath: "My journal/[jYYYY]/Seasons",
+		yearlyNotesPath: "My journal/[jYYYY]/Yearly",
+		dailyTemplatePath: "Templates/Daily.md",
+		weeklyTemplatePath: "Templates/Weekly.md",
+		monthlyTemplatePath: "Templates/Monthly.md",
+		seasonalTemplatePath: "Templates/Season.md",
+		yearlyTemplatePath: "Templates/Year.md",
+		weekendDays: {
+			saturday: false,
+			sunday: false,
+			monday: false,
+			tuesday: false,
+			wednesday: false,
+			thursday: true,
+			friday: true,
+		},
+		vaultEventSources: [{ id: "family", path: "Family.md", calendar: "jalali", enabled: true }],
+		askForDeleteNote: false,
+	} as const;
+	const { plugin, saveData } = lifecycle();
+	let stored: unknown = structuredClone(oldSettings);
+	vi.spyOn(plugin as PersianCalendarPlugin, "loadData").mockImplementation(async () =>
+		structuredClone(stored),
+	);
+	saveData.mockImplementation(async (next) => {
+		stored = structuredClone(next);
+	});
+
+	await plugin.loadSetting();
+	expect(plugin.setting).toMatchObject(oldSettings);
+	expect(plugin.setting.profiles).toBeUndefined();
+	expect(plugin.activeProfileId).toBe("default");
+	expect(saveData).not.toHaveBeenCalled();
+	const personal = profiles(plugin.setting)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const kind of kinds)
+		work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
+
+	const addresses = () => {
+		const builder = new NotePathBuilder(plugin);
+		return [
+			builder.buildDailyNotePath(1405, 9, 1).filePath,
+			builder.buildWeeklyNotePath(1405, 1).filePath,
+			builder.buildMonthlyNotePath(1405, 9).filePath,
+			builder.buildSeasonalNotePath(1405, 3).filePath,
+			builder.buildYearlyNotePath(1405).filePath,
+		];
+	};
+	const before = addresses();
+	expect(before[0]).toBe("My journal/1405/Daily/2026-11-22.md");
+	await plugin.saveProfiles([personal, work], undefined);
+	await plugin.loadSetting();
+
+	expect(plugin.setting).toMatchObject(oldSettings);
+	expect(profiles(plugin.setting)).toEqual([personal, work]);
+	expect(addresses()).toEqual(before);
+	expect(saveData).toHaveBeenCalledTimes(1);
+});
+
 it("retries failed writes and rejects a competing stale draft", async () => {
 	const { plugin, personal, work, saveData } = lifecycle();
 	saveData.mockRejectedValueOnce(Error("disk"));
