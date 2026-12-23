@@ -3,10 +3,25 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.1.0",
+		changes: {
+			fa: [
+				"پشتیبانی از کلیک میانی ماوس برای باز کردن یادداشت‌های روزانه، هفتگی، ماهانه، فصلی، سالانه و دکمهٔ «امروز» در تب جدید",
+				"بازگرداندن پیشنهاد خودکار مسیر پوشه‌ها در فرم ساخت و ویرایش پروفایل‌ها",
+				"بهبود ظاهر تنظیمات پلاگین",
+			],
+			en: [
+				"Added middle-click support to open daily, weekly, monthly, seasonal, yearly notes, and the Today button in a new tab across the calendar view and embedded calendars",
+				"Restored folder path autocomplete in profile creation and editing forms",
+				"Centered the settings top navigation buttons and prevented horizontal layout shifts when switching between settings tabs",
+			],
+		},
+	},
+	{
 		version: "6.0.0",
 		changes: {
 			fa: [
-				"افزودن پروفایل‌های متعدد تقویم با پوشه‌ها و قالب‌های جداگانه، انتخاب‌گر پروفایل در سربرگ تقویم و گزینهٔ «باز کردن در پروفایل…» در منوی راست‌کلیک",
+				"افزودن پروفایل‌های متعدد با پوشه‌ها و قالب‌های جداگانه",
 				"افزودن تقویم تعاملی داخل یادداشت‌ها با بلوک کد",
 				"بهبود ظاهر و فیلترهای خط زمانی و افزودن دیگر یادداشت‌های دوره‌ای به آن",
 				"ساده‌سازی ظاهر تنظیمات افزونه و پنجره‌های تأیید ساخت یادداشت‌های دوره‌ای",
