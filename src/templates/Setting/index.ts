@@ -113,6 +113,8 @@ export default class CalendarSettingTab extends PluginSettingTab {
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
+		this.containerEl?.addClass("persian-calendar");
+		this.containerEl?.addClass("persian-calendar-settings");
 		if (this.profilePage) return this.profilePage.getSettingDefinitions(this.containerEl);
 		const sections: Record<SettingsTab, SettingDefinitionItem[]> = {
 			general: getGeneralSettings(),
@@ -140,7 +142,6 @@ export default class CalendarSettingTab extends PluginSettingTab {
 					setting.settingEl.empty();
 					setting.setClass("persian-calendar-settings-header");
 
-					this.containerEl.addClass("persian-calendar");
 					this.containerEl.setAttr("dir", getDirection());
 
 					this.renderBanner(setting.settingEl);

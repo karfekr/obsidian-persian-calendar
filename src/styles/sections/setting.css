@@ -1,3 +1,8 @@
+.persian-calendar-settings,
+.vertical-tab-content.persian-calendar-settings {
+	scrollbar-gutter: stable;
+}
+
 .persian-calendar-settings-header {
 	display: block;
 }
@@ -5,6 +10,7 @@
 .persian-calendar-settings-tabs {
 	display: flex;
 	flex-wrap: wrap;
+	justify-content: center;
 	gap: var(--size-4-2);
 }
 
