@@ -1,5 +1,5 @@
-import { ButtonComponent, Notice } from "obsidian";
-import type { Setting, SettingDefinitionItem } from "obsidian";
+import { AbstractInputSuggest, ButtonComponent, Notice, prepareFuzzySearch } from "obsidian";
+import type { Setting, SettingDefinitionItem, TFolder } from "obsidian";
 import createNoteModal from "src/components/ConfirmModal";
 import { DEFAULT_SETTING } from "src/constants/setting";
 import { getDirection, t } from "src/languages";
@@ -75,6 +75,26 @@ export function getProfileSettings(
 
 const REQUIRED_FIELDS = ["profileName", ...kinds.map((kind) => `${kind}NotesPath`)];
 
+export class FolderSuggest extends AbstractInputSuggest<TFolder> {
+	getSuggestions(query: string): TFolder[] {
+		const folders = (this.app.vault?.getAllFolders?.() ?? []).filter((folder) => !folder.isRoot());
+		const trimmed = query.trim();
+		if (!trimmed) {
+			return [...folders].sort((a, b) => a.path.localeCompare(b.path));
+		}
+		const search = prepareFuzzySearch(trimmed);
+		return folders
+			.map((folder) => ({ folder, score: search(folder.path)?.score ?? -Infinity }))
+			.filter(({ score }) => score > -Infinity)
+			.sort((a, b) => b.score - a.score || a.folder.path.localeCompare(b.folder.path))
+			.map(({ folder }) => folder);
+	}
+
+	renderSuggestion(folder: TFolder, el: HTMLElement): void {
+		el.setText(folder.path);
+	}
+}
+
 export class ProfileEditorPage {
 	private readonly expected: TSetting["profiles"];
 	private readonly list: Profile[];
@@ -127,8 +147,9 @@ export class ProfileEditorPage {
 			?.setAttribute("aria-invalid", String(this.validationAttempted && this.isMissing(key)));
 	}
 
-	private renderRequiredField(setting: Setting, key: string) {
+	private renderRequiredField(setting: Setting, key: string, folderSuggest = false) {
 		let inputEl: HTMLInputElement;
+		let suggest: FolderSuggest | undefined;
 		setting.addText((input) => {
 			inputEl = input.inputEl;
 			inputEl.addClass("persian-calendar-profile-required");
@@ -139,9 +160,18 @@ export class ProfileEditorPage {
 			input
 				.setValue(this.getControlValue(key) ?? "")
 				.onChange((value) => this.setControlValue(key, value));
+			if (folderSuggest) {
+				suggest = new FolderSuggest(this.plugin.app, inputEl);
+				suggest.onSelect((folder) => {
+					input.setValue(folder.path);
+					this.setControlValue(key, folder.path);
+					suggest?.close();
+				});
+			}
 			this.updateFieldError(key);
 		});
 		return () => {
+			suggest?.close();
 			if (this.requiredInputs.get(key) === inputEl) this.requiredInputs.delete(key);
 		};
 	}
@@ -212,7 +242,7 @@ export class ProfileEditorPage {
 					};
 				},
 			},
-			...getPathSettings((setting, key) => this.renderRequiredField(setting, key)),
+			...getPathSettings((setting, key) => this.renderRequiredField(setting, key, true)),
 			...getTemplateSettings(),
 		];
 	}

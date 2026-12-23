@@ -28,6 +28,57 @@ export class TFolder extends TAbstractFile {
 	isRoot = () => false;
 }
 
+export abstract class AbstractInputSuggest<T> {
+	private selectCallback?: (value: T, evt: MouseEvent | KeyboardEvent) => unknown;
+
+	constructor(
+		public app: unknown,
+		public inputEl: HTMLInputElement | HTMLDivElement,
+	) {}
+
+	setValue(value: string): void {
+		if ("value" in this.inputEl) {
+			this.inputEl.value = value;
+		}
+	}
+
+	getValue(): string {
+		return "value" in this.inputEl ? this.inputEl.value : "";
+	}
+
+	protected abstract getSuggestions(query: string): T[] | Promise<T[]>;
+	abstract renderSuggestion(value: T, el: HTMLElement): void;
+
+	selectSuggestion(value: T, evt: MouseEvent | KeyboardEvent): void {
+		this.selectCallback?.(value, evt);
+	}
+
+	onSelect(callback: (value: T, evt: MouseEvent | KeyboardEvent) => unknown): this {
+		this.selectCallback = callback;
+		return this;
+	}
+
+	open(): void {}
+	close(): void {}
+}
+
+export function prepareFuzzySearch(query: string) {
+	const needle = query.trim().toLowerCase();
+	return (text: string) => {
+		if (!needle) return { score: 0, matches: [] };
+		const haystack = text.toLowerCase();
+		const index = haystack.indexOf(needle);
+		if (index >= 0) return { score: 100 - index - haystack.length * 0.01, matches: [] };
+		let pos = 0;
+		for (const ch of needle) {
+			pos = haystack.indexOf(ch, pos);
+			if (pos < 0) return null;
+			pos++;
+		}
+		return { score: 10 - haystack.length * 0.01, matches: [] };
+	};
+}
+
 export class MarkdownView {
 	file: unknown = null;
 	leaf: unknown = null;

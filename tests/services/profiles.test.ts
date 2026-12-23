@@ -1,10 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import PersianCalendarPlugin from "src/main";
 import type { Setting, SettingDefinitionItem, SettingGroup } from "obsidian";
+import { AbstractInputSuggest, TFolder } from "obsidian";
 import * as confirmModal from "src/components/ConfirmModal";
 import { setLocal, t } from "src/languages";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import CalendarSettingTab from "src/templates/Setting";
 import { getNameSettings } from "src/templates/Setting/sections/NameSection";
+import { FolderSuggest, ProfileEditorPage } from "src/templates/Setting/sections/ProfileSection";
 import en from "src/languages/local/en.json";
 import fa from "src/languages/local/fa.json";
 import { describe, it, expect } from "vitest";
@@ -500,4 +504,155 @@ it("shows only configurable note naming settings", () => {
 	expect(
 		"items" in group && group.items?.map((item) => "control" in item && item.control?.key),
 	).toEqual(["dailyNoteFormat", "weekCalculation", "monthlyNoteNaming", "yearlyNoteNaming"]);
+});
+
+it("marks the settings container for stable scrollbar gutter and centers tabs in CSS", () => {
+	const { plugin } = lifecycle();
+	plugin.register = vi.fn();
+	const tab = new CalendarSettingTab(plugin.app, plugin);
+	const container = new HeaderNode("div");
+	tab.containerEl = container as unknown as HTMLElement;
+
+	tab.getSettingDefinitions();
+	expect(container.classes.has("persian-calendar")).toBe(true);
+	expect(container.classes.has("persian-calendar-settings")).toBe(true);
+
+	const css = fs.readFileSync(
+		path.resolve(process.cwd(), "src/styles/sections/setting.css"),
+		"utf8",
+	);
+	expect(css).toMatch(/\.persian-calendar-settings[\s\S]*?scrollbar-gutter:\s*stable/);
+	expect(css).toMatch(/\.persian-calendar-settings-tabs\s*\{[^}]*justify-content:\s*center/);
+});
+
+function makeFolder(folderPath: string, root = false): TFolder {
+	const folder = new TFolder();
+	folder.path = folderPath;
+	folder.name = folderPath.split("/").pop() ?? "";
+	folder.isRoot = () => root;
+	return folder;
+}
+
+it("suggests vault folders with nested paths and integrates with ProfileEditorPage validation", async () => {
+	const { plugin, personal, saveData } = lifecycle();
+	const folders = [
+		makeFolder("/", true),
+		makeFolder("Work/Journal/Daily"),
+		makeFolder("Journal"),
+		makeFolder("Journal/1405/Daily"),
+		makeFolder("Archive"),
+	];
+	(plugin.app as unknown as { vault: { getAllFolders: () => TFolder[] } }).vault = {
+		getAllFolders: () => folders,
+	};
+
+	const inputEl = { value: "", addClass: vi.fn(), setAttribute: vi.fn() };
+	const folderSuggest = new FolderSuggest(plugin.app, inputEl as unknown as HTMLInputElement);
+	expect(folderSuggest.getSuggestions("").map((f) => f.path)).toEqual([
+		"Archive",
+		"Journal",
+		"Journal/1405/Daily",
+		"Work/Journal/Daily",
+	]);
+	expect(folderSuggest.getSuggestions("Journal/1405").map((f) => f.path)).toEqual([
+		"Journal/1405/Daily",
+	]);
+	const rendered = { setText: vi.fn() };
+	folderSuggest.renderSuggestion(folders[3], rendered as unknown as HTMLElement);
+	expect(rendered.setText).toHaveBeenCalledWith("Journal/1405/Daily");
+
+	const closeSpy = vi.spyOn(AbstractInputSuggest.prototype, "close");
+	const originalOnSelect = Object.getOwnPropertyDescriptor(
+		AbstractInputSuggest.prototype,
+		"onSelect",
+	)?.value as <T>(
+		this: AbstractInputSuggest<T>,
+		cb: (value: T, evt: MouseEvent | KeyboardEvent) => unknown,
+	) => AbstractInputSuggest<T>;
+	const createdSuggests: FolderSuggest[] = [];
+	const onSelectSpy = vi
+		.spyOn(AbstractInputSuggest.prototype, "onSelect")
+		.mockImplementation(function (this: FolderSuggest, cb) {
+			createdSuggests.push(this);
+			return originalOnSelect.call(this, cb);
+		});
+
+	try {
+		const container = new HeaderNode("div");
+		const page = new ProfileEditorPage(plugin, vi.fn());
+		const defs = page.getSettingDefinitions(container as unknown as HTMLElement);
+		const [, paths] = defs;
+		if (!("items" in paths) || !paths.items) throw Error("Missing profile path fields");
+
+		const nameField = renderRequiredInput(defs[0]);
+		expect(createdSuggests).toHaveLength(0);
+
+		const pathInputs = paths.items.map((item) => {
+			let currentValue = "";
+			const attrs = new Map<string, string>();
+			const input = {
+				inputEl: {
+					addClass: vi.fn(),
+					setAttribute: (key: string, value: string) => attrs.set(key, value),
+				},
+				setValue(value: string) {
+					currentValue = value;
+					return this;
+				},
+				onChange(callback: (value: string) => void) {
+					input.triggerChange = callback;
+					return this;
+				},
+				triggerChange: (_value: string) => {},
+			};
+			const setting = {
+				nameEl: { textContent: "name" in item ? item.name : "" },
+				addText: (render: (component: typeof input) => void) => render(input),
+			};
+			const cleanup =
+				"render" in item
+					? item.render!(setting as unknown as Setting, {} as SettingGroup)
+					: undefined;
+			return {
+				attrs,
+				getValue: () => currentValue,
+				change: (v: string) => input.triggerChange(v),
+				cleanup,
+			};
+		});
+
+		expect(createdSuggests).toHaveLength(5);
+
+		// Trigger validation error first, then clear via keyboard/mouse suggestion selection
+		nameField.change("Custom");
+		const dailyInput = pathInputs[0];
+		expect(dailyInput.attrs.get("aria-invalid")).toBe("false");
+
+		// Simulate mouse selection on daily path suggest
+		createdSuggests[0].selectSuggestion(folders[3], { type: "click" } as MouseEvent);
+		expect(dailyInput.getValue()).toBe("Journal/1405/Daily");
+		expect(page.getControlValue("dailyNotesPath")).toBe("Journal/1405/Daily");
+		expect(dailyInput.attrs.get("aria-invalid")).toBe("false");
+		expect(closeSpy).toHaveBeenCalled();
+
+		// User can continue typing dynamic tokens after selecting a folder
+		dailyInput.change("Journal/1405/Daily/[jYYYY]");
+		expect(page.getControlValue("dailyNotesPath")).toBe("Journal/1405/Daily/[jYYYY]");
+
+		// Simulate keyboard Enter selection on weekly path suggest
+		createdSuggests[1].selectSuggestion(folders[2], {
+			type: "keydown",
+			key: "Enter",
+		} as KeyboardEvent);
+		expect(pathInputs[1].getValue()).toBe("Journal");
+		expect(page.getControlValue("weeklyNotesPath")).toBe("Journal");
+
+		for (const field of pathInputs) field.cleanup?.();
+		expect(closeSpy.mock.calls.length).toBeGreaterThanOrEqual(7);
+		expect(saveData).not.toHaveBeenCalled();
+		expect(profiles(plugin.setting)).toEqual([personal]);
+	} finally {
+		onSelectSpy.mockRestore();
+		closeSpy.mockRestore();
+	}
 });
