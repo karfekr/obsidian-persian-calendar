@@ -70,14 +70,10 @@
 		"loadMore": "Load more notes",
 		"readError": "Couldn't preview this note.",
 		"filterTitle": "Filters",
-		"search": "Search text or #tags",
-		"dateRange": "Date range",
-		"dates": {
-			"all": "All dates",
-			"week": "This week",
-			"month": "This month",
-			"season": "This season"
-		},
+		"search": "Search",
+		"include": "Include",
+		"exclude": "Exclude",
+		"searchPlaceholder": "Text or #tags",
 		"noteTypes": "Periodic note types",
 		"kinds": {
 			"daily": "Daily",

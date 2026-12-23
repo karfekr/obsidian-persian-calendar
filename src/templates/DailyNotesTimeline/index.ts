@@ -3,13 +3,10 @@ import { Component, getAllTags, ItemView, MarkdownRenderer, setIcon, setTooltip 
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TSetting } from "src/types";
-import { todayTehran } from "src/utils/dateUtils";
 import { toFaNumber } from "src/utils/formatters";
 import { kinds } from "src/services/profiles";
 import FilterModal from "./FilterModal";
 import type { FilterDraft } from "./FilterModal";
-import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
-import type { DateFilter } from "./dateRange";
 import type { PreviewOutcome, TimelineNote } from "./filtering";
 import { matchesMetadata, projectMarkdown } from "./filtering";
 import type { TimelineFilter } from "./model";
@@ -64,8 +61,11 @@ export default class DailyNotesTimeline extends ItemView {
 	private contentRegion!: HTMLElement;
 	private sortButton!: HTMLButtonElement;
 	private chipsEl!: HTMLElement;
-	private searchInput!: HTMLInputElement;
-	private dateSelect!: HTMLSelectElement;
+	private searchButton!: HTMLButtonElement;
+	private searchFields!: Record<
+		"include" | "exclude",
+		{ label: HTMLElement; input: HTMLInputElement }
+	>;
 	private matchCountEl!: HTMLElement;
 	private searchTimer?: number;
 	private results?: Results;
@@ -115,7 +115,8 @@ export default class DailyNotesTimeline extends ItemView {
 			cls: "persian-calendar-timeline__filters",
 			attr: { role: "group" },
 		});
-		this.sortButton = toolbar.createEl("button", {
+		const actions = toolbar.createDiv({ cls: "persian-calendar-timeline__actions" });
+		this.sortButton = actions.createEl("button", {
 			cls: "persian-calendar-timeline__sort",
 			type: "button",
 		});
@@ -123,14 +124,20 @@ export default class DailyNotesTimeline extends ItemView {
 			this.state = { ...this.state, oldestFirst: !this.state.oldestFirst };
 			this.applyFilters();
 		});
-		this.filterButton = toolbar.createEl("button", {
+		this.filterButton = actions.createEl("button", {
 			cls: "persian-calendar-timeline__filter-button",
 			type: "button",
 		});
 		this.filterButton.addEventListener("click", () => this.openFilters());
+		this.searchButton = actions.createEl("button", {
+			cls: "persian-calendar-timeline__search-button",
+			type: "button",
+			attr: { "aria-expanded": "false" },
+		});
+		setIcon(this.searchButton, "search");
 		const searchControls = content.createDiv({ cls: "persian-calendar-timeline__search-controls" });
-		this.searchInput = searchControls.createEl("input", { type: "search", attr: { dir: "auto" } });
-		this.searchInput.addEventListener("input", () => {
+		searchControls.hidden = true;
+		const onSearch = () => {
 			window.clearTimeout(this.searchTimer);
 			this.releaseRenderedMarkdown();
 			this.entriesEl.empty();
@@ -138,11 +145,24 @@ export default class DailyNotesTimeline extends ItemView {
 			this.matchCountEl.empty();
 			this.visibleLimit = PAGE_SIZE;
 			this.searchTimer = window.setTimeout(() => this.applyFilters(false), 200);
+		};
+		const createField = () => {
+			const wrapper = searchControls.createEl("label");
+			const label = wrapper.createSpan();
+			const input = wrapper.createEl("input", { type: "search" });
+			input.addEventListener("input", onSearch);
+			return { label, input };
+		};
+		this.searchFields = { include: createField(), exclude: createField() };
+		this.searchButton.addEventListener("click", () => {
+			searchControls.hidden = !searchControls.hidden;
+			this.searchButton.setAttribute("aria-expanded", String(!searchControls.hidden));
+			if (searchControls.hidden) {
+				this.searchFields.include.input.value = "";
+				this.searchFields.exclude.input.value = "";
+				this.applyFilters(false);
+			} else this.searchFields.include.input.focus();
 		});
-		this.dateSelect = searchControls.createEl("select", { cls: "dropdown" });
-		for (const value of DATE_FILTERS) this.dateSelect.createEl("option", { value });
-		this.dateSelect.value = "all";
-		this.dateSelect.addEventListener("change", () => this.applyFilters(false));
 		this.chipsEl = content.createDiv({ cls: "persian-calendar-timeline__chips" });
 		this.contentRegion = content.createDiv({ cls: "persian-calendar-timeline__results" });
 		this.matchCountEl = this.contentRegion.createDiv({
@@ -270,11 +290,13 @@ export default class DailyNotesTimeline extends ItemView {
 		this.sortButton.setAttribute("aria-label", t("timeline.sort"));
 		this.sortButton.setAttribute("aria-description", order);
 		this.sortButton.setAttribute("aria-pressed", String(this.state.oldestFirst));
-		this.searchInput.setAttribute("aria-label", t("timeline.search"));
-		this.searchInput.setAttribute("placeholder", t("timeline.search"));
-		this.dateSelect.setAttribute("aria-label", t("timeline.dateRange"));
-		for (const option of Array.from(this.dateSelect.options)) {
-			option.setText(t("timeline.dates." + option.value));
+		const search = t("timeline.search");
+		this.searchButton.setAttribute("aria-label", search);
+		setTooltip(this.searchButton, search);
+		for (const [name, { label, input }] of Object.entries(this.searchFields)) {
+			label.setText(t("timeline." + name));
+			input.dir = getDirection();
+			input.setAttribute("placeholder", t("timeline.searchPlaceholder"));
 		}
 		this.moreButton.setText(t("timeline.loadMore"));
 		this.renderKindFilter();
@@ -348,16 +370,11 @@ export default class DailyNotesTimeline extends ItemView {
 			this.showEmpty("emptySource");
 			return;
 		}
-		const dateFilter = this.dateSelect.value as DateFilter;
-		const range =
-			dateFilter === "all"
-				? null
-				: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
-		const query = parseQuery(this.searchInput.value);
+		const include = parseQuery(this.searchFields.include.input.value);
+		const exclude = parseQuery(this.searchFields.exclude.input.value);
 		const notes = this.notes
-			.filter(({ file, info, date }) => {
-				if (!state.noteKinds.includes(info.type) || (range && !inDateRange(date, range)))
-					return false;
+			.filter(({ file, info }) => {
+				if (!state.noteKinds.includes(info.type)) return false;
 				if (state.category !== "tasks" && state.category !== "lists") return true;
 				try {
 					const cache = this.app.metadataCache.getFileCache(file);
@@ -378,18 +395,22 @@ export default class DailyNotesTimeline extends ItemView {
 			pending: 0,
 			busy: false,
 		};
-		if (query || range) void this.findMatches(this.results, query);
+		if (include || exclude) void this.findMatches(this.results, include, exclude);
 		else void this.appendEntries(this.visibleLimit);
 	}
 
-	private async findMatches(results: Results, query: TimelineQuery | null) {
+	private async findMatches(
+		results: Results,
+		include: TimelineQuery | null,
+		exclude: TimelineQuery | null,
+	) {
 		this.contentRegion.setAttribute("aria-busy", "true");
 		this.showEmpty("loading");
 		const matches: TimelineNote[] = [];
 		for (let index = 0; index < results.notes.length; index += READ_BATCH) {
 			const batch = results.notes.slice(index, index + READ_BATCH);
 			const previews = await Promise.all(
-				batch.map((note) => this.searchPreview(note, results, query)),
+				batch.map((note) => this.searchPreview(note, results, include, exclude)),
 			);
 			if (this.results !== results) return;
 			for (const [offset, preview] of previews.entries()) {
@@ -410,21 +431,28 @@ export default class DailyNotesTimeline extends ItemView {
 	private async searchPreview(
 		note: TimelineNote,
 		results: Results,
-		query: TimelineQuery | null,
+		include: TimelineQuery | null,
+		exclude: TimelineQuery | null,
 	): Promise<PreviewOutcome> {
 		try {
-			if (query?.tags.length) {
+			if (include?.tags.length || exclude?.tags.length) {
 				const cache = this.app.metadataCache.getFileCache(note.file);
 				if (!cache) return { kind: "pending" };
-				if (!matchesTags(query, getAllTags(cache) ?? [])) return { kind: "no-match" };
+				const tags = getAllTags(cache) ?? [];
+				if (
+					(include && !matchesTags(include, tags)) ||
+					(exclude && matchesTags(exclude, tags, "any"))
+				)
+					return { kind: "no-match" };
 			}
 			const preview = await this.readPreview(note, results);
-			if (
-				preview.kind === "match" &&
-				query?.words.length &&
-				!matchesWords(query, `${note.file.basename}\n${preview.markdown}`)
-			) {
-				return { kind: "no-match" };
+			if (preview.kind === "match") {
+				const text = `${note.file.basename}\n${preview.markdown}`;
+				if (
+					(include && !matchesWords(include, text)) ||
+					(exclude && matchesWords(exclude, text, "any"))
+				)
+					return { kind: "no-match" };
 			}
 			return preview;
 		} catch {

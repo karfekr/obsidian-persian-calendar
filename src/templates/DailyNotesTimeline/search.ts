@@ -18,14 +18,24 @@ export function parseQuery(input: string): TimelineQuery | null {
 	return words.length + tags.length > 0 ? { words, tags } : null;
 }
 
-/** Every tag is there, itself or as the parent of a nested one. */
-export function matchesTags({ tags }: TimelineQuery, noteTags: readonly string[]): boolean {
+/** Match tags themselves or as parents of nested ones. */
+export function matchesTags(
+	{ tags }: TimelineQuery,
+	noteTags: readonly string[],
+	mode: "all" | "any" = "all",
+): boolean {
 	const own = noteTags.map(comparable);
-	return tags.every((tag) => own.some((item) => item === tag || item.startsWith(`${tag}/`)));
+	const matches = (tag: string) => own.some((item) => item === tag || item.startsWith(`${tag}/`));
+	return mode === "all" ? tags.every(matches) : tags.some(matches);
 }
 
-/** Every word is somewhere in the text. */
-export function matchesWords({ words }: TimelineQuery, text: string): boolean {
+/** Match words anywhere in the text. */
+export function matchesWords(
+	{ words }: TimelineQuery,
+	text: string,
+	mode: "all" | "any" = "all",
+): boolean {
 	const own = comparable(text);
-	return words.every((word) => own.includes(word));
+	const matches = (word: string) => own.includes(word);
+	return mode === "all" ? words.every(matches) : words.some(matches);
 }

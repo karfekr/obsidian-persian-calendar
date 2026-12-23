@@ -2,6 +2,15 @@
 	inline-size: 100%;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+	text-align: start;
+}
+
+.persian-calendar-timeline[dir="rtl"] {
+	direction: rtl;
+}
+
+.persian-calendar-timeline[dir="ltr"] {
+	direction: ltr;
 }
 
 .persian-calendar-timeline__content {
@@ -20,7 +29,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--size-4-2);
-	flex: 1;
+	flex: 1 1 10rem;
 	min-inline-size: 0;
 }
 
@@ -172,10 +181,18 @@
 
 .persian-calendar-timeline__toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: var(--size-4-2);
 	padding-block-end: var(--size-4-3);
 	border-block-end: 1px solid var(--background-modifier-border);
+}
+
+.persian-calendar-timeline__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-inline-start: auto;
 }
 
 .persian-calendar-timeline__search-controls {
@@ -185,13 +202,21 @@
 	margin-block-start: var(--size-4-2);
 }
 
-.persian-calendar-timeline__search-controls > input {
-	flex: 1 1 12em;
+.persian-calendar-timeline__search-controls > label {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	flex: 1 1 10rem;
 	min-inline-size: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 
-.persian-calendar-timeline__search-controls > select {
-	max-inline-size: 100%;
+.persian-calendar-timeline__search-controls input {
+	inline-size: 100%;
+	min-inline-size: 0;
+	direction: inherit;
+	text-align: start;
 }
 
 .persian-calendar-timeline__match-count {
@@ -205,13 +230,19 @@
 }
 
 .persian-calendar-timeline__sort,
-.persian-calendar-timeline__filter-button {
+.persian-calendar-timeline__filter-button,
+.persian-calendar-timeline__search-button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	inline-size: var(--input-height);
 	padding-inline: 0;
 	flex-shrink: 0;
+}
+
+.persian-calendar-timeline__search-button[aria-expanded="true"] {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
 }
 
 .persian-calendar-timeline__chips {

@@ -34,9 +34,6 @@ vi.mock("obsidian", async (importOriginal) => {
 		get childElementCount() {
 			return this.children.length;
 		}
-		get options() {
-			return this.children;
-		}
 		addClass(...classes: string[]) {
 			for (const cls of classes) this.classes.add(cls);
 		}
@@ -149,6 +146,7 @@ vi.mock("obsidian", async (importOriginal) => {
 
 type TestNode = {
 	textContent: string;
+	value: string;
 	hidden: boolean;
 	classes: Set<string>;
 	attributes: Record<string, string>;
@@ -298,7 +296,7 @@ describe("Timeline view result lifecycle", () => {
 		await vi.waitFor(() => expect(status()).toBe("5 notes shown"));
 		expect(cards()).toHaveLength(5);
 		expect(cachedRead.mock.calls.map(([file]) => file.path)).toEqual(paths.slice(0, 5));
-		expect(root.querySelector("select")?.attributes["aria-label"]).toBe("Date range");
+		expect(root.querySelector("select")).toBeNull();
 		await view.setState({ noteKinds: ["daily", "yearly"] }, {} as ViewStateResult);
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
 		const filterButton = root.querySelector(".persian-calendar-timeline__filter-button");
@@ -493,29 +491,96 @@ describe("Timeline view result lifecycle", () => {
 });
 
 describe("Timeline search", () => {
-	it("combines projected text, Obsidian tags and the date range, with a total across pages", async () => {
-		vi.setSystemTime(new Date("2026-04-10T12:00:00Z"));
+	it("toggles localized search fields and clears queries while retaining other filters", async () => {
+		const { view, root, status, cards } = harness([
+			makeNote(1, "> [!note] One"),
+			makeNote(2, "> [!note] Two"),
+			makeNote(3, "Plain text"),
+			{
+				...makeNote(4, "> [!note] Weekly"),
+				info: { type: "weekly", weekYear: 1405, weekNumber: 1, anchor: { jy: 1405, jm: 1, jd: 1 } },
+			},
+		]);
+		const state = { category: "callouts", noteKinds: ["daily"], oldestFirst: true };
+		await view.setState(state, {} as ViewStateResult);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		const button = root.querySelector(".persian-calendar-timeline__search-button");
+		const panel = root.querySelector(".persian-calendar-timeline__search-controls");
+		const fields = panel?.querySelectorAll("input") ?? [];
+		const labels = () => panel?.querySelectorAll("span").map((label) => label.textContent);
+		expect(panel?.hidden).toBe(true);
+		expect(button?.attributes).toMatchObject({
+			"data-icon": "search",
+			"aria-expanded": "false",
+			"aria-label": "Search",
+		});
+		expect(labels()).toEqual(["Include", "Exclude"]);
+		expect(fields.map((field) => field.dir)).toEqual(["ltr", "ltr"]);
+		button?.click();
+		expect(panel?.hidden).toBe(false);
+		expect(button?.attributes["aria-expanded"]).toBe("true");
+		fields[0].enter("note");
+		fields[1].enter("One");
+		await vi.waitFor(() => expect(status()).toBe("1 matching note"));
+		button?.click();
+		expect(panel?.hidden).toBe(true);
+		expect(button?.attributes["aria-expanded"]).toBe("false");
+		expect(fields.map((field) => field.value)).toEqual(["", ""]);
+		expect(status()).toBe("Loading…");
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		expect(view.getState()).toEqual(state);
+		expect(
+			cards().map(
+				(card) => card.querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+			),
+		).toEqual(["1", "2"]);
+		expect(root.querySelector(".persian-calendar-timeline__match-count")?.textContent).toBe("");
+		setLocal("fa");
+		view.refresh();
+		await vi.waitFor(() => expect(status()).toBe("۲ یادداشت نمایش داده شده"));
+		expect(root.dir).toBe("rtl");
+		expect(fields.map((field) => field.dir)).toEqual(["rtl", "rtl"]);
+		expect(labels()).toEqual(["شامل", "به‌جز"]);
+		expect(button?.attributes["aria-label"]).toBe("جست‌وجو");
+		button?.click();
+		expect(fields.map((field) => field.value)).toEqual(["", ""]);
+		fields[0].enter("missing");
+		fields[1].enter("Two");
+		button?.click();
+		expect(status()).toBe("در حال بارگیری…");
+		await vi.waitFor(() => expect(status()).toBe("۲ یادداشت نمایش داده شده"));
+		expect(fields.map((field) => field.value)).toEqual(["", ""]);
+	});
+
+	it("combines included and excluded text and tags, with a total across pages", async () => {
 		const work = {
 			frontmatter: {
 				tags: ["work/meeting"],
 				position: { start: { line: 0, col: 0, offset: 0 }, end: { line: 0, col: 0, offset: 0 } },
 			},
 		};
-		const notes = Array.from({ length: 21 }, (_, index) =>
+		const notes = Array.from({ length: 20 }, (_, index) =>
 			makeNote(index + 1, "کتاب خواندم", work),
 		);
 		notes[0].source += "\n\n> [!note] Unrelated callout";
-		const outside = makeNote(22, "کتاب خواندم", work);
+		const outside = makeNote(21, "کتاب خواندم", work);
 		outside.info = { type: "daily", jy: 1405, jm: 2, jd: 1 };
 		const { view, root, cards, status, more } = harness([
 			...notes,
 			outside,
+			makeNote(22, "کتاب خواندم Draft", work),
 			makeNote(23, "کتاب خواندم", { frontmatter: { ...work.frontmatter, tags: ["workshop"] } }),
 			makeNote(24, "Unrelated text", work),
+			makeNote(25, "کتاب خواندم", {
+				frontmatter: { ...work.frontmatter, tags: ["work", "private/personal"] },
+			}),
 		]);
 		await view.onOpen();
-		root.querySelector("input")?.enter("كتاب #WORK");
-		root.querySelector("select")?.enter("month", "change");
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
+		const [include, exclude] = root.querySelectorAll("input");
+		include.enter("كتاب #WORK");
+		exclude.enter("draft #private");
 		await vi.waitFor(() => expect(status()).toBe("21 matching notes"));
 		expect(root.querySelector(".persian-calendar-timeline__match-count")?.textContent).toBe(
 			"21 matching notes",
@@ -539,6 +604,7 @@ describe("Timeline search", () => {
 		]);
 		await view.onOpen();
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
 		const oldRead = deferred<string>();
 		cachedRead.mockImplementationOnce(() => oldRead.promise);
 		root.querySelector("input")?.enter("One");
