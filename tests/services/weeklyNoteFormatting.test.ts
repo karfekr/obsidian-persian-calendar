@@ -479,3 +479,51 @@ it("cancels creation when the plugin unloads during folder preparation", async (
 	await pending;
 	expect(vault.create).not.toHaveBeenCalled();
 });
+
+it("resolves both dynamic and fixed profile roots independently of the active profile", () => {
+	const { plugin, addFile } = journals();
+	const [personal, work] = profiles(plugin.setting);
+	personal.notes.dailyNotesPath = "[jYYYY]/Personal/Daily";
+	Object.assign(plugin.setting, profilePatch([personal, work]));
+	const root = plugin.noteService;
+	const [personalService, workService] = root.all;
+	const personalFile = addFile(personalService.pathFor(day));
+	const workFile = addFile(workService.pathFor(day));
+
+	expect(root.owner(personalFile)).toMatchObject({
+		service: personalService,
+		info: { type: "daily" },
+	});
+	expect(root.owner(workFile)).toMatchObject({ service: workService, info: { type: "daily" } });
+	plugin.activeProfileId = "work";
+	expect(root.current).toBe(workService);
+	expect(workService.resolvePath(personalFile.path)).toEqual(root.resolvePath(personalFile.path));
+	expect(root.all).toBe(workService.all);
+	expect(root.getPeriodicNoteInfo(personalFile)).toBeNull();
+	expect(root.getPeriodicNoteInfo(workFile)).toMatchObject({ type: "daily" });
+});
+
+it("refreshes reserved profile templates and checks current vault event sources", () => {
+	const { plugin, addFile } = journals();
+	const root = plugin.noteService;
+	const [personal, work] = profiles(plugin.setting);
+	const file = addFile(root.all[1].pathFor(day));
+	expect(root.owner(file)).toMatchObject({ service: root.all[1] });
+
+	personal.notes.dailyTemplatePath = file.path;
+	Object.assign(plugin.setting, profilePatch([personal, work]));
+	expect(root.isTemplate(file.path)).toBe(true);
+	expect(root.owner(file)).toBe("conflict");
+
+	personal.notes.dailyTemplatePath = "Templates/personal.md";
+	Object.assign(plugin.setting, profilePatch([personal, work]));
+	expect(root.isTemplate(file.path)).toBe(false);
+	expect(root.owner(file)).toMatchObject({ service: root.all[1] });
+
+	plugin.setting.vaultEventSources = [
+		{ id: "event-source", path: file.path, calendar: "jalali", enabled: true },
+	];
+	expect(root.owner(file)).toBe("conflict");
+	plugin.setting.vaultEventSources = [];
+	expect(root.owner(file)).toMatchObject({ service: root.all[1] });
+});

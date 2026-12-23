@@ -20,7 +20,12 @@ Builds full vault paths for all five periodic note types using `formatPattern` (
 
 ### `NoteService` (`src/services/NoteService/index.ts`)
 
-Owns all vault I/O for periodic notes:
+Owns vault I/O for periodic notes and exposes the existing note navigation and lookup API. Profile-aware path resolution is delegated to `NoteService/profileOwnership.ts`:
+
+- **ProfileNoteIndex:** holds the root service's cached profile services, indexed folder prefixes and reserved template paths; resolves paths across profiles and rejects ambiguous or reserved destinations without mutating vault files.
+- **Target ownership:** `isPermittedNoteTarget` checks the resolved service and date/period before note operations. `NoteService` retains lifecycle validity checks, legacy single-journal behavior and weekly alias handling.
+
+Note operations:
 
 - **Detection (`getDailyNoteDate(file)`):** Builds a detection pattern via `pathBuilder.buildDetectionPattern()`, parses `file.path`, resolves a unique Jalali date (even if the pattern only has partial fields, via `searchMatchingDate` within ±2 years), and round-trip verifies that `buildDailyNotePath` reproduces `file.path`.
 - **Legacy weekly fallback (`getWeeklyNoteFile`):** Checks padded `YYYY-W05.md` first, then falls back to unpadded `YYYY-W5.md` for weeks 1–9 without renaming existing notes.

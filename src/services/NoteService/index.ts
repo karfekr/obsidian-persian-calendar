@@ -3,7 +3,7 @@ import { TFile, TFolder } from "obsidian";
 import { createNoteModal, Notice } from "src/components";
 import { t } from "src/languages";
 import type { Profile, TSetting } from "src/types";
-import { profiles, kinds, noteStorage, folded, unsafe } from "../profiles";
+import { noteStorage } from "../profiles";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type {
@@ -17,7 +17,6 @@ import { jalaliMonthLength } from "src/utils/dateUtils";
 import {
 	buildLegacyWeeklyNotePath,
 	detectDailyNoteDate,
-	matches,
 	detectPeriodicNoteInfo,
 	findWeeklyNoteFile,
 	getNoteFileAtPath,
@@ -28,17 +27,12 @@ import {
 	ensureFolderExistsForPath,
 	openNoteInWorkspace,
 } from "./workspaceActions";
+import { ProfileNoteIndex, isPermittedNoteTarget } from "./profileOwnership";
 
 export default class NoteService {
 	readonly pathBuilder: NotePathBuilder;
 	readonly setting: TSetting;
-	private cached?: {
-		data: TSetting["profiles"];
-		items: NoteService[];
-		roots: Map<string, Set<NoteService>>;
-		templates: Set<string>;
-	};
-	private prefixes: string[] = [];
+	private index?: ProfileNoteIndex;
 	constructor(
 		private readonly app: App,
 		readonly plugin: PersianCalendarPlugin,
@@ -46,39 +40,18 @@ export default class NoteService {
 	) {
 		this.setting = profile ? { ...plugin.setting, ...noteStorage(profile.notes) } : plugin.setting;
 		this.pathBuilder = new NotePathBuilder(this);
-		if (profile)
-			this.prefixes = kinds.map(
-				(kind) =>
-					this.pathBuilder.normalizeFolderPath(this.setting[`${kind}NotesPath`]).split("[")[0],
-			);
 	}
+
+	private get profileIndex(): ProfileNoteIndex {
+		return (this.index ??= new ProfileNoteIndex(
+			this,
+			(profile) => new NoteService(this.app, this.plugin, profile),
+		));
+	}
+
 	get all(): NoteService[] {
 		if (this.profile) return this.plugin.noteService.all;
-		const { profiles: data } = this.plugin.setting;
-		if (!data) return [this];
-		if (!this.cached || !this.cached.items[0].valid) {
-			const items = profiles(this.setting).map((p) => new NoteService(this.app, this.plugin, p));
-			const roots = new Map<string, Set<NoteService>>();
-			const templates = new Set<string>();
-			for (const service of items) {
-				for (const prefix of service.prefixes) {
-					const key = prefix.includes("/") ? prefix.split("/")[0] : "";
-					if (!roots.has(key)) roots.set(key, new Set());
-					roots.get(key)?.add(service);
-				}
-				for (const k of kinds) {
-					const path = service.setting[`${k}TemplatePath`];
-					if (path) templates.add(folded(path));
-				}
-			}
-			this.cached = {
-				data,
-				items,
-				roots,
-				templates,
-			};
-		}
-		return this.cached.items;
+		return this.profileIndex.all();
 	}
 	get current(): NoteService {
 		if (!this.setting.profiles) return this;
@@ -100,25 +73,7 @@ export default class NoteService {
 	}
 	readonly writing = new Set<string>();
 	isTemplate(path: string) {
-		const root = this.plugin.noteService;
-		if (root.cached?.data !== this.plugin.setting.profiles) void root.all;
-		return root.cached?.templates.has(folded(path)) ?? false;
-	}
-	private reserved(path: string) {
-		const key = folded(path);
-		return (
-			this.isTemplate(path) ||
-			this.plugin.setting.vaultEventSources.some(
-				(s) => folded(s.path.replace(/\.md$/, "") + ".md") === key,
-			)
-		);
-	}
-	private classify(path: string) {
-		if (!this.valid || unsafe(path)) return null;
-		const found = matches(this.pathBuilder, this.setting, path);
-		if (found.length > 1 || (found.length && this.reserved(path)))
-			throw Error(t("profiles.conflict"));
-		return found[0] ?? null;
+		return this.plugin.noteService.profileIndex.isTemplate(path);
 	}
 	owner(file: TFile) {
 		const match = this.resolvePath(file.path);
@@ -140,26 +95,11 @@ export default class NoteService {
 			});
 			return info ? { service: this, info } : null;
 		}
-		let result: { service: NoteService; info: TPeriodicNoteInfo } | null = null;
 		try {
-			const root = this.plugin.noteService;
-			void root.all;
-			const roots = root.cached?.roots;
-			const prefix = path.split("/", 1)[0];
-			const wildcard = roots?.get("");
-			const candidates = roots?.get(prefix);
-			if (!wildcard && !candidates) return null;
-			for (const service of new Set([...(candidates ?? []), ...(wildcard ?? [])])) {
-				if (!service.prefixes.some((p) => path.startsWith(p))) continue;
-				const info = service.classify(path);
-				if (!info) continue;
-				if (result) return "conflict";
-				result = { service, info };
-			}
+			return this.plugin.noteService.profileIndex.resolvePath(path);
 		} catch {
 			return "conflict";
 		}
-		return result;
 	}
 	public getDailyNoteDate(file: TFile): TJalali | null {
 		if (!this.setting.profiles) return detectDailyNoteDate(this.pathBuilder, file);
@@ -176,41 +116,7 @@ export default class NoteService {
 			: null;
 	}
 	private permitted(path: string, target: TNoteNavTarget) {
-		if (!this.valid) return false;
-		if (!this.profile) return true;
-		try {
-			const match = this.resolvePath(path);
-			if (!match || match === "conflict" || match.service !== this) return false;
-			const info = match.info;
-			if (info.type !== target.mode) return false;
-			switch (info.type) {
-				case "daily":
-					return (
-						target.mode === "daily" &&
-						info.jy === target.jy &&
-						info.jm === target.jm &&
-						info.jd === target.jd
-					);
-				case "weekly":
-					return (
-						target.mode === "weekly" &&
-						info.weekYear === target.weekYear &&
-						info.weekNumber === target.weekNumber
-					);
-				case "monthly":
-					return target.mode === "monthly" && info.jy === target.jy && info.jm === target.jm;
-				case "seasonal":
-					return (
-						target.mode === "seasonal" &&
-						info.jy === target.jy &&
-						info.seasonNumber === target.seasonNumber
-					);
-				case "yearly":
-					return target.mode === "yearly" && info.jy === target.jy;
-			}
-		} catch {
-			return false;
-		}
+		return isPermittedNoteTarget(this, path, target);
 	}
 	pathFor(target: TNoteNavTarget) {
 		const b = this.pathBuilder;
