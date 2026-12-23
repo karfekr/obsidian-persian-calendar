@@ -70,6 +70,14 @@
 		"loadMore": "Load more notes",
 		"readError": "Couldn't preview this note.",
 		"filterTitle": "Filters",
+		"search": "Search text or #tags",
+		"dateRange": "Date range",
+		"dates": {
+			"all": "All dates",
+			"week": "This week",
+			"month": "This month",
+			"season": "This season"
+		},
 		"noteTypes": "Periodic note types",
 		"kinds": {
 			"daily": "Daily",
@@ -92,6 +100,8 @@
 		"retry": "Retry",
 		"noteShown": "{count} note shown",
 		"notesShown": "{count} notes shown",
+		"noteMatched": "{count} matching note",
+		"notesMatched": "{count} matching notes",
 		"partialError": "Some notes couldn't be loaded.",
 		"pending": "Some notes are still being indexed."
 	},

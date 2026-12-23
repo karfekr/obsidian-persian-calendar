@@ -1,12 +1,15 @@
 import type { CachedMetadata, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
-import { Component, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
+import { Component, getAllTags, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TSetting } from "src/types";
+import { todayTehran } from "src/utils/dateUtils";
 import { toFaNumber } from "src/utils/formatters";
 import { kinds } from "src/services/profiles";
 import FilterModal from "./FilterModal";
 import type { FilterDraft } from "./FilterModal";
+import { DATE_FILTERS, getPresetRange, inDateRange } from "./dateRange";
+import type { DateFilter } from "./dateRange";
 import type { PreviewOutcome, TimelineNote } from "./filtering";
 import { matchesMetadata, projectMarkdown } from "./filtering";
 import type { TimelineFilter } from "./model";
@@ -16,6 +19,8 @@ import {
 	periodicNoteTarget,
 	periodStartDate,
 } from "./model";
+import { matchesTags, matchesWords, parseQuery } from "./search";
+import type { TimelineQuery } from "./search";
 import { normalizeTimelinePreferences, normalizeTimelineState, visibleCategories } from "./state";
 
 export const DAILY_NOTES_TIMELINE_VIEW = "persian-calendar-daily-notes-timeline";
@@ -43,6 +48,7 @@ type Results = {
 	failed: number;
 	pending: number;
 	busy: boolean;
+	total?: number;
 };
 
 export default class DailyNotesTimeline extends ItemView {
@@ -58,6 +64,10 @@ export default class DailyNotesTimeline extends ItemView {
 	private contentRegion!: HTMLElement;
 	private sortButton!: HTMLButtonElement;
 	private chipsEl!: HTMLElement;
+	private searchInput!: HTMLInputElement;
+	private dateSelect!: HTMLSelectElement;
+	private matchCountEl!: HTMLElement;
+	private searchTimer?: number;
 	private results?: Results;
 	private notes: TimelineNote[] = [];
 	private sourceFailed = false;
@@ -118,8 +128,26 @@ export default class DailyNotesTimeline extends ItemView {
 			type: "button",
 		});
 		this.filterButton.addEventListener("click", () => this.openFilters());
+		const searchControls = content.createDiv({ cls: "persian-calendar-timeline__search-controls" });
+		this.searchInput = searchControls.createEl("input", { type: "search", attr: { dir: "auto" } });
+		this.searchInput.addEventListener("input", () => {
+			window.clearTimeout(this.searchTimer);
+			this.releaseRenderedMarkdown();
+			this.entriesEl.empty();
+			this.moreButton.hidden = true;
+			this.matchCountEl.empty();
+			this.visibleLimit = PAGE_SIZE;
+			this.searchTimer = window.setTimeout(() => this.applyFilters(false), 200);
+		});
+		this.dateSelect = searchControls.createEl("select", { cls: "dropdown" });
+		for (const value of DATE_FILTERS) this.dateSelect.createEl("option", { value });
+		this.dateSelect.value = "all";
+		this.dateSelect.addEventListener("change", () => this.applyFilters(false));
 		this.chipsEl = content.createDiv({ cls: "persian-calendar-timeline__chips" });
 		this.contentRegion = content.createDiv({ cls: "persian-calendar-timeline__results" });
+		this.matchCountEl = this.contentRegion.createDiv({
+			cls: "persian-calendar-timeline__match-count",
+		});
 		this.announceEl = this.contentRegion.createDiv({
 			cls: "persian-calendar-timeline__announcement",
 			attr: { role: "status", "aria-live": "polite" },
@@ -137,6 +165,7 @@ export default class DailyNotesTimeline extends ItemView {
 
 	async onClose() {
 		this.opened = false;
+		window.clearTimeout(this.searchTimer);
 		this.modal?.close();
 		this.releaseRenderedMarkdown();
 		this.filterButtons.clear();
@@ -241,6 +270,12 @@ export default class DailyNotesTimeline extends ItemView {
 		this.sortButton.setAttribute("aria-label", t("timeline.sort"));
 		this.sortButton.setAttribute("aria-description", order);
 		this.sortButton.setAttribute("aria-pressed", String(this.state.oldestFirst));
+		this.searchInput.setAttribute("aria-label", t("timeline.search"));
+		this.searchInput.setAttribute("placeholder", t("timeline.search"));
+		this.dateSelect.setAttribute("aria-label", t("timeline.dateRange"));
+		for (const option of Array.from(this.dateSelect.options)) {
+			option.setText(t("timeline.dates." + option.value));
+		}
 		this.moreButton.setText(t("timeline.loadMore"));
 		this.renderKindFilter();
 	}
@@ -281,11 +316,11 @@ export default class DailyNotesTimeline extends ItemView {
 		this.applyFilters();
 	}
 
-	private applyFilters() {
+	private applyFilters(saveLayout = true) {
 		this.visibleLimit = PAGE_SIZE;
 		this.contentEl.scrollTop = 0;
 		this.renderControls();
-		void this.app.workspace.requestSaveLayout();
+		if (saveLayout) void this.app.workspace.requestSaveLayout();
 		this.renderEntries();
 	}
 
@@ -295,7 +330,9 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	private renderEntries() {
+		window.clearTimeout(this.searchTimer);
 		this.releaseRenderedMarkdown();
+		this.matchCountEl.empty();
 		this.entriesEl.empty();
 		this.emptyEl.empty();
 		this.emptyEl.hidden = true;
@@ -311,9 +348,16 @@ export default class DailyNotesTimeline extends ItemView {
 			this.showEmpty("emptySource");
 			return;
 		}
+		const dateFilter = this.dateSelect.value as DateFilter;
+		const range =
+			dateFilter === "all"
+				? null
+				: getPresetRange(dateFilter, todayTehran(), this.setting.weekCalculation);
+		const query = parseQuery(this.searchInput.value);
 		const notes = this.notes
-			.filter(({ file, info }) => {
-				if (!state.noteKinds.includes(info.type)) return false;
+			.filter(({ file, info, date }) => {
+				if (!state.noteKinds.includes(info.type) || (range && !inDateRange(date, range)))
+					return false;
 				if (state.category !== "tasks" && state.category !== "lists") return true;
 				try {
 					const cache = this.app.metadataCache.getFileCache(file);
@@ -334,7 +378,65 @@ export default class DailyNotesTimeline extends ItemView {
 			pending: 0,
 			busy: false,
 		};
-		void this.appendEntries(this.visibleLimit);
+		if (query || range) void this.findMatches(this.results, query);
+		else void this.appendEntries(this.visibleLimit);
+	}
+
+	private async findMatches(results: Results, query: TimelineQuery | null) {
+		this.contentRegion.setAttribute("aria-busy", "true");
+		this.showEmpty("loading");
+		const matches: TimelineNote[] = [];
+		for (let index = 0; index < results.notes.length; index += READ_BATCH) {
+			const batch = results.notes.slice(index, index + READ_BATCH);
+			const previews = await Promise.all(
+				batch.map((note) => this.searchPreview(note, results, query)),
+			);
+			if (this.results !== results) return;
+			for (const [offset, preview] of previews.entries()) {
+				if (preview.kind === "match") matches.push(batch[offset]);
+				else if (preview.kind === "pending") results.pending++;
+				else if (preview.kind === "error") results.failed++;
+			}
+			if (index + READ_BATCH < results.notes.length) {
+				await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+				if (this.results !== results) return;
+			}
+		}
+		results.notes = matches;
+		results.total = matches.length;
+		await this.appendEntries(this.visibleLimit);
+	}
+
+	private async searchPreview(
+		note: TimelineNote,
+		results: Results,
+		query: TimelineQuery | null,
+	): Promise<PreviewOutcome> {
+		try {
+			if (query?.tags.length) {
+				const cache = this.app.metadataCache.getFileCache(note.file);
+				if (!cache) return { kind: "pending" };
+				if (!matchesTags(query, getAllTags(cache) ?? [])) return { kind: "no-match" };
+			}
+			const preview = await this.readPreview(note, results);
+			if (
+				preview.kind === "match" &&
+				query?.words.length &&
+				!matchesWords(query, `${note.file.basename}\n${preview.markdown}`)
+			) {
+				return { kind: "no-match" };
+			}
+			return preview;
+		} catch {
+			return { kind: "error" };
+		}
+	}
+
+	private formatMatchCount(total: number) {
+		return t(total === 1 ? "timeline.noteMatched" : "timeline.notesMatched").replace(
+			"{count}",
+			this.localized(String(total)),
+		);
 	}
 
 	private showEmpty(reason: "emptySource" | "noMatches" | "loading" | "error", retry?: () => void) {
@@ -473,15 +575,19 @@ export default class DailyNotesTimeline extends ItemView {
 			return;
 		}
 		this.emptyEl.hidden = true;
-		const count = t(results.matched === 1 ? "timeline.noteShown" : "timeline.notesShown").replace(
-			"{count}",
-			this.localized(String(results.matched)),
-		);
-		this.announceEl.setText(
+		const count =
+			results.total !== undefined
+				? this.formatMatchCount(results.total)
+				: t(results.matched === 1 ? "timeline.noteShown" : "timeline.notesShown").replace(
+						"{count}",
+						this.localized(String(results.matched)),
+					);
+		const summary =
 			results.failed || results.pending
 				? count + " " + t(results.failed ? "timeline.partialError" : "timeline.pending")
-				: count,
-		);
+				: count;
+		if (results.total !== undefined) this.matchCountEl.setText(summary);
+		this.announceEl.setText(summary);
 	}
 
 	private async renderNote({ file, info }: TimelineNote, component: Component, markdown: string) {
