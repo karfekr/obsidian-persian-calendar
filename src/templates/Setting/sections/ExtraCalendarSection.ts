@@ -25,6 +25,7 @@ export function getExtraCalendarSettings(
 	if (primaryCalendar !== "jalali") {
 		items.push({
 			name: t("setting.extraCalendars.showJalali.name"),
+			desc: t("setting.narrowSidebar"),
 			control: { type: "toggle", key: "showJalaliDates" },
 		});
 	}
