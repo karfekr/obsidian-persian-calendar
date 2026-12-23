@@ -7,6 +7,7 @@ import type PersianCalendarPlugin from "src/main";
 import EventManager from "src/services/EventManager";
 import NoteService from "src/services/NoteService";
 import PeriodicNoteLinker from "src/services/PeriodicNoteLinker";
+import { compareTimelineNotes, periodStartDate } from "src/templates/DailyNotesTimeline/model";
 import { createSettingChangeHandler } from "src/templates/Setting/settingEffects";
 import type { TSetting, TWeekCalculationMode } from "src/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -497,4 +498,157 @@ it("protects a detached child link when its naming pattern changes", async () =>
 	await flush();
 	expect(h.plugin.periodicLinks.dailyNotes()).toEqual([]);
 	expect(h.links(parent)).toEqual(["[[1405-09-01]]"]);
+});
+
+it("returns all five periodic note types for the active profile without duplicate weekly aliases", () => {
+	const refreshTimeline = vi.fn();
+	const h = harness({ seasonalNotesPath: "S" });
+	h.plugin.refreshTimeline = refreshTimeline;
+	const personal = profiles(h.plugin.setting)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const k of kinds) work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
+	Object.assign(h.plugin.setting, profilePatch([personal, work]));
+
+	const yearly = h.add("Y/1405.md");
+	const seasonal = h.add("S/1405-S1.md");
+	const monthly = h.add("M/1405-01.md");
+	const weeklyPadded = h.add("W/1405-W01.md");
+	h.add("W/1405-W1.md"); // legacy alias shadowed by padded week file
+	const weeklyLegacyOnly = h.add("W/1405-W2.md");
+	const daily = h.add("D/1405-01-01.md");
+	const workMonthly = h.add("Work/M/1405-01.md");
+	h.add("Notes/Random.md");
+	h.plugin.periodicLinks.filesChanged();
+
+	const activeNotes = h.plugin.periodicLinks.periodicNotes();
+	expect(
+		activeNotes.map((entry) => entry.file).sort((a, b) => a.path.localeCompare(b.path)),
+	).toEqual(
+		[daily, monthly, seasonal, weeklyPadded, weeklyLegacyOnly, yearly].sort((a, b) =>
+			a.path.localeCompare(b.path),
+		),
+	);
+
+	// Updating on rename, create, delete, and metadata change for non-daily periodic notes
+	h.rename(monthly, "M/1405-02.md");
+	expect(
+		h.plugin.periodicLinks.periodicNotes().find((entry) => entry.file === monthly)?.info,
+	).toEqual({ type: "monthly", jy: 1405, jm: 2 });
+	expect(refreshTimeline).toHaveBeenCalled();
+
+	refreshTimeline.mockClear();
+	h.index(seasonal);
+	expect(refreshTimeline).toHaveBeenCalled();
+
+	const addedYearly = h.add("Y/1406.md");
+	h.plugin.periodicLinks.filesChanged(addedYearly);
+	expect(h.plugin.periodicLinks.periodicNotes().some((entry) => entry.file === addedYearly)).toBe(
+		true,
+	);
+
+	h.remove(weeklyPadded);
+	expect(h.plugin.periodicLinks.periodicNotes().map((entry) => entry.file.path)).toContain(
+		"W/1405-W1.md",
+	);
+
+	h.plugin.activeProfileId = "work";
+	expect(h.plugin.periodicLinks.periodicNotes().map((entry) => entry.file)).toEqual([workMonthly]);
+});
+
+it("filters, orders, and updates mixed-calendar periodic notes across naming changes and profiles", async () => {
+	const h = harness({
+		seasonalNotesPath: "S",
+		yearlyNoteNaming: "gregorian",
+		monthlyNoteNaming: "jalali",
+		weekCalculation: "gregorian-first-day-of-year",
+		dailyNoteFormat: "jYYYY-jMM-jDD",
+	});
+	const personal = profiles(h.plugin.setting)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const k of kinds) work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
+	Object.assign(h.plugin.setting, profilePatch([personal, work]));
+
+	// Both conventions in the same folders for active profile
+	h.add("Y/2026.md");
+	h.add("Y/1405.md");
+	h.add("S/1405-S1.md");
+	h.add("M/1405-01.md");
+	h.add("M/2026-03.md");
+	h.add("M/1404-10.md");
+	h.add("M/2025-12.md");
+	h.add("W/2026-W01.md"); // starts 2025-12-27 -> 1404-10-06
+	h.add("W/1404-W40.md");
+	h.add("D/1404-10-05.md");
+	h.add("D/1404-10-06.md");
+	h.add("D/1405-01-01.md");
+
+	// Work profile notes (must stay isolated from active default profile)
+	h.add("Work/Y/2026.md");
+	h.add("Work/Y/1405.md");
+	h.add("Work/M/1405-01.md");
+	h.add("Work/M/2026-03.md");
+	h.plugin.periodicLinks.filesChanged();
+
+	const sortedPaths = (oldestFirst: boolean) =>
+		h.plugin.periodicLinks
+			.periodicNotes()
+			.map(({ file, info }) => ({ path: file.path, info, date: periodStartDate(info) }))
+			.sort((a, b) => compareTimelineNotes(a, b, oldestFirst))
+			.map((entry) => entry.path);
+
+	const ascending = sortedPaths(true);
+	expect(ascending).toEqual([
+		"M/1404-10.md",
+		"D/1404-10-05.md",
+		"W/2026-W01.md",
+		"D/1404-10-06.md",
+		"Y/2026.md",
+		"S/1405-S1.md",
+		"M/1405-01.md",
+		"D/1405-01-01.md",
+	]);
+	expect(sortedPaths(false)).toEqual([...ascending].reverse());
+
+	// Profile isolation
+	h.plugin.activeProfileId = "work";
+	expect(
+		h.plugin.periodicLinks
+			.periodicNotes()
+			.map((entry) => entry.file.path)
+			.sort(),
+	).toEqual(["Work/M/1405-01.md", "Work/Y/2026.md"]);
+	h.plugin.activeProfileId = "default";
+
+	// Switching naming conventions updates eligible notes without deleting or renaming files
+	const change = createSettingChangeHandler(h.plugin, vi.fn());
+	await change("yearlyNoteNaming", "jalali");
+	await change("monthlyNoteNaming", "gregorian");
+	await change("weekCalculation", "jalali-first-day-of-year");
+
+	const switched = h.plugin.periodicLinks
+		.periodicNotes()
+		.map((entry) => entry.file.path)
+		.sort();
+	expect(switched).toEqual([
+		"D/1404-10-05.md",
+		"D/1404-10-06.md",
+		"D/1405-01-01.md",
+		"M/2025-12.md",
+		"M/2026-03.md",
+		"S/1405-S1.md",
+		"W/1404-W40.md",
+		"Y/1405.md",
+	]);
+	expect(h.vault.getFileByPath("Y/2026.md")).not.toBeNull();
+	expect(h.vault.getFileByPath("M/1405-01.md")).not.toBeNull();
+	expect(h.vault.getFileByPath("W/2026-W01.md")).not.toBeNull();
+
+	// Work profile reflects the same updated naming conventions while staying isolated
+	h.plugin.activeProfileId = "work";
+	expect(
+		h.plugin.periodicLinks
+			.periodicNotes()
+			.map((entry) => entry.file.path)
+			.sort(),
+	).toEqual(["Work/M/2026-03.md", "Work/Y/1405.md"]);
 });

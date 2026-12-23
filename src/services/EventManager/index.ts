@@ -58,11 +58,14 @@ export default class EventManager {
 		this.plugin.registerEvent(
 			this.plugin.app.metadataCache.on("changed", (file, _data, cache) => {
 				this.plugin.periodicLinks.metadataChanged(file, cache.frontmatter);
-				if (this.plugin.noteService?.getDailyNoteDate(file)) this.timeline();
+				if (this.plugin.noteService?.getPeriodicNoteInfo(file)) this.timeline();
 			}),
 		);
 		this.plugin.registerEvent(
-			this.plugin.app.metadataCache.on("resolved", () => this.plugin.periodicLinks.cacheResolved()),
+			this.plugin.app.metadataCache.on("resolved", () => {
+				this.plugin.periodicLinks.cacheResolved();
+				this.plugin.refreshPendingTimelines?.();
+			}),
 		);
 	}
 
