@@ -44,9 +44,11 @@ The Persian calendar adjusts to the sidebar width.
 
 </div>
 
-### <a name="timeline"></a> Customize the Timeline
+### <a name="timeline"></a> Timeline
 
-Run **Open Timeline** from Obsidian’s command palette and select **Filters** (the sliders icon). Under **Category customization**, use the checkboxes to show or hide **All**, **Tasks**, **Lists**, **Callouts**, and **Media**. Use the up and down arrows to change their order, then select **Apply**. At least one category must stay visible. Your choices apply to every Timeline tab in the vault.
+Open the Timeline from the ribbon icon, the calendar header, or **Open Timeline** in the command palette to browse periodic notes for the active profile. Use the sort button to switch between newest and oldest first (your choice is saved automatically), or select **Search** to filter by **Include** and **Exclude** keywords and `#tags`.
+
+Select **Filters** (the sliders icon) to choose which **Periodic note types** appear (**Daily**, **Weekly**, **Monthly**, **Seasonal**, and **Yearly**). Under **Category customization**, use the checkboxes to show or hide **All**, **Tasks**, **Lists**, **Callouts**, and **Media**, and the up and down arrows to reorder them, then select **Apply**. At least one category must stay visible. Category choices apply to every Timeline tab in the vault.
 
 ### <a name="embedded_calendar"></a> Embedded calendar in notes
 
@@ -116,7 +118,7 @@ Every property is optional; omitted properties inherit the current settings or d
 
 ### <a name="dynamic_path"></a> Dynamic paths and naming
 
-Set folders in **Calendar Note Paths** and the daily filename format in **Calendar Note Names**. The examples below use 1 Azar 1405 (22 November 2026).
+Set folders under **Profiles** → **Edit profile** → **Note folders**, and set the daily filename format under **Note Naming**. The examples below use 1 Azar 1405 (22 November 2026).
 
 <div align="center">
 
@@ -128,7 +130,7 @@ Set folders in **Calendar Note Paths** and the daily filename format in **Calend
 
 </div>
 
-Folder paths use square brackets around tokens; other text stays literal. Daily filenames use tokens directly and square brackets around literal text. Set paths for daily, weekly, monthly, seasonal, and yearly notes in **Calendar Note Paths**. The daily filename format is set in **Calendar Note Names**. Monthly and yearly note names can use Jalali or Gregorian years; week numbers follow the selected week calculation.
+Folder paths use square brackets around tokens; other text stays literal. Daily filenames use tokens directly and square brackets around literal text. Set paths for daily, weekly, monthly, seasonal, and yearly notes in **Note folders** for each profile. The daily filename format is set in **Note Naming**. Monthly and yearly note names can use Jalali or Gregorian years; week numbers follow the selected week calculation.
 
 The same date tokens are available in folder paths for all five note types and in the daily filename format. Weekly folder paths also have the week number. Name tokens follow the selected interface language.
 
@@ -208,7 +210,7 @@ A week that spans two Jalali months, seasons, or years can appear in both parent
 
 ### <a name="placeholders"></a> Placeholders
 
-Type `{{` for suggestions. Add placeholders to a template under **Calendar Note Templates** to insert fixed values when the plugin creates a note. In an existing note, run **Replace Placeholders** from the command palette.
+Type `{{` for suggestions. Add placeholders to a template under **Note templates** in your profile to insert fixed values when the plugin creates a note. In an existing note, run **Replace Placeholders** from the command palette.
 
 <div dir="ltr">
 
@@ -316,7 +318,7 @@ Use a Jalali date with digits `0–9` and an optional 24-hour Tehran time. Omit 
 
 ### <a name="custom_events"></a><a name="custom-event-repositories"></a> Custom events
 
-The calendar can show official Iranian holidays and events, international observances, and your own events. In **Event Display**, enable **Show Custom Events**, then select **Add Custom Events**. Choose a vault note and the calendar its dates use (Jalali, Gregorian, or Lunar Hijri), then save.
+The calendar can show official Iranian holidays and events, international observances, and your own events. Under **Events** → **Event display**, enable **Show custom events**, then select **Add event repository**. Choose a vault note and the calendar its dates use (Jalali, Gregorian, or Lunar Hijri), then save.
 
 Write one event per line in the note. The example below uses Jalali dates. Use `MM-DD` for annual events and `YYYY-MM-DD` for one-time events. Use digits `0–9` and hyphens in dates.
 

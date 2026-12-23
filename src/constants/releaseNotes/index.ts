@@ -6,14 +6,16 @@ export const RELEASE_NOTES: TReleaseNote[] = [
 		version: "6.0.0",
 		changes: {
 			fa: [
-				"امکان افزودن تقویم به یادداشت‌ها با بلوک کد و شخصی‌سازی بالا YAML اختصاصی هر تقویم",
-				"افزودن پروفایل‌های متعدد تقویم با مسیرها و قالب‌های جداگانه و امکان جابه‌جایی میان آن‌ها",
-				"ساده‌سازی پنجره‌های تأیید ساخت یادداشت‌های تقویمی",
+				"افزودن پروفایل‌های متعدد تقویم با پوشه‌ها و قالب‌های جداگانه، انتخاب‌گر پروفایل در سربرگ تقویم و گزینهٔ «باز کردن در پروفایل…» در منوی راست‌کلیک",
+				"افزودن تقویم تعاملی داخل یادداشت‌ها با بلوک کد",
+				"بهبود ظاهر و فیلترهای خط زمانی و افزودن دیگر یادداشت‌های دوره‌ای به آن",
+				"ساده‌سازی ظاهر تنظیمات افزونه و پنجره‌های تأیید ساخت یادداشت‌های دوره‌ای",
 			],
 			en: [
-				"Added embedded Persian Calendar blocks for notes with persianCalendar code blocks",
-				"Added multiple calendar profiles with separate note paths and templates, plus profile switching",
-				"Simplified periodic note creation confirmation dialogs",
+				"Added support for multiple calendar profiles with separate folders and templates, a profile selector in the calendar header, and an 'Open in profile…' context menu option",
+				"Added interactive calendars embedded in notes using code blocks",
+				"Improved the timeline interface and filters, and added support for other periodic note types",
+				"Simplified the plugin settings interface and periodic note creation confirmation dialogs",
 			],
 		},
 	},
