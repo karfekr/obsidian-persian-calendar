@@ -1,3 +1,4 @@
+import { deferred } from "../helpers/deferred";
 import CommandRegistry from "src/services/CommandRegistry";
 import { ProfileNotePicker } from "src/components/Profiles";
 import { Setting } from "obsidian";
@@ -339,6 +340,60 @@ it("keeps the requested profile through switches and cancels a stale edit", asyn
 	await next;
 	expect(vault.create).toHaveBeenCalledTimes(1);
 });
+it("creates and reopens two independent daily notes for the same date", async () => {
+	const { plugin, contents, vault, openFile, addFile } = journals();
+	const list = profiles(plugin.setting);
+	list[0].notes.dailyTemplatePath = "Templates/personal.md";
+	addFile("Templates/personal.md", "Personal {{note:jYYYY-jMM-jDD}}");
+	Object.assign(plugin.setting, profilePatch(list));
+	const [personal, work] = plugin.noteService.all;
+
+	await Promise.all([personal.open(day), work.open(day)]);
+	const personalFile = personal.getPeriodicNoteFile(day);
+	const workFile = work.getPeriodicNoteFile(day);
+	expect(personalFile).not.toBeNull();
+	expect(workFile).not.toBeNull();
+	expect(personalFile?.path).not.toBe(workFile?.path);
+	expect(contents.get(personal.pathFor(day))).toBe("Personal 1405-09-01");
+	expect(contents.get(work.pathFor(day))).toBe("Work 1405-09-01 {+today}");
+	expect(personal.getDailyNoteDate(workFile!)).toBeNull();
+	expect(work.getDailyNoteDate(personalFile!)).toBeNull();
+	await personal.open(day);
+	await work.open(day);
+	expect(vault.create).toHaveBeenCalledTimes(2);
+	expect(openFile).toHaveBeenNthCalledWith(3, personalFile, { active: true });
+	expect(openFile).toHaveBeenNthCalledWith(4, workFile, { active: true });
+});
+
+it.each([false, true])(
+	"guards delayed template reads against profile edits (edit: %s)",
+	async (edit) => {
+		const { plugin, service, vault, contents, openFile } = journals();
+		const started = deferred<void>();
+		const release = deferred<string>();
+		vi.spyOn(plugin.placeholder, "getTemplateContent").mockImplementationOnce(async () => {
+			started.resolve();
+			return release.promise;
+		});
+		plugin.activeProfileId = "work";
+		const pending = service.open(day);
+		await started.promise;
+		plugin.activeProfileId = "default";
+		if (edit) {
+			const list = profiles(plugin.setting);
+			list[1] = { ...list[1], notes: { ...list[1].notes, dailyNotesPath: "New/Daily" } };
+			Object.assign(plugin.setting, profilePatch(list));
+		}
+		release.resolve("Work content");
+		await pending;
+
+		expect(vault.create).toHaveBeenCalledTimes(1);
+		expect(contents.get(service.pathFor(day))).toBe(edit ? "" : "Work content");
+		expect(openFile).toHaveBeenCalledTimes(edit ? 0 : 1);
+		expect(contents.has(plugin.noteService.current.pathFor(day))).toBe(false);
+	},
+);
+
 it("routes editor links through the source owner and preserves plain output", () => {
 	const { plugin, service, addFile } = journals();
 	const file = addFile(service.pathFor(day));
