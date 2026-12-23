@@ -1,14 +1,84 @@
 import type { ListItemCache } from "obsidian";
-import { WEEKDAYS_NAME } from "src/constants";
-import type { TJalali, TLocale } from "src/types";
-import { getWeekdayTehran, jalaliToCalendarDate } from "src/utils/dateUtils";
+import { SEASONS_NAME, WEEKDAYS_NAME } from "src/constants";
+import type { TJalali, TLocale, TNoteNavTarget, TPeriodicNoteInfo } from "src/types";
+import { getWeekdayTehran, jalaliMonthName, jalaliToCalendarDate } from "src/utils/dateUtils";
+import { toFaNumber } from "src/utils/formatters";
 
-export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts"] as const;
+export const TIMELINE_FILTERS = ["all", "tasks", "lists", "callouts", "media"] as const;
 export type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
 type ListFilter = Extract<TimelineFilter, "tasks" | "lists">;
 
+const PERIOD_RANK: Record<TPeriodicNoteInfo["type"], number> = {
+	yearly: 0,
+	seasonal: 1,
+	monthly: 2,
+	weekly: 3,
+	daily: 4,
+};
+
 export function newestFirst(a: TJalali, b: TJalali): number {
 	return b.jy - a.jy || b.jm - a.jm || b.jd - a.jd;
+}
+
+export function periodStartDate(info: TPeriodicNoteInfo): TJalali {
+	switch (info.type) {
+		case "yearly":
+			return { jy: info.jy, jm: 1, jd: 1 };
+		case "seasonal":
+			return { jy: info.jy, jm: (info.seasonNumber - 1) * 3 + 1, jd: 1 };
+		case "monthly":
+			return { jy: info.jy, jm: info.jm, jd: 1 };
+		case "weekly":
+			return { jy: info.anchor.jy, jm: info.anchor.jm, jd: info.anchor.jd };
+		case "daily":
+			return { jy: info.jy, jm: info.jm, jd: info.jd };
+	}
+}
+
+export function periodicNoteTarget(info: TPeriodicNoteInfo): TNoteNavTarget {
+	switch (info.type) {
+		case "yearly":
+			return { mode: "yearly", jy: info.jy };
+		case "seasonal":
+			return { mode: "seasonal", jy: info.jy, seasonNumber: info.seasonNumber };
+		case "monthly":
+			return { mode: "monthly", jy: info.jy, jm: info.jm };
+		case "weekly":
+			return { mode: "weekly", weekYear: info.weekYear, weekNumber: info.weekNumber };
+		case "daily":
+			return { mode: "daily", jy: info.jy, jm: info.jm, jd: info.jd };
+	}
+}
+
+export function compareTimelineNotes(
+	a: { date: TJalali; info: TPeriodicNoteInfo },
+	b: { date: TJalali; info: TPeriodicNoteInfo },
+	oldestFirst: boolean,
+): number {
+	const order = -newestFirst(a.date, b.date) || PERIOD_RANK[a.info.type] - PERIOD_RANK[b.info.type];
+	return oldestFirst ? order : -order;
+}
+
+export function formatTimelineNoteHeader(
+	info: TPeriodicNoteInfo,
+	locale: TLocale,
+): { weekday: string; date: string } {
+	const format = (text: string) => (locale === "fa" ? toFaNumber(text) : text);
+	switch (info.type) {
+		case "yearly":
+			return { weekday: "", date: format(String(info.jy)) };
+		case "seasonal":
+			return { weekday: "", date: format(`${SEASONS_NAME[locale][info.seasonNumber]} ${info.jy}`) };
+		case "monthly":
+			return { weekday: "", date: format(`${jalaliMonthName(info.jm, locale)} ${info.jy}`) };
+		case "weekly":
+			return { weekday: "", date: "" };
+		case "daily":
+			return {
+				weekday: weekdayName(info, locale),
+				date: format(`${info.jd} ${jalaliMonthName(info.jm, locale)} ${info.jy}`),
+			};
+	}
 }
 
 /** The weekday name of a daily note's date, Saturday first as in WEEKDAYS_NAME. */

@@ -36,6 +36,7 @@ import type { Profile } from "./types";
 import CalendarView from "./templates/CalendarView";
 import EmbeddedCalendar from "./templates/EmbeddedCalendar";
 import DailyNotesTimeline, { DAILY_NOTES_TIMELINE_VIEW } from "./templates/DailyNotesTimeline";
+import type { TimelinePreferences } from "./templates/DailyNotesTimeline/state";
 import CalendarSettingTab from "./templates/Setting";
 import TasksDashboard, { TASKS_DASHBOARD_VIEW } from "./templates/TasksDashboard";
 import type { TCustomEvent, TSetting } from "./types";
@@ -268,7 +269,9 @@ export default class PersianCalendarPlugin extends Plugin {
 		if (
 			data === null ||
 			data.legacyPathPatternsMigrated !== true ||
-			data.bracketedPathPatternsMigrated !== true
+			data.bracketedPathPatternsMigrated !== true ||
+			(data.timeline !== undefined &&
+				JSON.stringify(data.timeline) !== JSON.stringify(this.setting.timeline))
 		) {
 			await this.saveSetting();
 		}
@@ -287,6 +290,16 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 	saveSetting() {
 		return this.enqueueSave(() => this.saveData(this.setting));
+	}
+	async saveTimelinePreferences(next: TimelinePreferences, expected: TSetting["timeline"]) {
+		await this.enqueueSave(async () => {
+			if (this.setting.timeline !== expected) throw Error(t("timeline.saveError"));
+			await this.saveData({ ...this.setting, timeline: next });
+			this.setting.timeline = next;
+		});
+		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
+			if (view instanceof DailyNotesTimeline) view.refreshPreferences();
+		}
 	}
 	async saveProfiles(list: Profile[], expected: TSetting["profiles"]) {
 		await this.enqueueSave(async () => {
@@ -398,6 +411,12 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.refreshTasksDashboard();
 		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
 			if (view instanceof DailyNotesTimeline) view.refresh();
+		}
+	}
+
+	refreshPendingTimelines() {
+		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
+			if (view instanceof DailyNotesTimeline && view.hasPendingResults()) view.refresh();
 		}
 	}
 
