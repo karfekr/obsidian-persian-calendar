@@ -213,8 +213,19 @@ function harness(notes: Note[], discover = false) {
 		},
 		workspace: { on: vi.fn(), requestSaveLayout: vi.fn() },
 	};
+	const toggleTimelineSortOrder = vi.fn(async () => {
+		setting.timeline = {
+			...setting.timeline,
+			oldestFirst: !setting.timeline.oldestFirst,
+		};
+		view.refreshPreferences();
+	});
 	const service = {
-		plugin: { periodicLinks: { periodicNotes: () => notes }, refreshTimeline: vi.fn() },
+		plugin: {
+			periodicLinks: { periodicNotes: () => notes },
+			refreshTimeline: vi.fn(),
+			toggleTimelineSortOrder,
+		},
 		get current() {
 			return service;
 		},
@@ -240,7 +251,20 @@ function harness(notes: Note[], discover = false) {
 	const empty = () => root.querySelector(".persian-calendar-timeline__empty");
 	const more = () =>
 		root.querySelectorAll("button").find((button) => button.textContent === "Load more notes");
-	return { view, root, cards, status, empty, more, cachedRead, setting, plugin, app };
+	return {
+		view,
+		root,
+		cards,
+		status,
+		empty,
+		more,
+		cachedRead,
+		setting,
+		plugin,
+		app,
+		service,
+		toggleTimelineSortOrder,
+	};
 }
 
 beforeEach(() => {
@@ -319,8 +343,11 @@ describe("Timeline view result lifecycle", () => {
 		expect(view.getState().noteKinds).toEqual(["daily", "yearly"]);
 	});
 
-	it("restores the original sorting arrows and reverses the rendered note order", async () => {
-		const { view, root, status, cards } = harness([makeNote(1, "one"), makeNote(2, "two")]);
+	it("restores the original sorting arrows, reverses the rendered note order, and restores saved sort order on reopen", async () => {
+		const { view, root, status, cards, setting, app, service, toggleTimelineSortOrder } = harness([
+			makeNote(1, "one"),
+			makeNote(2, "two"),
+		]);
 		await view.onOpen();
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
 		const sort = root.querySelector(".persian-calendar-timeline__sort");
@@ -334,8 +361,10 @@ describe("Timeline view result lifecycle", () => {
 			"2",
 		);
 		sort?.click();
+		await vi.waitFor(() => expect(toggleTimelineSortOrder).toHaveBeenCalledOnce());
 		await vi.waitFor(() => expect(sort?.attributes["data-icon"]).toBe("arrow-down"));
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		expect(setting.timeline.oldestFirst).toBe(true);
 		expect(sort?.attributes).toMatchObject({
 			"aria-description": "Oldest first",
 			"aria-pressed": "true",
@@ -343,6 +372,37 @@ describe("Timeline view result lifecycle", () => {
 		expect(cards()[0].querySelector(".persian-calendar-timeline__note-filename")?.textContent).toBe(
 			"1",
 		);
+
+		const reopened = new DailyNotesTimeline(
+			{} as WorkspaceLeaf,
+			service as unknown as NoteService,
+			setting,
+		);
+		reopened.app = app as unknown as App;
+		instances.push(reopened);
+		await reopened.setState(
+			{ category: "all", oldestFirst: false, noteKinds: [...kinds] },
+			{} as ViewStateResult,
+		);
+		await reopened.onOpen();
+		const reopenedRoot = reopened.contentEl as unknown as TestNode;
+		await vi.waitFor(() =>
+			expect(
+				reopenedRoot.querySelector(".persian-calendar-timeline__announcement")?.textContent,
+			).toBe("2 notes shown"),
+		);
+		expect(
+			reopenedRoot.querySelector(".persian-calendar-timeline__sort")?.attributes,
+		).toMatchObject({
+			"data-icon": "arrow-down",
+			"aria-description": "Oldest first",
+			"aria-pressed": "true",
+		});
+		expect(
+			reopenedRoot
+				.querySelectorAll("article")[0]
+				.querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+		).toBe("1");
 	});
 
 	it("preserves the Persian centered empty-state structure and icon for an unmatched note type", async () => {
@@ -463,10 +523,15 @@ describe("Timeline view result lifecycle", () => {
 	});
 
 	it("reuses bounded previews for warm state changes and invalidates them on source refresh", async () => {
-		const { view, status, cachedRead } = harness([makeNote(1, "full note")]);
+		const { view, root, status, cachedRead } = harness([makeNote(1, "full note")]);
 		await view.onOpen();
 		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
-		await view.setState({ ...view.getState(), oldestFirst: true }, {} as ViewStateResult);
+		root.querySelector(".persian-calendar-timeline__sort")?.click();
+		await vi.waitFor(() =>
+			expect(root.querySelector(".persian-calendar-timeline__sort")?.attributes["data-icon"]).toBe(
+				"arrow-down",
+			),
+		);
 		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
 		expect(cachedRead).toHaveBeenCalledOnce();
 		view.refresh();
@@ -492,7 +557,7 @@ describe("Timeline view result lifecycle", () => {
 
 describe("Timeline search", () => {
 	it("toggles localized search fields and clears queries while retaining other filters", async () => {
-		const { view, root, status, cards } = harness([
+		const { view, root, status, cards, setting } = harness([
 			makeNote(1, "> [!note] One"),
 			makeNote(2, "> [!note] Two"),
 			makeNote(3, "Plain text"),
@@ -501,7 +566,8 @@ describe("Timeline search", () => {
 				info: { type: "weekly", weekYear: 1405, weekNumber: 1, anchor: { jy: 1405, jm: 1, jd: 1 } },
 			},
 		]);
-		const state = { category: "callouts", noteKinds: ["daily"], oldestFirst: true };
+		setting.timeline.oldestFirst = true;
+		const state = { category: "callouts", noteKinds: ["daily"] };
 		await view.setState(state, {} as ViewStateResult);
 		await view.onOpen();
 		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
@@ -666,6 +732,7 @@ describe("Timeline filter modal", () => {
 			preferences: {
 				visibleCategories: ["tasks", "lists", "callouts", "media"],
 				categoryOrder: ["tasks", "all", "lists", "callouts", "media"],
+				oldestFirst: false,
 			},
 		});
 		expect(preferences).toEqual(DEFAULT_SETTING.timeline);

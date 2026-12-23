@@ -89,6 +89,7 @@
 		"cancel": "Cancel",
 		"apply": "Apply",
 		"saveError": "Couldn't save Timeline preferences. Try reopening the filters.",
+		"sortSaveError": "Couldn't save Timeline sort order.",
 		"removeFilter": "Remove filter",
 		"emptySource": "No periodic notes found",
 		"noMatches": "No items found",

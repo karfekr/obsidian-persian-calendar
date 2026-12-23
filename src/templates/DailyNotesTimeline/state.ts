@@ -5,13 +5,13 @@ import { TIMELINE_FILTERS } from "./model";
 
 export type TimelineState = {
 	category: TimelineFilter;
-	oldestFirst: boolean;
 	noteKinds: NoteKind[];
 };
 
 export type TimelinePreferences = {
 	visibleCategories: TimelineFilter[];
 	categoryOrder: TimelineFilter[];
+	oldestFirst: boolean;
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -40,7 +40,6 @@ export function normalizeTimelineState(
 	const noteKinds = choices(state.noteKinds, kinds);
 	return {
 		category: categories[0] ?? (visible.includes("all") ? "all" : (visible[0] ?? "all")),
-		oldestFirst: state.oldestFirst === true,
 		noteKinds: noteKinds.length ? noteKinds : [...kinds],
 	};
 }
@@ -52,6 +51,7 @@ export function normalizeTimelinePreferences(value: unknown): TimelinePreference
 	return {
 		visibleCategories: selected.length ? selected : [...TIMELINE_FILTERS],
 		categoryOrder: [...order, ...TIMELINE_FILTERS.filter((category) => !order.includes(category))],
+		oldestFirst: prefs.oldestFirst === true,
 	};
 }
 

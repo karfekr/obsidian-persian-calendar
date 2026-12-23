@@ -37,13 +37,16 @@ describe("Timeline preferences and state", () => {
 		expect(preferences).toEqual({
 			visibleCategories: ["tasks"],
 			categoryOrder: ["tasks", "callouts", "all", "lists", "media"],
+			oldestFirst: false,
 		});
+		expect(normalizeTimelinePreferences({ oldestFirst: true }).oldestFirst).toBe(true);
+		expect(normalizeTimelinePreferences({ oldestFirst: "yes" }).oldestFirst).toBe(false);
 		expect(normalizeTimelinePreferences({ visibleCategories: [] }).visibleCategories).toEqual(
 			TIMELINE_FILTERS,
 		);
 	});
 
-	it("ignores removed view-state fields and preserves only category, sort and valid note types", () => {
+	it("ignores removed view-state fields and preserves only category and valid note types", () => {
 		const state = normalizeTimelineState({
 			category: "tasks",
 			oldestFirst: true,
@@ -59,7 +62,7 @@ describe("Timeline preferences and state", () => {
 			query: "old query",
 			profile: "old profile",
 		});
-		expect(state).toEqual({ category: "tasks", oldestFirst: true, noteKinds: ["daily", "weekly"] });
+		expect(state).toEqual({ category: "tasks", noteKinds: ["daily", "weekly"] });
 		expect(normalizeTimelineState({ noteKinds: [] }).noteKinds).toEqual([
 			"daily",
 			"weekly",
@@ -69,29 +72,46 @@ describe("Timeline preferences and state", () => {
 		]);
 	});
 
-	it("persists reordered visible categories and removes obsolete presets from stored settings on load", async () => {
+	it("persists reordered visible categories, sort order, and removes obsolete presets from stored settings on load", async () => {
 		const initial = applySettingsMigrations(null);
-		const legacy = { ...initial, timeline: { ...initial.timeline, presets: [{ name: "Old" }] } };
-		let stored = legacy as typeof initial;
+		const legacy = {
+			...initial,
+			timeline: {
+				visibleCategories: initial.timeline.visibleCategories,
+				categoryOrder: initial.timeline.categoryOrder,
+				presets: [{ name: "Old" }],
+			},
+		};
+		let stored = legacy as unknown as typeof initial;
+		const saveData = vi.fn(async (data: typeof initial) => {
+			stored = structuredClone(data);
+		});
 		const plugin = Object.assign(
 			Object.create(PersianCalendarPlugin.prototype) as PersianCalendarPlugin,
 			{
 				app: { loadLocalStorage: () => undefined, workspace: { getLeavesOfType: () => [] } },
 				loadData: async () => structuredClone(stored),
-				saveData: vi.fn(async (data: typeof initial) => {
-					stored = structuredClone(data);
-				}),
+				saveData,
 			},
 		);
 		await plugin.loadSetting();
 		expect(stored.timeline).not.toHaveProperty("presets");
+		expect(stored.timeline.oldestFirst).toBe(false);
+		await plugin.toggleTimelineSortOrder();
+		expect(saveData).toHaveBeenCalledTimes(2);
+		expect(stored.timeline.oldestFirst).toBe(true);
+		expect(plugin.setting.timeline.oldestFirst).toBe(true);
+		await plugin.loadSetting();
+		expect(plugin.setting.timeline.oldestFirst).toBe(true);
 		const next = normalizeTimelinePreferences({
 			visibleCategories: ["all", "callouts"],
 			categoryOrder: ["callouts", "all", "tasks", "lists", "media"],
+			oldestFirst: plugin.setting.timeline.oldestFirst,
 		});
 		await plugin.saveTimelinePreferences(next, plugin.setting.timeline);
 		await plugin.loadSetting();
 		expect(visibleCategories(plugin.setting.timeline)).toEqual(["callouts", "all"]);
+		expect(plugin.setting.timeline.oldestFirst).toBe(true);
 		expect(stored.timeline).toEqual(next);
 	});
 });

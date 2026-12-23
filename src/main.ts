@@ -289,15 +289,27 @@ export default class PersianCalendarPlugin extends Plugin {
 	saveSetting() {
 		return this.enqueueSave(() => this.saveData(this.setting));
 	}
-	async saveTimelinePreferences(next: TimelinePreferences, expected: TSetting["timeline"]) {
+	private async updateTimelinePreferences(resolveNext: () => TimelinePreferences) {
 		await this.enqueueSave(async () => {
-			if (this.setting.timeline !== expected) throw Error(t("timeline.saveError"));
+			const next = resolveNext();
 			await this.saveData({ ...this.setting, timeline: next });
 			this.setting.timeline = next;
 		});
 		for (const { view } of this.app.workspace.getLeavesOfType(DAILY_NOTES_TIMELINE_VIEW)) {
 			if (view instanceof DailyNotesTimeline) view.refreshPreferences();
 		}
+	}
+	async saveTimelinePreferences(next: TimelinePreferences, expected: TSetting["timeline"]) {
+		await this.updateTimelinePreferences(() => {
+			if (this.setting.timeline !== expected) throw Error(t("timeline.saveError"));
+			return next;
+		});
+	}
+	async toggleTimelineSortOrder() {
+		await this.updateTimelinePreferences(() => ({
+			...this.setting.timeline,
+			oldestFirst: !this.setting.timeline.oldestFirst,
+		}));
 	}
 	async saveProfiles(list: Profile[], expected: TSetting["profiles"]) {
 		await this.enqueueSave(async () => {

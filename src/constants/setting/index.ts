@@ -5,6 +5,7 @@ export const DEFAULT_SETTING: TSetting = {
 	timeline: {
 		visibleCategories: ["all", "tasks", "lists", "callouts", "media"],
 		categoryOrder: ["all", "tasks", "lists", "callouts", "media"],
+		oldestFirst: false,
 	},
 	dismissPlaceholderDeprecationNotice: false,
 	language: "en",

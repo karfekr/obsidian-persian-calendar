@@ -1,5 +1,13 @@
 import type { CachedMetadata, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
-import { Component, getAllTags, ItemView, MarkdownRenderer, setIcon, setTooltip } from "obsidian";
+import {
+	Component,
+	getAllTags,
+	ItemView,
+	MarkdownRenderer,
+	Notice,
+	setIcon,
+	setTooltip,
+} from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
 import type { TSetting } from "src/types";
@@ -50,6 +58,7 @@ type Results = {
 
 export default class DailyNotesTimeline extends ItemView {
 	private state = normalizeTimelineState(null);
+	private oldestFirst = false;
 	private opened = false;
 	private filterButtons = new Map<TimelineFilter, HTMLButtonElement>();
 	private filtersEl!: HTMLElement;
@@ -121,8 +130,7 @@ export default class DailyNotesTimeline extends ItemView {
 			type: "button",
 		});
 		this.sortButton.addEventListener("click", () => {
-			this.state = { ...this.state, oldestFirst: !this.state.oldestFirst };
-			this.applyFilters();
+			void this.toggleSortOrder();
 		});
 		this.filterButton = actions.createEl("button", {
 			cls: "persian-calendar-timeline__filter-button",
@@ -225,12 +233,25 @@ export default class DailyNotesTimeline extends ItemView {
 		modal.open();
 	}
 
+	private async toggleSortOrder() {
+		try {
+			await this.noteService.plugin.toggleTimelineSortOrder();
+		} catch {
+			new Notice(t("timeline.sortSaveError"));
+		}
+	}
+
 	refreshPreferences() {
 		if (!this.opened) return;
 		const category = this.state.category;
+		const oldestFirst = this.oldestFirst;
+		this.oldestFirst = this.setting.timeline.oldestFirst;
 		this.state = normalizeTimelineState(this.state, visibleCategories(this.setting.timeline));
-		if (category !== this.state.category) this.applyFilters();
-		else this.renderControls();
+		if (category !== this.state.category || oldestFirst !== this.oldestFirst) {
+			this.applyFilters(category !== this.state.category);
+		} else {
+			this.renderControls();
+		}
 	}
 
 	hasPendingResults() {
@@ -248,6 +269,7 @@ export default class DailyNotesTimeline extends ItemView {
 			this.contentEl.scrollTop = 0;
 		}
 		this.selected = active;
+		this.oldestFirst = this.setting.timeline.oldestFirst;
 		this.state = normalizeTimelineState(this.state, visibleCategories(this.setting.timeline));
 		this.renderControls();
 		this.sourceFailed = false;
@@ -284,12 +306,12 @@ export default class DailyNotesTimeline extends ItemView {
 			button.textContent = t("timeline.filters." + category);
 			button.setAttribute("aria-pressed", String(category === this.state.category));
 		}
-		const order = t(this.state.oldestFirst ? "timeline.order.oldest" : "timeline.order.newest");
-		setIcon(this.sortButton, this.state.oldestFirst ? "arrow-down" : "arrow-up");
+		const order = t(this.oldestFirst ? "timeline.order.oldest" : "timeline.order.newest");
+		setIcon(this.sortButton, this.oldestFirst ? "arrow-down" : "arrow-up");
 		setTooltip(this.sortButton, order);
 		this.sortButton.setAttribute("aria-label", t("timeline.sort"));
 		this.sortButton.setAttribute("aria-description", order);
-		this.sortButton.setAttribute("aria-pressed", String(this.state.oldestFirst));
+		this.sortButton.setAttribute("aria-pressed", String(this.oldestFirst));
 		const search = t("timeline.search");
 		this.searchButton.setAttribute("aria-label", search);
 		setTooltip(this.searchButton, search);
@@ -384,7 +406,7 @@ export default class DailyNotesTimeline extends ItemView {
 					return true;
 				}
 			})
-			.sort((a, b) => compareTimelineNotes(a, b, state.oldestFirst));
+			.sort((a, b) => compareTimelineNotes(a, b, this.oldestFirst));
 		this.results = {
 			component: this.addChild(new Component()),
 			notes,
