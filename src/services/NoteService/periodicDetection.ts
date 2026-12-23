@@ -129,6 +129,10 @@ export function detectDailyNoteDate(
 	return filePath === file.path ? date : null;
 }
 
+function matchesCalendarYear(year: number, isGregorian: boolean): boolean {
+	return isGregorian ? year >= 1800 && year <= 2200 : year >= 1200 && year < 1700;
+}
+
 function getWeeklyNoteInfo(
 	pathBuilder: NotePathBuilder,
 	setting: TSetting,
@@ -140,6 +144,9 @@ function getWeeklyNoteInfo(
 	const weekYear = Number(match[1]);
 	const weekNumber = Number(match[2]);
 	if (weekNumber < 1 || weekNumber > 53) return null;
+	if (!matchesCalendarYear(weekYear, setting.weekCalculation.startsWith("gregorian-"))) {
+		return null;
+	}
 
 	const { filePath } = pathBuilder.buildWeeklyNotePath(weekYear, weekNumber);
 	const legacyPath = buildLegacyWeeklyNotePath(pathBuilder, weekYear, weekNumber);
@@ -172,6 +179,7 @@ function getMonthlyNoteInfo(
 	if (rawMonth < 1 || rawMonth > 12) return null;
 
 	const isGregorian = setting.monthlyNoteNaming === "gregorian";
+	if (!matchesCalendarYear(rawYear, isGregorian)) return null;
 	const jm = isGregorian ? (rawMonth >= 3 ? rawMonth - 2 : rawMonth + 10) : rawMonth;
 	const jy = isGregorian ? (rawMonth >= 3 ? rawYear - 621 : rawYear - 622) : rawYear;
 
@@ -201,7 +209,9 @@ function getYearlyNoteInfo(
 	if (!match) return null;
 
 	const rawYear = Number(match[1]);
-	const jy = setting.yearlyNoteNaming === "gregorian" ? rawYear - 621 : rawYear;
+	const isGregorian = setting.yearlyNoteNaming === "gregorian";
+	if (!matchesCalendarYear(rawYear, isGregorian)) return null;
+	const jy = isGregorian ? rawYear - 621 : rawYear;
 
 	const { filePath } = pathBuilder.buildYearlyNotePath(jy);
 	return file.path === filePath ? { type: "yearly", jy } : null;

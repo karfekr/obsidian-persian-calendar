@@ -133,6 +133,115 @@ describe("NoteService.getPeriodicNoteInfo", () => {
 		expect(service.getPeriodicNoteInfo(makeFile("Archive/1405-09.md"))).toBeNull();
 		expect(service.getPeriodicNoteInfo(makeFile("Archive/1405.md"))).toBeNull();
 	});
+
+	it("enforces configured calendar naming strictly when both conventions share a flat folder", () => {
+		const jalaliWeekly = createNoteService({
+			weeklyNotesPath: "Weekly",
+			weekCalculation: "jalali-first-day-of-year",
+		});
+		expect(jalaliWeekly.getPeriodicNoteInfo(makeFile("Weekly/1405-W01.md"))).toMatchObject({
+			type: "weekly",
+			weekYear: 1405,
+			weekNumber: 1,
+		});
+		expect(jalaliWeekly.getPeriodicNoteInfo(makeFile("Weekly/2026-W01.md"))).toBeNull();
+
+		const gregorianWeekly = createNoteService({
+			weeklyNotesPath: "Weekly",
+			weekCalculation: "gregorian-first-week-start",
+		});
+		expect(gregorianWeekly.getPeriodicNoteInfo(makeFile("Weekly/2026-W01.md"))).toMatchObject({
+			type: "weekly",
+			weekYear: 2026,
+			weekNumber: 1,
+		});
+		expect(gregorianWeekly.getPeriodicNoteInfo(makeFile("Weekly/1405-W01.md"))).toBeNull();
+
+		const jalaliMonthly = createNoteService({
+			monthlyNotesPath: "Monthly",
+			monthlyNoteNaming: "jalali",
+		});
+		expect(jalaliMonthly.getPeriodicNoteInfo(makeFile("Monthly/1405-09.md"))).toEqual({
+			type: "monthly",
+			jy: 1405,
+			jm: 9,
+		});
+		expect(jalaliMonthly.getPeriodicNoteInfo(makeFile("Monthly/2026-11.md"))).toBeNull();
+
+		const gregorianMonthly = createNoteService({
+			monthlyNotesPath: "Monthly",
+			monthlyNoteNaming: "gregorian",
+		});
+		expect(gregorianMonthly.getPeriodicNoteInfo(makeFile("Monthly/2026-11.md"))).toEqual({
+			type: "monthly",
+			jy: 1405,
+			jm: 9,
+		});
+		expect(gregorianMonthly.getPeriodicNoteInfo(makeFile("Monthly/1405-09.md"))).toBeNull();
+
+		const jalaliYearly = createNoteService({
+			yearlyNotesPath: "Yearly",
+			yearlyNoteNaming: "jalali",
+		});
+		expect(jalaliYearly.getPeriodicNoteInfo(makeFile("Yearly/1405.md"))).toEqual({
+			type: "yearly",
+			jy: 1405,
+		});
+		expect(jalaliYearly.getPeriodicNoteInfo(makeFile("Yearly/2026.md"))).toBeNull();
+
+		const gregorianYearly = createNoteService({
+			yearlyNotesPath: "Yearly",
+			yearlyNoteNaming: "gregorian",
+		});
+		expect(gregorianYearly.getPeriodicNoteInfo(makeFile("Yearly/2026.md"))).toEqual({
+			type: "yearly",
+			jy: 1405,
+		});
+		expect(gregorianYearly.getPeriodicNoteInfo(makeFile("Yearly/1405.md"))).toBeNull();
+	});
+
+	it("evaluates each periodic note type's naming convention independently", () => {
+		const service = createNoteService({
+			yearlyNotesPath: "Yearly",
+			yearlyNoteNaming: "gregorian",
+			monthlyNotesPath: "Monthly",
+			monthlyNoteNaming: "jalali",
+			weeklyNotesPath: "Weekly",
+			weekCalculation: "gregorian-first-day-of-year",
+			seasonalNotesPath: "Seasonal",
+			dailyNotesPath: "Daily",
+			dailyNoteFormat: "jYYYY-jMM-jDD",
+		});
+
+		expect(service.getPeriodicNoteInfo(makeFile("Yearly/2026.md"))).toEqual({
+			type: "yearly",
+			jy: 1405,
+		});
+		expect(service.getPeriodicNoteInfo(makeFile("Yearly/1405.md"))).toBeNull();
+		expect(service.getPeriodicNoteInfo(makeFile("Monthly/1405-09.md"))).toEqual({
+			type: "monthly",
+			jy: 1405,
+			jm: 9,
+		});
+		expect(service.getPeriodicNoteInfo(makeFile("Monthly/2026-11.md"))).toBeNull();
+		expect(service.getPeriodicNoteInfo(makeFile("Weekly/2026-W01.md"))).toMatchObject({
+			type: "weekly",
+			weekYear: 2026,
+			weekNumber: 1,
+		});
+		expect(service.getPeriodicNoteInfo(makeFile("Weekly/1405-W01.md"))).toBeNull();
+		expect(service.getPeriodicNoteInfo(makeFile("Seasonal/1405-S1.md"))).toEqual({
+			type: "seasonal",
+			jy: 1405,
+			seasonNumber: 1,
+		});
+		expect(service.getPeriodicNoteInfo(makeFile("Daily/1405-09-03.md"))).toEqual({
+			type: "daily",
+			jy: 1405,
+			jm: 9,
+			jd: 3,
+		});
+	});
 });
 
 describe("NoteService.getPeriodicNoteFile", () => {
