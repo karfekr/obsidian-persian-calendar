@@ -102,14 +102,14 @@ describe.each(modes)("weekly note formatting: %s", (mode) => {
 			const digits = String(week).padStart(2, "0");
 			const path = `Weekly/W${digits}/${year}-W${digits}.md`;
 			await plugin.noteService.openOrCreateWeeklyNote(year, week);
-			expect(vault.create).toHaveBeenCalledExactlyOnceWith(path, "");
+			expect(vault.create).toHaveBeenCalledExactlyOnceWith(path, `Week: ${year}-W${digits}`);
 			expect(vault.createFolder).toHaveBeenCalledWith(`Weekly/W${digits}`);
 			expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ path }), { active: true });
 			expect(contents.get(path)).toBe(`Week: ${year}-W${digits}`);
 			expect(plugin.noteService.getWeeksWithNotes(year)).toEqual([week]);
 			await plugin.noteService.openOrCreateWeeklyNote(year, week);
 			expect(vault.create).toHaveBeenCalledTimes(1);
-			expect(vault.modify).toHaveBeenCalledTimes(1);
+			expect(vault.modify).not.toHaveBeenCalled();
 		},
 	);
 
@@ -153,7 +153,10 @@ describe.each(modes)("weekly note formatting: %s", (mode) => {
 	it("preserves custom literals, separators and explicit unpadded w tokens", async () => {
 		const { plugin, vault } = harness(mode, "Custom/week-[w]/padded-[ww]");
 		await plugin.noteService.openOrCreateWeeklyNote(year, 2);
-		expect(vault.create).toHaveBeenCalledWith(`Custom/week-2/padded-02/${year}-W02.md`, "");
+		expect(vault.create).toHaveBeenCalledWith(
+			`Custom/week-2/padded-02/${year}-W02.md`,
+			`Week: ${year}-W02`,
+		);
 		expect(formatPattern("[week:]w[ / ]ww", { week: 2 })).toBe("week:2 / 02");
 	});
 });
@@ -176,7 +179,10 @@ it.each([
 			weekNumber: week,
 		});
 		await plugin.noteService.openOrCreateWeeklyNote(year, week);
-		expect(vault.create).toHaveBeenCalledExactlyOnceWith(path, "");
+		expect(vault.create).toHaveBeenCalledExactlyOnceWith(
+			path,
+			`Week: ${year}-W${String(week).padStart(2, "0")}`,
+		);
 		plugin.setting.dailyNotesPath = "[jYYYY]/W[ww]";
 		if (mode === "jalali-first-day-of-year") {
 			expect(
@@ -320,6 +326,17 @@ it("uses global filenames for all five note types and refreshes cached profile s
 	expect(work.pathFor({ mode: "weekly", weekYear: 2026, weekNumber: 1 })).toMatch(/2026-W01\.md$/);
 });
 
+it("creates a journal with its rendered properties and body in the initial write", async () => {
+	const { service, vault, addFile } = journals();
+	addFile("Templates/work.md", "---\ndate: {{note:jYYYY-jMM-jDD}}\n---\n\n# Journal");
+	await service.open(day);
+	expect(vault.create).toHaveBeenCalledExactlyOnceWith(
+		service.pathFor(day),
+		"---\ndate: 1405-09-01\n---\n\n# Journal",
+	);
+	expect(vault.modify).not.toHaveBeenCalled();
+});
+
 it("never templates another writer's file", async () => {
 	const { service, vault, contents, addFile } = journals();
 	vault.create.mockImplementationOnce(async (path) => {
@@ -389,8 +406,8 @@ it.each([false, true])(
 		release.resolve("Work content");
 		await pending;
 
-		expect(vault.create).toHaveBeenCalledTimes(1);
-		expect(contents.get(service.pathFor(day))).toBe(edit ? "" : "Work content");
+		expect(vault.create).toHaveBeenCalledTimes(edit ? 0 : 1);
+		expect(contents.get(service.pathFor(day))).toBe(edit ? undefined : "Work content");
 		expect(openFile).toHaveBeenCalledTimes(edit ? 0 : 1);
 		expect(contents.has(plugin.noteService.current.pathFor(day))).toBe(false);
 	},

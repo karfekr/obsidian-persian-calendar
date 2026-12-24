@@ -285,9 +285,9 @@ it.each([
 		plugin.placeholder = new Placeholder(plugin);
 		await plugin.noteService.openOrCreateDailyNote(jy, jm, jd);
 		const path = `Journal/${jy}/Daily/${expected}.md`;
-		expect(createFile).toHaveBeenCalledExactlyOnceWith(path, "");
 		const file = plugin.app.vault.getAbstractFileByPath(path) as TFile;
 		const id = new SmartDateLinker(plugin).formatSmartDate("این هفته", date, "fa", false);
+		expect(createFile).toHaveBeenCalledExactlyOnceWith(path, `${expected} | ${id}`);
 		expect(await plugin.app.vault.read(file)).toBe(`${expected} | ${id}`);
 		expect(plugin.placeholder.resolveNoteDate(file)).toBeInstanceOf(CalendarDate);
 		expect(new SmartDateLinker(plugin).formatSmartDate("امروز", date)).toBe(

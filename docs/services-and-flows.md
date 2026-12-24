@@ -4,7 +4,7 @@
 
 The builder formats a candidate. [Detection](../src/services/NoteService/periodicDetection.ts) parses and round-trips it. [ProfileNoteIndex](../src/services/NoteService/profileOwnership.ts) narrows candidates by folder prefix and rejects ambiguous destinations and reserved template or event paths in profile mode. Disabled sources still reserve paths. A missing owner can be an ordinary file. A conflict or shadowed alias blocks the operation.
 
-[NoteService](../src/services/NoteService/index.ts) owns confirmation, folder creation, template application, opening and host trash. Prefer padded weeks, then existing unpadded aliases for weeks 1–9. Preserve both files when both exist. Capture service, target, path and file at menu creation. Check again after confirmation and before mutation. Keep the writing guard around destination creation so vault events cannot apply templates twice.
+[NoteService](../src/services/NoteService/index.ts) owns confirmation, folder creation, template application, opening and host trash. Prefer padded weeks, then existing unpadded aliases for weeks 1–9. Preserve both files when both exist. Capture service, target, path and file at menu creation. Check again after confirmation and before mutation. Render the template under the writing guard, recheck permission after the read, and pass the complete properties and body to `vault.create` so Obsidian never opens a transient empty version.
 
 ## Automatic links and sources
 

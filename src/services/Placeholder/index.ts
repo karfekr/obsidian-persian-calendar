@@ -25,7 +25,10 @@ export default class Placeholder {
 		return [...PLACEHOLDER_SUGGESTIONS];
 	}
 
-	public async getTemplateContent(templatePath: string, targetFile: TFile): Promise<string | null> {
+	public async getTemplateContent(
+		templatePath: string,
+		targetFile: TFile | Pick<TBuildContext, "fileName" | "fileDate">,
+	): Promise<string | null> {
 		if (!templatePath.trim()) return null;
 
 		const templateFile = this.plugin.app.vault.getAbstractFileByPath(templatePath);
@@ -87,11 +90,26 @@ export default class Placeholder {
 		return pattern;
 	}
 
-	public processPlaceholders(file: TFile, content: string): string {
-		const owner = this.plugin.setting.profiles ? this.plugin.noteService.owner(file) : null;
-		if (typeof owner === "string") return content;
+	public processPlaceholders(
+		file: TFile | Pick<TBuildContext, "fileName" | "fileDate">,
+		content: string,
+	): string {
+		if (
+			"path" in file &&
+			this.plugin.setting.profiles &&
+			typeof this.plugin.noteService.owner(file) === "string"
+		)
+			return content;
 		const now = nowTehran();
-		const context = this.buildContext(file, toCalendarDate(now));
+		const currentDate = toCalendarDate(now);
+		const context =
+			"path" in file
+				? this.buildContext(file, currentDate)
+				: {
+						...file,
+						currentDate,
+						baseDate: this.plugin.setting.dateFormat,
+					};
 
 		let result = content;
 		for (const [placeholder, value] of this.getPlaceholderMap(context).entries()) {

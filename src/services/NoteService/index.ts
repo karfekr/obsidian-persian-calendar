@@ -13,7 +13,7 @@ import type {
 	TOpenNoteMode,
 	TPeriodicNoteInfo,
 } from "src/types";
-import { jalaliMonthLength } from "src/utils/dateUtils";
+import { jalaliMonthLength, jalaliToCalendarDate } from "src/utils/dateUtils";
 import {
 	buildLegacyWeeklyNotePath,
 	detectDailyNoteDate,
@@ -22,11 +22,7 @@ import {
 	getNoteFileAtPath,
 	resolveJalaliFromContext,
 } from "./periodicDetection";
-import {
-	applyTemplateIfConfigured,
-	ensureFolderExistsForPath,
-	openNoteInWorkspace,
-} from "./workspaceActions";
+import { ensureFolderExistsForPath, openNoteInWorkspace } from "./workspaceActions";
 import { ProfileNoteIndex, isPermittedNoteTarget } from "./profileOwnership";
 
 function noteFilenameFromPath(filePath: string): string {
@@ -243,9 +239,23 @@ export default class NoteService {
 		if (writing.has(filePath)) return;
 		writing.add(filePath);
 		try {
+			// Obsidian should see the properties and body together on the first read.
+			const templatePath = this.setting[`${target.mode}TemplatePath`];
+			let content = "";
+			if (templatePath.trim()) {
+				const rendered = await this.plugin.placeholder.getTemplateContent(templatePath, {
+					fileName: noteFilenameFromPath(filePath),
+					fileDate:
+						target.mode === "daily" ? jalaliToCalendarDate(target.jy, target.jm, target.jd) : null,
+				});
+				if (!valid()) return;
+				if (rendered === null && this.plugin.setting.profiles)
+					Notice(t("profiles.templateFailed") + " " + templatePath);
+				content = rendered ?? "";
+			}
 			let createdFile: TFile;
 			try {
-				createdFile = await this.app.vault.create(filePath, "");
+				createdFile = await this.app.vault.create(filePath, content);
 			} catch {
 				const retry = this.app.vault.getAbstractFileByPath(filePath);
 				if (!(retry instanceof TFile)) {
@@ -261,17 +271,6 @@ export default class NoteService {
 				valid() &&
 				createdFile.path === filePath &&
 				getNoteFileAtPath(this.app, filePath) === createdFile;
-			if (stillOwned()) {
-				await applyTemplateIfConfigured(
-					this.app,
-					this.plugin,
-					createdFile,
-					target.mode,
-					stillOwned,
-					this.setting[`${target.mode}TemplatePath`],
-				);
-			}
-
 			if (!stillOwned()) return;
 			await openNoteInWorkspace(this.app, createdFile, openMode);
 			this.plugin.refreshViews();
