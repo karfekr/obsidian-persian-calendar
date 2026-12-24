@@ -2,8 +2,7 @@ import type { App } from "obsidian";
 import { MarkdownView, TFile, TFolder } from "obsidian";
 import { t } from "src/languages";
 import { Notice } from "src/components";
-import type PersianCalendarPlugin from "src/main";
-import type { NoteKind, TOpenNoteMode } from "src/types";
+import type { TOpenNoteMode } from "src/types";
 
 function getTargetLeafForOpenMode(app: App, openMode: Exclude<TOpenNoteMode, "current">) {
 	if (openMode === "tab") {
@@ -86,35 +85,4 @@ export async function ensureFolderExistsForPath(app: App, filePath: string): Pro
 	}
 
 	return true;
-}
-
-/**
- * Applies the configured template for `noteType` onto a newly created note file.
- */
-export async function applyTemplateIfConfigured(
-	app: App,
-	plugin: PersianCalendarPlugin,
-	file: TFile,
-	noteType: NoteKind,
-	valid: () => boolean,
-	templatePath: string,
-): Promise<void> {
-	if (!templatePath.trim()) {
-		return;
-	}
-
-	try {
-		const templateContent = await plugin.placeholder.getTemplateContent(templatePath, file);
-		if (templateContent === null && plugin.setting.profiles && valid())
-			Notice(t("profiles.templateFailed") + " " + templatePath);
-		if (templateContent !== null && valid()) {
-			if (app.vault.process)
-				await app.vault.process(file, (current) =>
-					valid() && !current ? templateContent : current,
-				);
-			else if (!plugin.setting.profiles) await app.vault.modify(file, templateContent);
-		}
-	} catch (error) {
-		Notice(`${t("notice.error.applyTemplate")} ${noteType} ${String(error)}`);
-	}
 }
