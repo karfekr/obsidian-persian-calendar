@@ -279,6 +279,22 @@ describe("Token-based placeholders ({{note:...}} and {{now:...}})", () => {
 });
 
 describe("Periodic note naming settings & Daily Notes isolation", () => {
+	it.each([
+		["2024-11", "2024-11-01"],
+		["1403-S3", "2024-09-22"],
+		["2024", "2024-01-01"],
+	])("formats %s from the first day of its period", (basename, start) => {
+		const { placeholder } = createMockPlugin({
+			monthlyNoteNaming: "gregorian",
+			yearlyNoteNaming: "gregorian",
+			dailyNoteFormat: "YYYY-MM-DD",
+		});
+		const template = "{{note:jYYYY-jMM-jDD}} {{note:week.id}} {{note:jYYYY-[S]jQ}}";
+		const render = (name: string) =>
+			placeholder.processPlaceholders({ basename: name, path: name + ".md" } as TFile, template);
+		expect(render(basename)).toBe(render(start));
+	});
+
 	it("uses monthlyNoteNaming and yearlyNoteNaming settings for monthly/yearly notes", () => {
 		const { placeholder } = createMockPlugin({
 			language: "en",

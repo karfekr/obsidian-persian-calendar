@@ -14,7 +14,7 @@ The builder formats a candidate. [Detection](../src/services/NoteService/periodi
 
 ## Placeholders and migration
 
-EventManager delays create processing until layout settles. Modify events use file age independently. Both skip configured templates. The explicit command can process ordinary notes. Expansion compares the original bytes with live content inside `vault.process`. Return live text on stale input. Creation reads the template and evaluates in the destination's context.
+EventManager delays create processing until layout settles. Modify events use file age independently. Both skip configured templates. The explicit command can process ordinary notes. Expansion compares the original bytes with live content inside `vault.process`. Return live text on stale input. Creation reads the template and evaluates in the destination's context. Periodic `{{note:...}}` date formats use the first day of the period. Week IDs on weekly notes retain the named week.
 
 [Migration](../src/services/Placeholder/migration.ts) scans Markdown including templates. Preview can be cancelled. Confirmation authorizes a separate pass over live text. Dismissing progress leaves execution running. Disable finishes the current file, reports interrupted counts when files remain and stops before the next. A rerun handles remaining legacy keys. Keep per-file failure isolation.
 

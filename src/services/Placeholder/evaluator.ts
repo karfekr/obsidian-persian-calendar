@@ -2,7 +2,7 @@ import type PersianCalendarPlugin from "src/main";
 import type { TBuildContext, TLocale } from "src/types";
 import {
 	buildDateEngineContext,
-	buildPeriodEngineContext,
+	periodStart,
 	getBoundaryDateForCalendarDate,
 	getBoundaryDateForPeriod,
 	getEventLookupOptions,
@@ -48,16 +48,16 @@ function evaluateScopedExpression(
 		);
 	}
 
+	const formatDate = targetDate ?? (notePeriod ? periodStart(plugin, notePeriod) : null);
 	if (expression === "week.id") {
-		if (targetDate) {
-			return dateToJWeekDash(targetDate, undefined, {
-				mode: plugin.setting.weekCalculation,
-			});
-		}
-		if (notePeriod?.type === "weekly") {
+		if (!targetDate && notePeriod?.type === "weekly") {
 			return toWeekFormat(notePeriod.year, notePeriod.week);
 		}
-		return null;
+		return formatDate
+			? dateToJWeekDash(formatDate, undefined, {
+					mode: plugin.setting.weekCalculation,
+				})
+			: null;
 	}
 
 	// Elapsed and remaining day counters
@@ -94,24 +94,10 @@ function evaluateScopedExpression(
 		return formatPlaceholderPattern(format, buildDateEngineContext(plugin, boundaryDate), locale);
 	}
 
-	// Direct token formatting
-	if (targetDate) {
-		return formatPlaceholderPattern(
-			expression,
-			buildDateEngineContext(plugin, targetDate, scope === "now" ? time : undefined),
-			locale,
-		);
-	}
-
-	if (scope === "note" && notePeriod) {
-		return formatPlaceholderPattern(
-			expression,
-			buildPeriodEngineContext(plugin, notePeriod),
-			locale,
-		);
-	}
-
-	return null;
+	if (!formatDate) return null;
+	const fields = buildDateEngineContext(plugin, formatDate, scope === "now" ? time : undefined);
+	if (!targetDate && notePeriod?.type === "weekly") fields.week = notePeriod.week;
+	return formatPlaceholderPattern(expression, fields, locale);
 }
 
 /**

@@ -131,46 +131,19 @@ export function resolveNotePeriod(
 	return null;
 }
 
-/**
- * Builds a partial Date Engine context suitable for periodic (weekly/monthly/seasonal/yearly) notes.
- */
-export function buildPeriodEngineContext(
+export function periodStart(
 	plugin: PersianCalendarPlugin,
 	period: TNotePeriod,
-): TDateEngineContext {
+): CalendarDate | null {
 	switch (period.type) {
-		case "weekly": {
-			const calculator = getWeekStartCalculator(plugin.setting.weekCalculation);
-			const start = calculator.getStartOfWeek(period.year, period.week, "sat");
-			return {
-				week: period.week,
-				jy: start.jy,
-				jm: start.jm,
-				gy: start.gy,
-				gm: start.gm,
-				season: jalaliToSeason(start.jm),
-			};
-		}
-		case "seasonal":
-			return {
-				jy: period.year,
-				season: period.season,
-			};
+		case "weekly":
+			return getBoundaryDateForPeriod(plugin, period, "week.start");
 		case "monthly":
-			if (period.isJalali) {
-				return {
-					jy: period.year,
-					jm: period.month,
-					season: jalaliToSeason(period.month),
-				};
-			}
-			return {
-				gy: period.year,
-				gm: period.month,
-				quarter: Math.floor((period.month - 1) / 3) + 1,
-			};
+			return getBoundaryDateForPeriod(plugin, period, "month.start");
+		case "seasonal":
+			return getBoundaryDateForPeriod(plugin, period, "season.start");
 		case "yearly":
-			return period.isJalali ? { jy: period.year } : { gy: period.year };
+			return getBoundaryDateForPeriod(plugin, period, "year.start");
 	}
 }
 
