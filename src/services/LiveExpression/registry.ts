@@ -221,3 +221,5 @@ const legacyExpressions = new Map<string, Expression>(Object.entries(expressions
 export function findExpression(key: string): Expression | undefined {
 	return expressionsByKey.get(key) ?? legacyExpressions.get(key) ?? parseCountdown(key);
 }
+
+export const LIVE_EXPRESSION_PATTERN = /\{\+([^{}+]+)\}/g;

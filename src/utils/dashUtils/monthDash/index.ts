@@ -1,7 +1,7 @@
 import type { CalendarDate } from "@internationalized/date";
 import { GREGORIAN_MONTHS_NAME, HIJRI_MONTHS_NAME } from "src/constants";
 import type { TDateFormat, THijriBase, TLocale } from "src/types";
-import { dashToCalendarDate, dateToDash } from "src/utils/dashUtils";
+import { dashToCalendarDate, dateToDash } from "../baseDash";
 import {
 	dateToEndDayOfJMonthCalendarDate,
 	dateToJalali,

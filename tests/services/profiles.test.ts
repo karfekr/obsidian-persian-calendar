@@ -1,3 +1,6 @@
+import * as notices from "src/components/Notice";
+import { deferred } from "../helpers/deferred";
+import { createSettingChangeHandler } from "src/templates/Setting/settingEffects";
 import fs from "node:fs";
 import path from "node:path";
 import PersianCalendarPlugin from "src/main";
@@ -56,6 +59,7 @@ function lifecycle() {
 	const { s, personal, work } = fixture();
 	let local = "missing";
 	const app = {
+		workspace: { getLeavesOfType: () => [] },
 		loadLocalStorage: () => local,
 		saveLocalStorage: vi.fn((_key: string, id: string) => {
 			local = id;
@@ -75,6 +79,7 @@ function lifecycle() {
 			setting: s,
 			periodicLinks: { filesChanged, rebindProfiles: vi.fn() },
 			refreshCalendarViews: vi.fn(),
+			refreshViews: vi.fn(),
 			refreshTimeline: vi.fn(),
 			noteNavigation: { refreshAll: vi.fn() },
 			activeProfileId: "default",
@@ -197,12 +202,25 @@ it("fails closed on corrupt, conflicting or unsupported stored settings", () => 
 		{ ...next.profiles, additional: [personal] },
 		{ ...next.profiles, additional: [{ ...work, name: personal.name }] },
 	]) {
-		expect(() => applySettingsMigrations({ ...next, profiles: invalid } as typeof next)).toThrow();
+		expect(() => applySettingsMigrations({ ...next, profiles: invalid })).toThrow();
 	}
 	for (const path of ["../Other", "A/[jYYYY/B]", "a//b", "Journal/[jYYYY]/daily", "A[]"]) {
 		work.notes.weeklyNotesPath = path;
 		expect(() => validateProfiles({ ...s, ...profilePatch([personal, work]) })).toThrow();
 	}
+});
+it("keeps all locale keys and interpolation names paired", () => {
+	function signatures(dict: Record<string, unknown>, prefix = ""): string[] {
+		return Object.entries(dict)
+			.flatMap(([key, value]): string[] => {
+				const path = prefix + "." + key;
+				if (typeof value === "string")
+					return [path + " " + (value.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join(" ")];
+				return signatures(value as Record<string, unknown>, path);
+			})
+			.sort();
+	}
+	expect(signatures(en)).toEqual(signatures(fa));
 });
 it("ships matching English and Persian actions", () => {
 	expect(Object.keys(fa.profiles).sort()).toEqual(Object.keys(en.profiles).sort());
@@ -508,7 +526,10 @@ it("shows only configurable note naming settings", () => {
 
 it("marks the settings container for stable scrollbar gutter and centers tabs in CSS", () => {
 	const { plugin } = lifecycle();
-	plugin.register = vi.fn();
+	const cleanups: (() => void)[] = [];
+	plugin.register = (fn) => {
+		cleanups.push(fn);
+	};
 	const tab = new CalendarSettingTab(plugin.app, plugin);
 	const container = new HeaderNode("div");
 	tab.containerEl = container as unknown as HTMLElement;
@@ -517,6 +538,7 @@ it("marks the settings container for stable scrollbar gutter and centers tabs in
 	expect(container.classes.has("persian-calendar")).toBe(true);
 	expect(container.classes.has("persian-calendar-settings")).toBe(true);
 
+	cleanups.forEach((fn) => fn());
 	const css = fs.readFileSync(
 		path.resolve(process.cwd(), "src/styles/sections/setting.css"),
 		"utf8",
@@ -654,5 +676,100 @@ it("suggests vault folders with nested paths and integrates with ProfileEditorPa
 	} finally {
 		onSelectSpy.mockRestore();
 		closeSpy.mockRestore();
+	}
+});
+
+it("rejects malformed settings before automatic migration writes", async () => {
+	const { plugin, saveData } = lifecycle();
+	for (const data of [
+		false,
+		[],
+		23,
+		"bad",
+		{ weekendDays: null },
+		{ weekendDays: { friday: "no" } },
+		{ vaultEventSources: null },
+		{ vaultEventSources: [null] },
+		{ vaultEventSources: [{ path: "a.md", calendar: "bad", id: "a", enabled: true }] },
+		{ weeklyNotesPath: null },
+		{ weeklyNotesPath: "../Outside" },
+		{ dailyTemplatePath: "a/../b" },
+		{ dailyTemplatePath: 2 },
+		{ weekCalculation: "bad" },
+		{ askForDeleteNote: null },
+		{ bracketedPathPatternsMigrated: 1 },
+	]) {
+		(plugin as PersianCalendarPlugin).loadData = async () => data;
+		await expect(plugin.loadSetting()).rejects.toThrow(
+			/data.json|weekendDays|vaultEventSources|weeklyNotesPath|dailyTemplatePath|weekCalculation|askForDeleteNote|bracketedPathPatternsMigrated/,
+		);
+	}
+	expect(saveData).not.toHaveBeenCalled();
+});
+it("isolates weekday defaults and preserves extensions across reload", () => {
+	const a = applySettingsMigrations(null);
+	a.weekendDays.friday = false;
+	expect(applySettingsMigrations(null).weekendDays.friday).toBe(true);
+	a.vaultEventSources.push({ id: "a", path: "a.md", enabled: true, calendar: "jalali" });
+	const next = applySettingsMigrations({ other: 42, weekendDays: { saturday: true } });
+	expect(next).toMatchObject({
+		other: 42,
+		weekendDays: { saturday: true, friday: true },
+		vaultEventSources: [],
+	});
+	expect(applySettingsMigrations(next)).toEqual(next);
+});
+it("persists accepted edits across cleanup and recovers after a queued failure", async () => {
+	vi.stubGlobal("window", globalThis);
+	try {
+		const { plugin, personal, saveData } = lifecycle();
+		const gate = deferred<void>();
+		saveData.mockImplementationOnce(() => gate.promise);
+		let cleanup = () => {};
+		const change = createSettingChangeHandler(plugin, vi.fn(), (fn) => {
+			cleanup = fn;
+		});
+		const old = plugin.setting.timeline;
+		const first = plugin.saveProfiles([personal], undefined);
+		const sort = plugin.toggleTimelineSortOrder();
+		const edit = change("dailyNoteFormat", "jYYYY-jMM-jDD");
+		cleanup();
+		gate.reject(Error("disk"));
+		await expect(first).rejects.toThrow("disk");
+		await Promise.all([edit, sort]);
+		expect(plugin.setting.profiles).toBeUndefined();
+		await expect(plugin.saveTimelinePreferences(old, old)).rejects.toThrow();
+		expect(saveData).toHaveBeenCalledTimes(3);
+		await plugin.loadSetting();
+		expect(plugin.setting.dailyNoteFormat).toBe("jYYYY-jMM-jDD");
+		expect(plugin.setting.timeline.oldestFirst).toBe(true);
+		await plugin.saveProfiles([personal], undefined);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it("reports a rejected naming write and serializes rapid edits with an ordinary save", async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal("window", globalThis);
+	const notice = vi.spyOn(notices, "default");
+	try {
+		const { plugin, personal, saveData } = lifecycle();
+		const change = createSettingChangeHandler(plugin, vi.fn());
+		saveData.mockRejectedValueOnce(Error("disk"));
+		await change("dailyNoteFormat", "YYYY.MM.DD");
+		expect(notice).toHaveBeenCalledExactlyOnceWith(t("notice.error.saveSettings"));
+		await Promise.all([
+			change("dailyNoteFormat", "YYYY-MM-DD"),
+			change("showHolidays", false),
+			change("dailyNoteFormat", "jYYYY.jMM.jDD"),
+		]);
+		await plugin.saveProfiles([personal], undefined);
+		await plugin.loadSetting();
+		expect(plugin.setting).toMatchObject({ dailyNoteFormat: "jYYYY.jMM.jDD", showHolidays: false });
+	} finally {
+		notice.mockRestore();
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
 	}
 });

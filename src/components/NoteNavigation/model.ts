@@ -1,3 +1,4 @@
+import { t } from "src/languages";
 import type { CalendarDate } from "@internationalized/date";
 import {
 	GREGORIAN_MONTHS_NAME,
@@ -71,8 +72,8 @@ export function buildNoteNavigationModel(
 	const common = {
 		mode: info.type,
 		locale,
-		prevLabel: isFa ? "قبلی" : "Previous",
-		nextLabel: isFa ? "بعدی" : "Next",
+		prevLabel: t("noteNavigation.previous", locale),
+		nextLabel: t("noteNavigation.next", locale),
 	};
 
 	if (info.type === "daily") {
@@ -94,8 +95,8 @@ export function buildNoteNavigationModel(
 			...common,
 			year: formatNum(isGregorian ? selectedDate.year : jy, locale),
 			isCurrent: selectedDate.compare(today) === 0,
-			noteTypeLabel: isFa ? "روزنوشت" : "Daily Note",
-			currentButtonLabel: isFa ? "امروز" : "Today",
+			noteTypeLabel: t("noteNavigation.daily.label", locale),
+			currentButtonLabel: t("noteNavigation.daily.current", locale),
 			todayTarget: { mode: "daily", ...todayJalali },
 			prev: {
 				kicker: weekday(prevDate),
@@ -122,7 +123,8 @@ export function buildNoteNavigationModel(
 		// The last day resolves the next week's naming year when its first day is in Esfand.
 		const nextWeek = calculator.getWeekNumber(addCalendarDays(weekEndDate, 7));
 		const jalaliWeeks = weekCalculation.startsWith("jalali-");
-		const weekLabel = (number: number) => (isFa ? `هفته ${toFaNumber(number)}` : `Week ${number}`);
+		const weekLabel = (number: number) =>
+			t("noteNavigation.weekly.number", locale).replace("{number}", formatNum(number, locale));
 		const endLabel = isGregorian
 			? formatGregorianDay(weekEndDate, locale)
 			: formatDay(weekEnd, locale);
@@ -143,11 +145,13 @@ export function buildNoteNavigationModel(
 				locale,
 			),
 			isCurrent: weekYear === todayWeek.jy && weekNumber === todayWeek.weekNumber,
-			noteTypeLabel: isFa ? "هفته‌نوشت" : "Weekly Note",
-			currentButtonLabel: isFa ? "این هفته" : "This Week",
+			noteTypeLabel: t("noteNavigation.weekly.label", locale),
+			currentButtonLabel: t("noteNavigation.weekly.current", locale),
 			todayTarget: { mode: "weekly", weekYear: todayWeek.jy, weekNumber: todayWeek.weekNumber },
 			prev: {
-				main: jalaliWeeks ? weekLabel(prevWeek.weekNumber) : isFa ? "هفته قبل" : "Prev Week",
+				main: jalaliWeeks
+					? weekLabel(prevWeek.weekNumber)
+					: t("noteNavigation.weekly.prev", locale),
 				target: { mode: "weekly", weekYear: prevWeek.jy, weekNumber: prevWeek.weekNumber },
 			},
 			center: {
@@ -155,7 +159,9 @@ export function buildNoteNavigationModel(
 				main: startLabel + separator + endLabel,
 			},
 			next: {
-				main: jalaliWeeks ? weekLabel(nextWeek.weekNumber) : isFa ? "هفته بعد" : "Next Week",
+				main: jalaliWeeks
+					? weekLabel(nextWeek.weekNumber)
+					: t("noteNavigation.weekly.next", locale),
 				target: { mode: "weekly", weekYear: nextWeek.jy, weekNumber: nextWeek.weekNumber },
 			},
 		};
@@ -173,8 +179,8 @@ export function buildNoteNavigationModel(
 			...common,
 			year: formatNum(jy, locale),
 			isCurrent: jy === todayJalali.jy && jm === todayJalali.jm,
-			noteTypeLabel: isFa ? "ماه‌نوشت" : "Monthly Note",
-			currentButtonLabel: isFa ? "این ماه" : "This Month",
+			noteTypeLabel: t("noteNavigation.monthly.label", locale),
+			currentButtonLabel: t("noteNavigation.monthly.current", locale),
 			todayTarget: { mode: "monthly", jy: todayJalali.jy, jm: todayJalali.jm },
 			prev: { main: months[pm], target: { mode: "monthly", jy: py, jm: pm } },
 			center: { main: months[jm] },
@@ -193,8 +199,8 @@ export function buildNoteNavigationModel(
 			...common,
 			year: formatNum(jy, locale),
 			isCurrent: jy === todayJalali.jy && seasonNumber === currentSeason,
-			noteTypeLabel: isFa ? "فصل‌نوشت" : "Seasonal Note",
-			currentButtonLabel: isFa ? "این فصل" : "This Season",
+			noteTypeLabel: t("noteNavigation.seasonal.label", locale),
+			currentButtonLabel: t("noteNavigation.seasonal.current", locale),
 			todayTarget: { mode: "seasonal", jy: todayJalali.jy, seasonNumber: currentSeason },
 			prev: {
 				main: seasons[prevSeason],
@@ -221,8 +227,8 @@ export function buildNoteNavigationModel(
 		...common,
 		year: formatNum(jy, locale),
 		isCurrent: jy === todayJalali.jy,
-		noteTypeLabel: isFa ? "سال‌نوشت" : "Yearly Note",
-		currentButtonLabel: isFa ? "امسال" : "This Year",
+		noteTypeLabel: t("noteNavigation.yearly.label", locale),
+		currentButtonLabel: t("noteNavigation.yearly.current", locale),
 		todayTarget: { mode: "yearly", jy: todayJalali.jy },
 		prev: { main: formatNum(jy - 1, locale), target: { mode: "yearly", jy: jy - 1 } },
 		next: { main: formatNum(jy + 1, locale), target: { mode: "yearly", jy: jy + 1 } },

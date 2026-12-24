@@ -58,7 +58,7 @@ export default class VaultEventService {
 			}
 		}
 
-		if (version !== this.refreshVersion) return;
+		if (version !== this.refreshVersion || this.plugin.unloadSignal?.aborted) return;
 
 		this.cachedEvents = nextEvents;
 		this.plugin.liveExpression?.refresh();

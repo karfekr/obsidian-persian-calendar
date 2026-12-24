@@ -1,9 +1,13 @@
 /// <reference types="node" />
+import { parseDate } from "@internationalized/date";
+import { getWeekStartCalculator, gregorianToJalali } from "src/utils/dateUtils";
+import * as notices from "src/components/Notice";
 import { EventEmitter } from "node:events";
 import { TFile, TFolder } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
 import { profiles, profilePatch, kinds } from "src/services/profiles";
-import type PersianCalendarPlugin from "src/main";
+import PersianCalendarPlugin from "src/main";
+import CalendarView from "src/templates/CalendarView";
 import EventManager from "src/services/EventManager";
 import NoteService from "src/services/NoteService";
 import PeriodicNoteLinker from "src/services/PeriodicNoteLinker";
@@ -47,6 +51,9 @@ function harness(settings: Partial<TSetting> = {}) {
 		index(file);
 	};
 	const processFrontMatter = vi.fn(write);
+	const refreshViews = vi.fn(),
+		refreshCalendarViews = vi.fn(),
+		onLayoutReady = vi.fn<(callback: () => void) => void>();
 	const plugin = {
 		setting: {
 			...DEFAULT_SETTING,
@@ -61,7 +68,7 @@ function harness(settings: Partial<TSetting> = {}) {
 			vault,
 			metadataCache,
 			fileManager: { processFrontMatter },
-			workspace: { onLayoutReady: vi.fn() },
+			workspace: { onLayoutReady },
 		},
 		vaultEventService: {
 			isRelevantFile: () => false,
@@ -69,8 +76,8 @@ function harness(settings: Partial<TSetting> = {}) {
 			refresh: async () => {},
 		},
 		registerEvent: vi.fn(),
-		refreshCalendarViews: vi.fn(),
-		refreshViews: vi.fn(),
+		refreshCalendarViews,
+		refreshViews,
 		saveSetting: vi.fn().mockResolvedValue(undefined),
 	} as unknown as PersianCalendarPlugin;
 	plugin.noteService = new NoteService(plugin.app, plugin);
@@ -105,6 +112,9 @@ function harness(settings: Partial<TSetting> = {}) {
 	};
 	const links = (file: TFile) => properties.get(file)?.["pc-links"];
 	return {
+		refreshViews,
+		refreshCalendarViews,
+		onLayoutReady,
 		add,
 		rename,
 		remove,
@@ -651,4 +661,99 @@ it("filters, orders, and updates mixed-calendar periodic notes across naming cha
 			.map((entry) => entry.file.path)
 			.sort(),
 	).toEqual(["Work/M/2026-03.md", "Work/Y/1405.md"]);
+});
+
+it("explains a reserved path once, preserves references and resumes after removal", async () => {
+	const h = harness();
+	const personal = profiles(h.plugin.setting)[0];
+	const work = { id: "work", name: "Work", notes: { ...personal.notes } };
+	for (const kind of kinds)
+		work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
+	Object.assign(h.plugin.setting, profilePatch([personal, work]));
+	const notify = vi.spyOn(notices, "default");
+	const parent = h.add("M/1405-09.md", { ...auto("daily"), "pc-links": ["[[1405-09-01]]"] });
+	h.add("D/1405-09-01.md");
+	h.add("D/1405-09-03.md");
+	const path = "Work/D/1405-09-02.md";
+	h.add(path);
+	const change = createSettingChangeHandler(h.plugin, vi.fn());
+	await change("vaultEventSources", [{ id: "work", path, enabled: false, calendar: "jalali" }]);
+	await flush();
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.committed).not.toHaveBeenCalled();
+	expect(notify).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(path));
+	expect(h.refreshViews).toHaveBeenCalledWith(true);
+	await change("vaultEventSources", []);
+	await flush();
+	expect(h.links(parent)).toEqual(["[[1405-09-01]]", "[[1405-09-03]]"]);
+});
+it.each([
+	["jalali-first-day-of-year", "2025-03-20", 1403, "2024-03-16"],
+	["gregorian-first-day-of-year", "2024-12-31", 2024, "2023-12-30"],
+] as const)(
+	"keeps %s week identity and chronological children",
+	async (weekCalculation, end, year, start) => {
+		const h = harness({ weekCalculation, dailyNoteFormat: "YYYY-MM-DD" });
+		const { jy, weekNumber } = getWeekStartCalculator(weekCalculation).getWeekNumber(
+			parseDate(end),
+		);
+		const parent = h.add(`W/${year}-W01.md`, auto("daily"));
+		h.add(`D/${start}.md`);
+		h.add(`D/${end}.md`);
+		expect(h.plugin.noteService.getWeeklyNoteFile(jy, weekNumber)).toBe(parent);
+		h.plugin.periodicLinks.filesChanged();
+		await flush();
+		const timeline = h.plugin.periodicLinks
+			.periodicNotes()
+			.map(({ file, info }) => ({ path: file.path, info, date: periodStartDate(info) }))
+			.sort((a, b) => compareTimelineNotes(a, b, true));
+		const date = parseDate(start);
+		expect(timeline[0].path).toBe(parent.path);
+		expect(timeline[0].date).toEqual(gregorianToJalali(date.year, date.month, date.day));
+		expect(h.links(parent)).toEqual([`[[${start}]]`]);
+	},
+);
+
+it("skips ordinary edits and auto-expansion of templates, refreshing after source commits", async () => {
+	const h = harness({ weeklyTemplatePath: "Templates/Week.md" });
+	const insertPersianDate = vi.fn();
+	Object.assign(h.plugin, { placeholder: { insertPersianDate } });
+	const ready = h.onLayoutReady.mock.calls[0][0];
+	ready();
+	await flush();
+	const template = h.add("Templates/Week.md");
+	template.stat.ctime = Date.now();
+	h.vault.emit("create", template);
+	h.vault.emit("modify", template);
+	await flush();
+	expect(insertPersianDate).not.toHaveBeenCalled();
+	const refresh = h.refreshCalendarViews;
+	const sidebar = vi.fn();
+	const view = Object.assign(Object.create(CalendarView.prototype) as CalendarView, {
+		refreshCalendar: sidebar,
+	});
+	const blocks = [{ requestRefresh: vi.fn() }, { requestRefresh: vi.fn() }];
+	Object.assign(h.plugin, { embeddedCalendars: new Set(blocks) });
+	Object.assign(h.plugin.app.workspace, { getLeavesOfType: () => [{ view }] });
+	refresh.mockImplementation(() =>
+		PersianCalendarPlugin.prototype.refreshCalendarViews.call(h.plugin),
+	);
+	const hosts = [sidebar, ...blocks.map((block) => block.requestRefresh)];
+	refresh.mockClear();
+	const file = h.add("ordinary.md");
+	file.stat.ctime = Date.now() - 4000;
+	h.vault.emit("modify", file);
+	await flush();
+	expect(refresh).not.toHaveBeenCalled();
+	h.plugin.vaultEventService.isRelevantFile = () => true;
+	h.vault.emit("modify", file);
+	await flush();
+	expect(refresh).toHaveBeenCalledOnce();
+	for (const render of hosts) expect(render).toHaveBeenCalledOnce();
+	h.plugin.vaultEventService.isRelevantFile = () => false;
+	const daily = h.add("D/1405-09-01.md");
+	h.vault.emit("create", daily);
+	await flush();
+	for (const render of hosts) expect(render).toHaveBeenCalledTimes(2);
 });

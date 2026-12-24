@@ -21,6 +21,7 @@ export default class NoteNavigation {
 	>();
 	private destroyed = false;
 
+	private unsubscribeDay?: () => void;
 	constructor(private readonly plugin: PersianCalendarPlugin) {}
 
 	public refreshAll(): void {
@@ -63,6 +64,15 @@ export default class NoteNavigation {
 			});
 			mount.observer.observe(view.contentEl, { childList: true, subtree: true });
 			this.mounts.set(view, mount);
+			if (!this.unsubscribeDay) {
+				let lastDay = todayTehran().toString();
+				this.unsubscribeDay = this.plugin.liveExpression.subscribe("day", () => {
+					const day = todayTehran().toString();
+					if (day === lastDay) return;
+					lastDay = day;
+					this.refreshAll();
+				});
+			}
 		}
 
 		this.place(view, mount.rootEl);
@@ -93,6 +103,10 @@ export default class NoteNavigation {
 		mount?.observer?.disconnect();
 		mount?.rootEl.remove();
 		this.mounts.delete(view);
+		if (!this.mounts.size) {
+			this.unsubscribeDay?.();
+			this.unsubscribeDay = undefined;
+		}
 	}
 
 	public destroy(): void {

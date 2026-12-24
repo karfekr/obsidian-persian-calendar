@@ -1,3 +1,4 @@
+import { CalendarDate } from "@internationalized/date";
 import { deferred } from "../helpers/deferred";
 import CommandRegistry from "src/services/CommandRegistry";
 import { ProfileNotePicker } from "src/components/Profiles";
@@ -207,6 +208,7 @@ it.each(
 	const node = {
 		querySelector: () => null,
 		setCssProps: () => {},
+		setAttribute: vi.fn(),
 		addClass: () => {},
 		addEventListener: () => {},
 		createDiv: (options: { cls: string; text?: string }) => {
@@ -581,4 +583,53 @@ it("refreshes reserved profile templates and checks current vault event sources"
 	expect(root.owner(file)).toBe("conflict");
 	plugin.setting.vaultEventSources = [];
 	expect(root.owner(file)).toMatchObject({ service: root.all[1] });
+});
+
+describe.each([0, 1, 2])("placeholder writes with %i saved profiles", (count) => {
+	it.each(["edit", "rename", "replace", "stop", "template", "stable", "read failure"])(
+		"%s during read",
+		async (scenario) => {
+			const { plugin, vault, files, addFile, contents } = journals();
+			if (!count) delete plugin.setting.profiles;
+			if (count === 1) Object.assign(plugin.setting, profilePatch([profiles(plugin.setting)[0]]));
+			const path = "Scratch.md";
+			const original = "{{note:jYYYY}}";
+			const file = addFile(path, original);
+			const read = deferred<string>();
+			vault.read = () => read.promise;
+			Object.assign(vault, { getFileByPath: (key: string) => files.get(key) });
+			vi.spyOn(plugin.placeholder, "processPlaceholders").mockReturnValue("expanded");
+			const pending = plugin.placeholder.insertPersianDate(file, true);
+			if (scenario === "edit") contents.set(path, "new input");
+			if (scenario === "rename") file.path = "Moved.md";
+			if (scenario === "replace") addFile(path, "replacement");
+			if (scenario === "stop") plugin.noteService.stop();
+			if (scenario === "template") {
+				plugin.setting.weeklyTemplatePath = path;
+				if (count) Object.assign(plugin.setting, profilePatch(profiles(plugin.setting)));
+			}
+			if (scenario === "read failure") read.reject(Error("read"));
+			else read.resolve(original);
+			expect(await pending).toBe(scenario === "stable");
+			expect(contents.get(path)).toBe(
+				scenario === "edit"
+					? "new input"
+					: scenario === "replace"
+						? "replacement"
+						: scenario === "stable"
+							? "expanded"
+							: original,
+			);
+		},
+	);
+});
+
+it("keeps Gregorian monthly smart link targets across first profile save", () => {
+	const { plugin } = harness(modes[0]);
+	plugin.setting.monthlyNoteNaming = "gregorian";
+	const linker = new SmartDateLinker(plugin);
+	const date = new CalendarDate(2026, 3, 21);
+	expect(linker.formatSmartDate("این ماه", date)).toBe("[[1405-01|این ماه]]");
+	Object.assign(plugin.setting, profilePatch(profiles(plugin.setting)));
+	expect(linker.formatSmartDate("این ماه", date)).toBe("[[Journal/1405/Monthly/2026-03|این ماه]]");
 });

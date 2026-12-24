@@ -6,80 +6,85 @@ import type PersianCalendarPlugin from "src/main";
 const DATE_PROPERTY_SELECTOR = '.metadata-property-value[data-property-type="date"]';
 const DATE_PICKER_BUTTON_CLASS = "persian-calendar__datepicker-button";
 
-function injectButtonsIntoRoot(
-	plugin: PersianCalendarPlugin,
-	root: HTMLElement,
-	buttons: Set<HTMLButtonElement>,
-): void {
-	const fields = root.querySelectorAll<HTMLDivElement>(DATE_PROPERTY_SELECTOR);
+const buttonSelector = "button." + DATE_PICKER_BUTTON_CLASS;
+const marker = "persian-calendar__metadata-date";
 
-	fields.forEach((field) => {
-		if (field.querySelector(`.${DATE_PICKER_BUTTON_CLASS}`)) return;
-
-		field.dataset.jalaliInjected = "1";
-
-		const input = field.querySelector<HTMLInputElement>('input[type="date"]');
-		if (!input) return;
-
-		field.addClass("persian-calendar__metadata-date");
-
+export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin): () => void {
+	const observers = new Map<Document, MutationObserver>();
+	function update(field: HTMLElement) {
+		const button = field.querySelector<HTMLButtonElement>(buttonSelector);
+		if (!field.querySelector('input[type="date"]')) {
+			if (button) remove(button);
+			return;
+		}
+		if (button) return;
 		const btn = field.createEl("button", {
-			cls: `${DATE_PICKER_BUTTON_CLASS} persian-calendar`,
+			cls: DATE_PICKER_BUTTON_CLASS + " persian-calendar",
 			type: "button",
 		});
-
+		field.addClass(marker);
 		setIcon(btn, "calendar-heart");
 		btn.title = t("modal.datePicker.tooltip");
-		buttons.add(btn);
-
 		btn.onclick = () => {
-			const val = input.value || null;
-
-			new DatePicker(plugin.app, plugin.setting, val, (out) => {
+			const input = field.querySelector<HTMLInputElement>('input[type="date"]');
+			if (!input) return;
+			new DatePicker(plugin.app, plugin.setting, input.value || null, (out) => {
+				if (!btn.isConnected || !field.contains(input)) return;
 				input.focus();
 				input.value = out;
 				input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 				input.dispatchEvent(new Event("change", { bubbles: true }));
 			}).open();
 		};
-	});
-}
-
-/**
- * Observes property editors in Obsidian's document and injects the Jalali DatePicker button without per-element locale leaks.
- */
-export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin): () => void {
-	const trackedButtons = new Set<HTMLButtonElement>();
-
-	const observer = new MutationObserver(() => {
-		injectButtonsIntoRoot(plugin, activeDocument.body, trackedButtons);
-	});
-
-	observer.observe(activeDocument.body, {
-		childList: true,
-		subtree: true,
-	});
-
-	const unsubscribeLocale = onLocalChange(() => {
-		const tooltip = t("modal.datePicker.tooltip");
-		for (const button of trackedButtons) {
-			if (!button.isConnected) {
-				trackedButtons.delete(button);
-				continue;
+	}
+	function remove(button: HTMLButtonElement) {
+		button.onclick = null;
+		button.parentElement?.removeClass(marker);
+		button.remove();
+	}
+	function observe(doc: Document) {
+		if (observers.has(doc)) return;
+		const observer = new MutationObserver((records) => {
+			for (const record of records) {
+				const field = (record.target as Element).closest<HTMLElement>(DATE_PROPERTY_SELECTOR);
+				if (field?.isConnected) update(field);
+				for (const node of record.addedNodes) {
+					if (node.nodeType !== 1 || !node.isConnected) continue;
+					const element = node as HTMLElement;
+					if (element.matches(DATE_PROPERTY_SELECTOR)) update(element);
+					element.querySelectorAll<HTMLElement>(DATE_PROPERTY_SELECTOR).forEach(update);
+				}
+				for (const node of record.removedNodes) {
+					if (node.nodeType !== 1 || node.isConnected) continue;
+					(node as HTMLElement).querySelectorAll<HTMLButtonElement>(buttonSelector).forEach(remove);
+				}
 			}
-			button.title = tooltip;
-		}
+		});
+		observers.set(doc, observer);
+		doc.body.querySelectorAll<HTMLElement>(DATE_PROPERTY_SELECTOR).forEach(update);
+		observer.observe(doc.body, { childList: true, subtree: true });
+	}
+	function disconnect(doc: Document) {
+		observers.get(doc)?.disconnect();
+		observers.delete(doc);
+		doc.body.querySelectorAll<HTMLButtonElement>(buttonSelector).forEach(remove);
+	}
+	const { workspace } = plugin.app;
+	observe(window.document);
+	workspace.iterateAllLeaves((leaf) => {
+		const doc = leaf.view?.containerEl?.ownerDocument;
+		if (doc) observe(doc);
 	});
-
-	let cleaned = false;
-	const cleanup = () => {
-		if (cleaned) return;
-		cleaned = true;
-		observer.disconnect();
-		unsubscribeLocale();
-		trackedButtons.clear();
+	plugin.registerEvent(workspace.on("window-open", (_, win) => observe(win.document)));
+	plugin.registerEvent(workspace.on("window-close", (_, win) => disconnect(win.document)));
+	const unsubscribe = onLocalChange(() => {
+		for (const doc of observers.keys())
+			doc.body.querySelectorAll<HTMLButtonElement>(buttonSelector).forEach((button) => {
+				button.title = t("modal.datePicker.tooltip");
+			});
+	});
+	return () => {
+		unsubscribe();
+		for (const doc of observers.keys()) disconnect(doc);
 	};
-
-	plugin.register(cleanup);
-	return cleanup;
 }

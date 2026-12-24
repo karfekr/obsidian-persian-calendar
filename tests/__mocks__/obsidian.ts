@@ -141,7 +141,9 @@ export class ButtonComponent {
 	}
 }
 export class Modal {}
-export class Notice {}
+export class Notice {
+	messageEl = { dir: "" };
+}
 export function setIcon() {}
 export function setTooltip() {}
 export function debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {

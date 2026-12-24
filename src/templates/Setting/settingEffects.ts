@@ -1,4 +1,6 @@
-import { setLocal } from "src/languages";
+import { namingKeys, kinds } from "src/services/profiles";
+import Notice from "src/components/Notice";
+import { setLocal, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import { isLiveExpressionSetting } from "src/services/LiveExpression";
 import type { TLocale, TSetting } from "src/types";
@@ -87,6 +89,18 @@ export function createSettingChangeHandler(
 	registerCleanup?: (cleanup: () => void) => void,
 ): (key: string, value: unknown) => Promise<void> {
 	let debounceTimer: number | undefined;
+	let pendingSelection = false;
+	const save = async () => {
+		try {
+			await plugin.saveSetting();
+		} catch {
+			Notice(t("notice.error.saveSettings"));
+		}
+	};
+	const refresh = () => {
+		plugin.refreshViews(pendingSelection);
+		pendingSelection = false;
+	};
 
 	registerCleanup?.(() => {
 		if (debounceTimer) {
@@ -102,19 +116,11 @@ export function createSettingChangeHandler(
 
 		if (
 			(plugin.setting.profiles && key === "vaultEventSources") ||
-			[
-				"dailyNotesPath",
-				"weeklyNotesPath",
-				"monthlyNotesPath",
-				"seasonalNotesPath",
-				"yearlyNotesPath",
-				"dailyNoteFormat",
-				"weekCalculation",
-				"monthlyNoteNaming",
-				"yearlyNoteNaming",
-			].includes(key)
+			namingKeys.some((name) => key === name) ||
+			kinds.some((kind) => key === kind + "NotesPath")
 		) {
 			plugin.periodicLinks?.filesChanged();
+			pendingSelection = true;
 		}
 
 		if (settingKey === "language") {
@@ -125,7 +131,7 @@ export function createSettingChangeHandler(
 
 		if (effect === "note-navigation") {
 			plugin.noteNavigation?.refreshAll();
-			await plugin.saveSetting();
+			await save();
 			return;
 		}
 
@@ -137,11 +143,9 @@ export function createSettingChangeHandler(
 			debounceTimer = window.setTimeout(() => {
 				debounceTimer = undefined;
 
-				void plugin.saveSetting().then(() => {
-					plugin.refreshViews();
-				});
+				refresh();
 			}, REFRESH_DEBOUNCE_MS);
-
+			await save();
 			return;
 		}
 
@@ -161,8 +165,8 @@ export function createSettingChangeHandler(
 			settingKey === "vaultEventSources" || settingKey === "hijriBase"
 				? plugin.vaultEventService.refresh()
 				: undefined;
-		await Promise.all([plugin.saveSetting(), refreshEvents]);
-		plugin.refreshViews();
+		await Promise.all([save(), refreshEvents]);
+		refresh();
 		if (
 			!refreshEvents &&
 			!refreshLiveExpressionsImmediately &&

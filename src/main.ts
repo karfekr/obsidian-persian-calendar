@@ -1,5 +1,6 @@
 import type { App, PluginManifest, WorkspaceLeaf } from "obsidian";
-import { Plugin, setTooltip, Notice } from "obsidian";
+import Notice from "./components/Notice";
+import { Plugin, setTooltip } from "obsidian";
 import { setAdapter } from "persian-holidays";
 import {
 	NoteNavigation,
@@ -59,6 +60,10 @@ export default class PersianCalendarPlugin extends Plugin {
 	vaultEventService!: VaultEventService;
 	versionChecker!: VersionChecker;
 
+	private readonly lifetime = new AbortController();
+	get unloadSignal() {
+		return this.lifetime.signal;
+	}
 	private readonly embeddedCalendars = new Set<EmbeddedCalendar>();
 	private apiService!: ApiService;
 	private cleanupDatePickerInjector?: () => void;
@@ -72,6 +77,7 @@ export default class PersianCalendarPlugin extends Plugin {
 
 	async onload() {
 		await this.loadSetting();
+		if (this.unloadSignal.aborted) return;
 		this.initializeServices();
 		setAdapter(setDefaultEventAdapter());
 
@@ -99,10 +105,11 @@ export default class PersianCalendarPlugin extends Plugin {
 
 		// Activate view if not already active
 		this.app.workspace.onLayoutReady(() => {
+			if (this.unloadSignal.aborted) return;
 			this.periodicLinks.filesChanged();
 			void this.openDailyNoteOnStartup();
 			void this.vaultEventService.refresh().then(() => {
-				this.refreshCalendarViews();
+				if (!this.unloadSignal.aborted) this.refreshCalendarViews();
 			});
 			this.noteNavigation.refreshAll();
 
@@ -172,7 +179,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		// Check for version updates
 		await this.versionChecker.checkForVersionUpdate();
 
-		this.api = this.apiService.build();
+		if (!this.unloadSignal.aborted) this.api = this.apiService.build();
 	}
 
 	private initializeServices() {
@@ -252,14 +259,25 @@ export default class PersianCalendarPlugin extends Plugin {
 
 	async loadSetting() {
 		const data = (await this.loadData()) as RawStoredSettings | null;
+		if (this.lifetime?.signal.aborted) return;
 
-		this.setting = applySettingsMigrations(data);
-		setLocal(this.setting.language);
+		if (data?.language === "fa" || data?.language === "en") setLocal(data.language);
+		try {
+			this.setting = applySettingsMigrations(data);
+		} catch (error) {
+			Notice(
+				error instanceof Error ? error.message : t("notice.error.invalidSettings"),
+				undefined,
+				10000,
+			);
+			throw error;
+		}
+		if (!data?.language) setLocal(this.setting.language);
 		let stored: unknown;
 		try {
 			stored = this.app.loadLocalStorage?.(selectionKey);
 		} catch {
-			new Notice(t("profiles.localFailed"));
+			Notice(t("profiles.localFailed"));
 		}
 		this.activeProfileId =
 			profiles(this.setting).find((p) => p.id === stored)?.id ?? profiles(this.setting)[0].id;
@@ -343,7 +361,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		try {
 			this.app.saveLocalStorage?.(selectionKey, id);
 		} catch {
-			new Notice(t("profiles.localFailed"));
+			Notice(t("profiles.localFailed"));
 		}
 	}
 	selectProfile(id: string) {
@@ -389,12 +407,13 @@ export default class PersianCalendarPlugin extends Plugin {
 		});
 	}
 
-	refreshViews() {
+	refreshViews(syncSelection = false) {
 		for (const calendar of this.embeddedCalendars) calendar.requestRefresh();
 		const leaves = this.app.workspace.getLeavesOfType("persian-calendar");
 		leaves.forEach((leaf) => {
 			if (leaf.view instanceof CalendarView) {
-				leaf.view.render();
+				if (syncSelection) leaf.view.refreshCalendar(true);
+				else leaf.view.render();
 			}
 		});
 		this.refreshTimeline();
@@ -413,6 +432,7 @@ export default class PersianCalendarPlugin extends Plugin {
 	}
 
 	onunload() {
+		this.lifetime.abort();
 		this.cleanupDatePickerInjector?.();
 		this.cleanupDatePickerInjector = undefined;
 		this.activePlaceholderDeprecationModal?.close();

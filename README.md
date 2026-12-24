@@ -1,6 +1,6 @@
 <div dir="ltr" align="center">
 
-[**English**](README.md) / [**فارسی**](README_FA.md)
+[**English**](README.md) / [**فارسی**](README.fa.md)
 
 </div>
 
@@ -132,7 +132,7 @@ Set folders under **Profiles** → **Edit profile** → **Note folders**, and se
 
 Folder paths use square brackets around tokens; other text stays literal. Daily filenames use tokens directly and square brackets around literal text. Set paths for daily, weekly, monthly, seasonal, and yearly notes in **Note folders** for each profile. The daily filename format is set in **Note Naming**. Monthly and yearly note names can use Jalali or Gregorian years; week numbers follow the selected week calculation.
 
-The same date tokens are available in folder paths for all five note types and in the daily filename format. Weekly folder paths also have the week number. Name tokens follow the selected interface language.
+The same date tokens are available in folder paths for all five note types and in the daily filename format. Daily and weekly paths can include week numbers. Path names use English in both interface languages. For example, `[jMMMM]` with the default daily filename gives `Farvardin/2026-03-21.md`. In first-day week modes, week 1 includes the Saturday before or on New Year’s Day. Late December can also carry week 1 of the date’s own year, as in `2024-W01` for 2024-12-31.
 
 <div align="center">
 

@@ -370,7 +370,7 @@ function createLifecycleHarness(
 	vaultFiles: Record<string, string>,
 ) {
 	let persistedData: Record<string, unknown> | null = storedData ? { ...storedData } : null;
-	let layoutReadyCb: (() => void) | null = null;
+	const layoutReadyCallbacks: (() => void)[] = [];
 	const registeredCommands: Array<{ id: string; name: string; callback?: () => void }> = [];
 	const { mockApp, files, cachedReadSpy, processSpy, modifySpy } = createVaultHarness(vaultFiles);
 
@@ -386,7 +386,7 @@ function createLifecycleHarness(
 			on: () => ({}),
 			offref: () => {},
 			onLayoutReady: (cb: () => void) => {
-				layoutReadyCb = cb;
+				layoutReadyCallbacks.push(cb);
 			},
 			getLeavesOfType: () => [{ view: {}, detach: () => {} }],
 		},
@@ -397,6 +397,7 @@ function createLifecycleHarness(
 
 	vi.stubGlobal("window", {
 		document: {
+			body: { querySelectorAll: () => [] },
 			visibilityState: "visible",
 			addEventListener: vi.fn(),
 			removeEventListener: vi.fn(),
@@ -441,7 +442,7 @@ function createLifecycleHarness(
 		saveDataSpy,
 		registeredCommands,
 		getPersistedData: () => persistedData,
-		triggerLayoutReady: () => layoutReadyCb?.(),
+		triggerLayoutReady: () => layoutReadyCallbacks.forEach((cb) => cb()),
 		cleanup: () => {
 			plugin.onunload();
 		},
@@ -1075,4 +1076,31 @@ describe("User-initiated vault-wide migration execution", () => {
 			"{{note:month.start:YYYY-MM-DD}}..{{note:month.end:YYYY-MM-DD}}",
 		);
 	});
+});
+
+it("ignores all late layout callbacks after disable", async () => {
+	const h = createLifecycleHarness(null, {});
+	await h.plugin.onload();
+	const refresh = vi.spyOn(h.plugin.vaultEventService, "refresh");
+	const modal = vi.spyOn(h.plugin, "showPlaceholderDeprecationModal");
+	h.cleanup();
+	h.triggerLayoutReady();
+	expect(refresh).not.toHaveBeenCalled();
+	expect(modal).not.toHaveBeenCalled();
+});
+it("finishes the current file on disable and resumes idempotently", async () => {
+	const token = "{{تاریخ شمسی یادداشت}}";
+	const h = createLifecycleHarness(null, { "a.md": token, "b.md": token });
+	await h.plugin.onload();
+	const run = executeVaultLegacyPlaceholderMigration(h.plugin.app, {
+		signal: h.plugin.unloadSignal,
+	});
+	h.cleanup();
+	expect(await run).toMatchObject({ status: "interrupted", scannedFiles: 1, modifiedFiles: 1 });
+	expect(h.files.get("b.md")).toBe(token);
+	expect(await executeVaultLegacyPlaceholderMigration(h.plugin.app)).toMatchObject({
+		status: "completed",
+		modifiedFiles: 1,
+	});
+	expect(h.files.get("a.md")).toBe(h.files.get("b.md"));
 });

@@ -447,6 +447,15 @@
 	},
 	"notice": {
 		"error": {
+			"placeholder": "Could not replace placeholders. Check the file and its ownership.",
+			"invalidSettings": "Check the following setting in Persian Calendar data.json before reloading.",
+			"saveSettings": "Could not save calendar settings. Retry the edit.",
+			"linksBlocked": "Automatic links paused. Check profile folders, templates and event sources for this path.",
+			"interrupted": "Migration stopped. Checked {scanned} files, changed {modified}, failed {failed}. Run again to finish.",
+			"noteFolder": "A folder already occupies the note path.",
+			"createNote": "Could not create the note.",
+			"folderFile": "A file already occupies the folder path.",
+			"applyTemplate": "Could not apply the template.",
 			"dailyNotesUnavailable": "Enable and configure Obsidian Daily Notes or the daily feature in Periodic Notes to use this integration.",
 			"dailyNoteCreationFailed": "Obsidian Daily Notes could not create the daily note. Check its folder and template settings.",
 			"dailyNoteDeleteFailed": "Failed to delete the daily note.",
@@ -484,17 +493,26 @@
 			"label": "Weekly Note",
 			"current": "This Week",
 			"prev": "Prev Week",
-			"next": "Next Week"
+			"next": "Next Week",
+			"number": "Week {number}"
 		},
 		"monthly": {
 			"label": "Monthly Note",
-			"current": "This Month"
+			"current": "This Month",
+			"prev": "Previous month",
+			"next": "Next month"
 		},
 		"yearly": {
 			"label": "Yearly Note",
 			"current": "This Year",
 			"prev": "Prev Year",
 			"next": "Next Year"
+		},
+		"previous": "Previous",
+		"next": "Next",
+		"seasonal": {
+			"label": "Seasonal Note",
+			"current": "This Season"
 		}
 	}
 }

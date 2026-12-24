@@ -74,7 +74,7 @@ export async function ensureFolderExistsForPath(app: App, filePath: string): Pro
 		}
 
 		if (existing instanceof TFile) {
-			Notice(`Cannot create folder because a file already exists:\n${currentPath}`);
+			Notice(`${t("notice.error.folderFile")}\n${currentPath}`);
 			return false;
 		}
 
@@ -115,6 +115,6 @@ export async function applyTemplateIfConfigured(
 			else if (!plugin.setting.profiles) await app.vault.modify(file, templateContent);
 		}
 	} catch (error) {
-		Notice(`Error applying template for ${noteType}: ${String(error)}`);
+		Notice(`${t("notice.error.applyTemplate")} ${noteType} ${String(error)}`);
 	}
 }

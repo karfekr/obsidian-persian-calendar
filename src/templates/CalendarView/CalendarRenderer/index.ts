@@ -68,6 +68,7 @@ export default class CalendarRenderer {
 	public render() {
 		const notes = this.resolveNotes();
 		this.hideTooltip();
+		const focus = this.containerEl.querySelector(":focus")?.getAttribute("data-calendar-control");
 		this.containerEl.replaceChildren();
 		if (!notes) return;
 		const containerEl = this.containerEl.createDiv({
@@ -97,5 +98,13 @@ export default class CalendarRenderer {
 
 			this.bodyRenderer.renderContent(contentDiv, notes);
 		});
+		if (focus) {
+			for (const el of this.containerEl.querySelectorAll<HTMLElement>("[data-calendar-control]")) {
+				if (el.getAttribute("data-calendar-control") === focus) {
+					el.focus({ preventScroll: true });
+					break;
+				}
+			}
+		}
 	}
 }

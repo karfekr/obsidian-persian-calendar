@@ -37,6 +37,7 @@ export default class VersionChecker {
 
 	private async handleFirstRun(currentVersion: string) {
 		const { getReleaseNotesForVersion, isReleaseNote } = await import("src/utils/release");
+		if (this.plugin.unloadSignal.aborted) return;
 
 		if (!isReleaseNote(currentVersion)) {
 			this.plugin.setting.lastSeenVersion = currentVersion;
@@ -45,9 +46,11 @@ export default class VersionChecker {
 		}
 
 		const { UpdateModal } = await import("src/components");
+		if (this.plugin.unloadSignal.aborted) return;
 		const releaseNotes = getReleaseNotesForVersion(currentVersion);
 
 		new UpdateModal(this.plugin.app, this.plugin.setting, releaseNotes, () => {
+			if (this.plugin.unloadSignal.aborted) return;
 			this.plugin.setting.lastSeenVersion = currentVersion;
 			void this.plugin.saveSetting();
 		}).open();
@@ -60,6 +63,7 @@ export default class VersionChecker {
 			compareVersions,
 			isReleaseNote,
 		} = await import("src/utils/release");
+		if (this.plugin.unloadSignal.aborted) return;
 
 		if (!isReleaseNote(currentVersion)) {
 			this.plugin.setting.lastSeenVersion = currentVersion;
@@ -68,6 +72,7 @@ export default class VersionChecker {
 		}
 
 		const { UpdateModal } = await import("src/components");
+		if (this.plugin.unloadSignal.aborted) return;
 
 		let releaseNotes: TReleaseNote[];
 		if (compareVersions(currentVersion, lastSeenVersion) > 0) {
@@ -77,6 +82,7 @@ export default class VersionChecker {
 		}
 
 		new UpdateModal(this.plugin.app, this.plugin.setting, releaseNotes, () => {
+			if (this.plugin.unloadSignal.aborted) return;
 			this.plugin.setting.lastSeenVersion = currentVersion;
 			void this.plugin.saveSetting();
 		}).open();
