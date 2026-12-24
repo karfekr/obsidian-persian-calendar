@@ -11,12 +11,15 @@ import { toEnNumber, toFaNumber } from "src/utils/formatters";
 
 import { createLiveExpressionEditorExtension } from "./livePreviewExtension";
 import type { TLiveExpressionCadence } from "./registry";
-import { ExpressionContext, findExpression, LIVE_EXPRESSION_KEYS } from "./registry";
+import {
+	ExpressionContext,
+	findExpression,
+	LIVE_EXPRESSION_PATTERN,
+	LIVE_EXPRESSION_KEYS,
+} from "./registry";
 
 export type { TLiveExpressionCadence } from "./registry";
-export { LIVE_EXPRESSION_KEYS } from "./registry";
-
-export const LIVE_EXPRESSION_PATTERN = /\{\+([^{}+]+)\}/g;
+export { LIVE_EXPRESSION_PATTERN, LIVE_EXPRESSION_KEYS } from "./registry";
 
 const LIVE_EXPRESSION_SETTING_KEYS = new Set<keyof TSetting>([
 	"liveExpressionNumeralLanguage",

@@ -52,8 +52,8 @@ export function onLocalChange(cb: () => void, immediate = false) {
 	};
 }
 
-export function t(key: string): string {
-	const result = resolvePath(translations[currentLocal], key);
+export function t(key: string, locale: TLocale = currentLocal): string {
+	const result = resolvePath(translations[locale], key);
 	if (typeof result === "string") return result;
 
 	const fallback = resolvePath(translations.en, key);

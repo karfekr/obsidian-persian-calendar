@@ -94,7 +94,7 @@ export default class CommandRegistry {
 			editorCallback: async (_, view) => {
 				if (view.file) {
 					if ((await this.plugin.placeholder.insertPersianDate(view.file)) === false) {
-						Notice(t("profiles.conflict"), getDirection());
+						Notice(t("notice.error.placeholder"), getDirection());
 						return;
 					}
 					Notice(t("notice.success.placeholder"), getDirection());

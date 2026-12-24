@@ -17,7 +17,7 @@ export default class EventManager {
 	}, 50);
 	private debouncedVaultEventsRefresh = debounce(() => {
 		void this.plugin.vaultEventService.refresh().then(() => {
-			this.plugin.refreshCalendarViews();
+			if (!this.destroyed) this.plugin.refreshCalendarViews();
 		});
 	}, 150);
 
@@ -96,7 +96,7 @@ export default class EventManager {
 							(!service || service.valid) &&
 							!this.protected(file)
 						) {
-							void this.plugin.placeholder.insertPersianDate(file);
+							void this.plugin.placeholder.insertPersianDate(file, true);
 						}
 					}, 300);
 					this.pendingCreateTimers.add(timer);
@@ -112,13 +112,11 @@ export default class EventManager {
 					const isNewFile = Date.now() - file.stat.ctime < 2000;
 
 					if (isNewFile && !this.protected(file)) {
-						await this.plugin.placeholder.insertPersianDate(file);
+						await this.plugin.placeholder.insertPersianDate(file, true);
 					}
 
-					if (this.plugin.vaultEventService.isRelevantFile(file.path)) {
+					if (!this.destroyed && this.plugin.vaultEventService.isRelevantFile(file.path))
 						this.debouncedVaultEventsRefresh();
-					}
-					this.debouncedRefresh();
 				}
 			}),
 		);
@@ -162,10 +160,7 @@ export default class EventManager {
 
 	private protected(file: TFile) {
 		const service = this.plugin.noteService;
-		return (
-			service?.writing.has(file.path) ||
-			(this.plugin.setting?.profiles && service.isTemplate(file.path))
-		);
+		return service?.writing.has(file.path) || service?.isTemplate(file.path);
 	}
 	private handleFileUpdate() {
 		this.timeline();

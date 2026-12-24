@@ -3,7 +3,7 @@ import { TFile, TFolder } from "obsidian";
 import { createNoteModal, Notice } from "src/components";
 import { t } from "src/languages";
 import type { Profile, TSetting } from "src/types";
-import { noteStorage } from "../profiles";
+import { namingKeys, noteStorage } from "../profiles";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type {
@@ -79,10 +79,7 @@ export default class NoteService {
 		if (this.stopped || this.plugin.noteService?.stopped) return false;
 		return this.profile
 			? this.plugin.setting.profiles === this.setting.profiles &&
-					this.plugin.setting.weekCalculation === this.setting.weekCalculation &&
-					this.plugin.setting.dailyNoteFormat === this.setting.dailyNoteFormat &&
-					this.plugin.setting.monthlyNoteNaming === this.setting.monthlyNoteNaming &&
-					this.plugin.setting.yearlyNoteNaming === this.setting.yearlyNoteNaming
+					namingKeys.every((key) => this.plugin.setting[key] === this.setting[key])
 			: !this.plugin.setting.profiles;
 	}
 	readonly writing = new Set<string>();
@@ -219,7 +216,7 @@ export default class NoteService {
 		}
 
 		if (existing instanceof TFolder) {
-			Notice(`Cannot create note because a folder already exists:\n${filePath}`);
+			Notice(`${t("notice.error.noteFolder")}\n${filePath}`);
 			return;
 		}
 
@@ -252,7 +249,7 @@ export default class NoteService {
 			} catch {
 				const retry = this.app.vault.getAbstractFileByPath(filePath);
 				if (!(retry instanceof TFile)) {
-					Notice(`Failed to create note:\n${filePath}`);
+					Notice(`${t("notice.error.createNote")}\n${filePath}`);
 					return;
 				}
 				if (valid() && retry.path === filePath)

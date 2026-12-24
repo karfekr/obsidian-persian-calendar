@@ -7,7 +7,11 @@ import LiveExpression, {
 	LIVE_EXPRESSION_KEYS,
 	LIVE_EXPRESSION_PATTERN,
 } from "src/services/LiveExpression";
-import { LiveExpressionWidget } from "src/services/LiveExpression/livePreviewExtension";
+import { Text } from "@codemirror/state";
+import {
+	createLiveExpressionEditorExtension,
+	LiveExpressionWidget,
+} from "src/services/LiveExpression/livePreviewExtension";
 import Suggestion from "src/services/Suggestion";
 import type { TSetting } from "src/types";
 import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
@@ -142,12 +146,12 @@ class FakeDocument {
 	}
 }
 
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
 describe("LiveExpression service", () => {
-	afterEach(() => {
-		vi.useRealTimers();
-		vi.unstubAllGlobals();
-	});
-
 	it("defaults Live Expression output to English", () => {
 		expect(DEFAULT_SETTING.liveExpressionOutputLanguage).toBe("en");
 	});
@@ -688,4 +692,65 @@ describe("LiveExpression service", () => {
 			expect(provider.onSelect("{+now:events}", {} as never)).toBe("{+now:events}");
 		});
 	});
+});
+
+it.each([
+	["@ا", 0],
+	["@/ا", 0],
+	["{+x", 1],
+	["{{x", 2],
+] as const)("limits paired closers for %s", (trigger, count) => {
+	const { plugin } = createMockEnv();
+	const suggestion = new Suggestion(plugin.app, [
+		{ trigger: /@.*$|\{[+{].*$/, onSelect: () => "selected", getSuggestions: () => [] },
+	]);
+	const replaceRange = vi.fn();
+	const line = "(" + trigger + "}})";
+	const end = 1 + trigger.length;
+	suggestion.onTrigger(
+		{ line: 0, ch: end },
+		{ getLine: () => line, replaceRange } as unknown as Editor,
+		new TFile(),
+	);
+	suggestion.selectSuggestion("selected");
+	expect(replaceRange).toHaveBeenCalledWith(
+		"selected",
+		{ line: 0, ch: 1 },
+		{ line: 0, ch: end + count },
+	);
+});
+it("keeps mixed fences literal and reuses the unchanged 10000-line prefix on cursor movement", () => {
+	const { liveExpression } = createMockEnv();
+	const plugin = createLiveExpressionEditorExtension(liveExpression) as unknown as {
+		create: (view: unknown) => { decorations: { size: number }; update: (update: unknown) => void };
+	};
+	const doc = Text.of([
+		...Array<string>(10000).fill("text"),
+		"  ````md",
+		"~~~",
+		"{+now:jMM}",
+		"```",
+		"{+now:jMM}",
+		"`````",
+		"{+now:jMM} `{+now:jMM}`",
+	]);
+	const line = vi.spyOn(doc, "line");
+	const ranges = [{ from: 0, to: 0 }];
+	const view = {
+		state: { field: () => true, selection: { ranges }, doc },
+		visibleRanges: [{ from: doc.line(10003).from, to: doc.length }],
+	};
+	line.mockClear();
+	const instance = plugin.create(view);
+	expect(instance.decorations.size).toBe(1);
+	expect(line).toHaveBeenCalledTimes(10007);
+	ranges[0] = { from: doc.length - 17, to: doc.length - 17 };
+	line.mockClear();
+	instance.update({ view, selectionSet: true });
+	expect(instance.decorations.size).toBe(0);
+	expect(line).toHaveBeenCalledTimes(5);
+	view.state.doc = Text.of(["outside", "{+now:jMM}"]);
+	view.visibleRanges = [{ from: 8, to: view.state.doc.length }];
+	instance.update({ view, docChanged: true });
+	expect(instance.decorations.size).toBe(1);
 });

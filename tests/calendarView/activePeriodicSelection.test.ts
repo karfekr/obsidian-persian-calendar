@@ -348,6 +348,19 @@ describe("CalendarView active periodic selection highlighting", () => {
 		await view.onClose();
 	});
 
+	it("drops a stale selection without moving the browsed month", async () => {
+		const { view, containerEl, openMarkdownFile } = createHarness();
+		await view.onOpen();
+		openMarkdownFile(makeFile("Journal/1405/Daily/2026-11-24.md"));
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(1);
+		const before = view["calendarState"].getJState();
+		view.setting.dailyNoteFormat = "jYYYY-jMM-jDD";
+		view.refreshCalendar(true);
+		expect(containerEl.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+		expect(view["calendarState"].getJState()).toEqual(before);
+		await view.onClose();
+	});
+
 	it("switches cleanly between daily, weekly, and seasonal active highlights", async () => {
 		const { view, containerEl, openMarkdownFile } = createHarness();
 		await view.onOpen();

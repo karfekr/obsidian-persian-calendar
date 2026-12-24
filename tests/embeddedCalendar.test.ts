@@ -139,7 +139,7 @@ function createMockNode(tag = "div"): MockNode {
 			return matches;
 		},
 		click() {
-			node.emit("click", {});
+			node.emit("click", { stopPropagation: vi.fn() });
 		},
 		emit(event, payload) {
 			for (const cb of node.listeners[event] ?? []) cb(payload);
@@ -563,7 +563,13 @@ date: "1405-05-01"
 
 		const firstNext = first.container.querySelector(".persian-calendar__nav-next");
 		expect(firstNext).not.toBeNull();
-		firstNext!.children[0].click();
+		const arrow = firstNext!.children[0];
+		expect(arrow.attrs["aria-label"]).toBeTruthy();
+		const season = first.container.querySelector(".persian-calendar__season")!;
+		expect(season.attrs.role).toBe("button");
+		season.emit("keydown", { key: " ", preventDefault: vi.fn() });
+		expect(root.openOrCreateSeasonalNote).toHaveBeenCalledExactlyOnceWith(1405, 1);
+		arrow.emit("keydown", { key: "Enter", preventDefault: vi.fn() });
 
 		expect(first.container.querySelector(".persian-calendar__jmonth")?.textContent).toBe(
 			jalaliMonthName(6, "en"),

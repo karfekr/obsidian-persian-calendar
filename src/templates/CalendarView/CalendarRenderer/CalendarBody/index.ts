@@ -1,3 +1,4 @@
+import { bindCalendarButton } from "../keyboard";
 import type { CalendarDate } from "@internationalized/date";
 import { setIcon } from "obsidian";
 import { Notice } from "src/components";
@@ -140,6 +141,7 @@ export default class CalendarBodyRender {
 
 			this.rippleController.attach(seasonEl, `season:${jYearState}-${seasonNumber}`);
 
+			bindCalendarButton(seasonEl, "season-" + seasonNumber);
 			seasonEl.addEventListener("click", () => {
 				void notes.openOrCreateSeasonalNote(jYearState, seasonNumber);
 			});
@@ -207,6 +209,7 @@ export default class CalendarBodyRender {
 
 			this.rippleController.attach(weekEl, `week:${weekYear}-${weekNumber}`);
 
+			bindCalendarButton(weekEl, "week-" + i);
 			weekEl.addEventListener("click", () => {
 				void notes.openOrCreateWeeklyNote(weekYear, weekNumber);
 			});
@@ -316,8 +319,7 @@ export default class CalendarBodyRender {
 			const dayEl = gridEl.createDiv({
 				cls: "persian-calendar__day",
 			});
-			dayEl.setAttribute("role", "button");
-			dayEl.setAttribute("tabindex", "0");
+			bindCalendarButton(dayEl, `day-${cell.jy}-${cell.jm}-${cell.jd}`);
 
 			dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
@@ -402,13 +404,6 @@ export default class CalendarBodyRender {
 				this.tooltip.hideTooltip();
 				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, "tab");
 			});
-			dayEl.addEventListener("keydown", (e: KeyboardEvent) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					activateDay();
-				}
-			});
-
 			dayEl.addEventListener("contextmenu", (e) => {
 				this.tooltip.hideTooltip();
 				const file = notes.getDailyNoteFile(cell.jy, cell.jm, cell.jd);

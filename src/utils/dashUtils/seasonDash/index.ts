@@ -1,6 +1,6 @@
 import type { CalendarDate } from "@internationalized/date";
 import type { TDateFormat } from "src/types";
-import { dashToCalendarDate, dateToDash } from "src/utils/dashUtils";
+import { dashToCalendarDate, dateToDash } from "../baseDash";
 import {
 	dateToEndDayOfSeasonCalendarDate,
 	dateToJalali,

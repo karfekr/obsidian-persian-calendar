@@ -57,6 +57,13 @@ export class ProfileNoteIndex {
 	}
 
 	isTemplate(path: string) {
+		if (!this.root.plugin.setting.profiles) {
+			const key = folded(path);
+			return kinds.some((kind) => {
+				const template = this.root.setting[`${kind}TemplatePath`];
+				return template && folded(template) === key;
+			});
+		}
 		if (this.cached?.data !== this.root.plugin.setting.profiles) void this.all();
 		return this.cached?.templates.has(folded(path)) ?? false;
 	}

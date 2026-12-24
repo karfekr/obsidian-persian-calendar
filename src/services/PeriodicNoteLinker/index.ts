@@ -1,4 +1,6 @@
 import type { FrontMatterCache, TAbstractFile } from "obsidian";
+import Notice from "src/components/Notice";
+import { t } from "src/languages";
 import { TFile } from "obsidian";
 import type NoteService from "../NoteService";
 import type PersianCalendarPlugin from "src/main";
@@ -159,11 +161,16 @@ export default class PeriodicNoteLinker {
 		this.timer = window.setTimeout(() => void this.flush(), 100);
 	}
 
+	private reportedConflict?: string;
 	private async flush() {
 		this.timer = undefined;
 		this.running = true;
 		try {
 			this.ensureIndex();
+			const conflict = this.conflicts.values().next().value?.path;
+			if (conflict && conflict !== this.reportedConflict)
+				Notice(t("notice.error.linksBlocked") + " " + conflict);
+			this.reportedConflict = conflict;
 			const files = this.allPending ? new Set(this.managed) : this.pending;
 			this.pending = new Set();
 			this.allPending = false;

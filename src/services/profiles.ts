@@ -1,11 +1,17 @@
 import { normalizePath } from "obsidian";
 import { t } from "src/languages";
-import type { NoteKind, NoteStorage, Profile, ProfileData, TSetting } from "src/types";
+import type { NoteKind, NoteNaming, NoteStorage, Profile, ProfileData, TSetting } from "src/types";
 import { compilePattern, validatePattern } from "src/utils/dateEngine";
 import { matches } from "./NoteService/periodicDetection";
 import NotePathBuilder from "./NotePathBuilder";
 
 export const kinds: NoteKind[] = ["daily", "weekly", "monthly", "seasonal", "yearly"];
+export const namingKeys = [
+	"dailyNoteFormat",
+	"weekCalculation",
+	"monthlyNoteNaming",
+	"yearlyNoteNaming",
+] as const satisfies readonly (keyof NoteNaming)[];
 export const selectionKey = "persian-calendar:profile";
 export function noteStorage(s: NoteStorage): NoteStorage {
 	const {
@@ -115,7 +121,13 @@ export function validateProfiles(s: TSetting) {
 		throw new Error(t("profiles.invalid"));
 	};
 	const data = s.profiles;
-	if (!data || data.version !== 1 || !Array.isArray(data.additional) || !data.defaultProfile)
+	if (
+		!data ||
+		data.version !== 1 ||
+		!Array.isArray(data.additional) ||
+		!data.defaultProfile ||
+		data.additional.some((item) => !item || typeof item !== "object")
+	)
 		invalid();
 	const ids = new Set<string>(),
 		names = new Set<string>();

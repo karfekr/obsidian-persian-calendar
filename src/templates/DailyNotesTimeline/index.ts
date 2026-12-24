@@ -54,6 +54,7 @@ type Results = {
 	pending: number;
 	busy: boolean;
 	total?: number;
+	firstPage?: Set<TFile>;
 };
 
 export default class DailyNotesTimeline extends ItemView {
@@ -429,6 +430,7 @@ export default class DailyNotesTimeline extends ItemView {
 		this.contentRegion.setAttribute("aria-busy", "true");
 		this.showEmpty("loading");
 		const matches: TimelineNote[] = [];
+		results.firstPage = new Set();
 		for (let index = 0; index < results.notes.length; index += READ_BATCH) {
 			const batch = results.notes.slice(index, index + READ_BATCH);
 			const previews = await Promise.all(
@@ -436,8 +438,10 @@ export default class DailyNotesTimeline extends ItemView {
 			);
 			if (this.results !== results) return;
 			for (const [offset, preview] of previews.entries()) {
-				if (preview.kind === "match") matches.push(batch[offset]);
-				else if (preview.kind === "pending") results.pending++;
+				if (preview.kind === "match") {
+					matches.push(batch[offset]);
+					if (matches.length <= PAGE_SIZE) results.firstPage.add(batch[offset].file);
+				} else if (preview.kind === "pending") results.pending++;
 				else if (preview.kind === "error") results.failed++;
 			}
 			if (index + READ_BATCH < results.notes.length) {
@@ -445,6 +449,7 @@ export default class DailyNotesTimeline extends ItemView {
 				if (this.results !== results) return;
 			}
 		}
+		results.firstPage = undefined;
 		results.notes = matches;
 		results.total = matches.length;
 		await this.appendEntries(this.visibleLimit);
@@ -568,8 +573,11 @@ export default class DailyNotesTimeline extends ItemView {
 				this.previewCache.delete(file);
 				this.previewCache.set(file, { path, mtime, size, cache: latest, category, outcome });
 				if (this.previewCache.size > PREVIEW_CACHE_SIZE) {
-					const oldest = this.previewCache.keys().next().value;
-					if (oldest) this.previewCache.delete(oldest);
+					for (const oldest of this.previewCache.keys()) {
+						if (results.firstPage?.has(oldest)) continue;
+						this.previewCache.delete(oldest);
+						break;
+					}
 				}
 			}
 			return outcome;

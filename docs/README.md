@@ -1,26 +1,26 @@
-# AI Agent Documentation — Obsidian Persian Calendar
+# Find the change
 
-This directory contains structured, code-grounded reference documentation designed for AI coding agents and contributors working on `obsidian-persian-calendar`.
+Pick one route. Open the linked section and start with the source and fixture beside it. For cross-feature work check [state ownership](architecture.md) or [validation and releases](development-and-testing.md).
 
-Start with [`AGENTS.md`](../AGENTS.md) for quick commands and invariants, then use the routing table below to load only the context you need.
-
-## Documentation Map
-
-| Guide                                                      | Scope                                                                                                                                                                                                         |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`architecture.md`](architecture.md)                       | System overview, startup/teardown lifecycle, dependency graph, module boundaries, and public `plugin.api`.                                                                                                    |
-| [`date-engine.md`](date-engine.md)                         | `Asia/Tehran` timezone rules, Jalali/Gregorian/Hijri utilities, week calculation modes, Date Engine pipeline & token reference, `"standard"` vs `"bracketed"` modes, and `SettingsMigration`.                 |
-| [`services-and-flows.md`](services-and-flows.md)           | `NotePathBuilder`, `NoteService`, `Placeholder` (`{{}}`), `SmartDateLinker` (`@`/`@/`), `Suggestion`, `LiveExpression` (`{+}`), `EventManager`, `VaultEventService`, `CommandRegistry`, and `VersionChecker`. |
-| [`ui-and-styles.md`](ui-and-styles.md)                     | `CalendarView` architecture, `CalendarSettingTab` & `settingEffects`, UI components (`DatePicker`, modals), i18n (`en`/`fa`, RTL/LTR), and the CSS build pipeline.                                            |
-| [`development-and-testing.md`](development-and-testing.md) | Dev and build scripts, ESLint, Prettier, TypeScript, Vitest & `tests/__mocks__/obsidian.ts`, checklists, and PR/release workflow.                                                                             |
-
-## Task-to-Doc Routing
-
-- **Adding or modifying a date token or folder/filename format** -> [`date-engine.md`](date-engine.md) + [`services-and-flows.md`](services-and-flows.md) (`NotePathBuilder`)
-- **Changing periodic note creation, deletion, or templates** -> [`services-and-flows.md`](services-and-flows.md) (`NoteService`, `Placeholder`)
-- **Adding a live expression (`{+...}`) or countdown feature** -> [`services-and-flows.md`](services-and-flows.md) (`LiveExpression`)
-- **Changing calendar UI, tooltips, context menus, or CSS** -> [`ui-and-styles.md`](ui-and-styles.md)
-- **Adding a new plugin setting** -> [`ui-and-styles.md`](ui-and-styles.md) (`Settings`) + [`development-and-testing.md`](development-and-testing.md) (Checklists)
-- **Working on Iranian holidays or vault-based custom events** -> [`services-and-flows.md`](services-and-flows.md) (`VaultEventService`, `eventUtils`)
-- **Writing tests or fixing lint/build issues** -> [`development-and-testing.md`](development-and-testing.md)
-- **Looking up individual helper functions in `src/utils/`** -> [`src/utils/README.md`](../src/utils/README.md)
+- [Week IDs, anchors, New Year](date-engine.md#dates-and-weeks) · [weekCalculator](../src/utils/dateUtils/weekCalculator/index.ts) · [tehranWeeks test](../tests/dateUtils/tehranWeeks.test.ts)
+- [Date tokens and parsing](date-engine.md#paths-and-tokens) · [tokens](../packages/date-engine/src/tokens/index.ts) · [backwardCompatibility test](../tests/dateEngine/backwardCompatibility.test.ts)
+- [Note paths and labels](date-engine.md#paths-and-tokens) · [NotePathBuilder](../src/services/NotePathBuilder/index.ts) · [notePathBuilder test](../tests/services/notePathBuilder.test.ts)
+- [Public dates and events](architecture.md#api) · [ApiService](../src/services/ApiService/index.ts) · [apiTimezone test](../tests/services/apiTimezone.test.ts)
+- [Profile ownership and selection](architecture.md#profiles) · [profileOwnership](../src/services/NoteService/profileOwnership.ts) · [profiles test](../tests/services/profiles.test.ts)
+- [Create or apply templates](services-and-flows.md#periodic-files) · [workspaceActions](../src/services/NoteService/workspaceActions.ts) · [noteCreationConfirmation test](../tests/services/noteCreationConfirmation.test.ts)
+- [Delete and stale menus](services-and-flows.md#periodic-files) · [noteContextMenu](../src/templates/CalendarView/CalendarRenderer/noteContextMenu.ts) · [noteDeletion test](../tests/services/noteDeletion.test.ts)
+- [Automatic links and conflicts](services-and-flows.md#automatic-links-and-sources) · [PeriodicNoteLinker](../src/services/PeriodicNoteLinker/index.ts) · [periodicNoteLinker test](../tests/services/periodicNoteLinker.test.ts)
+- [Vault event sources](services-and-flows.md#automatic-links-and-sources) · [VaultEventService](../src/services/VaultEventService/index.ts) · [vaultEventUtils test](../tests/vaultEventUtils.test.ts)
+- [Automatic expansion and edits](services-and-flows.md#placeholders-and-migration) · [Placeholder](../src/services/Placeholder/index.ts) · [weeklyNoteFormatting test](../tests/services/weeklyNoteFormatting.test.ts)
+- [Vault migration](services-and-flows.md#placeholders-and-migration) · [migration](../src/services/Placeholder/migration.ts) · [placeholderMigrationWorkflow test](../tests/services/placeholderMigrationWorkflow.test.ts)
+- [Smart links and aliases](services-and-flows.md#editor) · [SmartDateLinker](../src/services/SmartDateLinker/index.ts) · [weeklyNoteFormatting test](../tests/services/weeklyNoteFormatting.test.ts)
+- [Live Preview and completions](services-and-flows.md#editor) · [livePreviewExtension](../src/services/LiveExpression/livePreviewExtension.ts) · [liveExpression test](../tests/services/liveExpression.test.ts)
+- [Timeline search and paging](architecture.md#timeline) · [DailyNotesTimeline](../src/templates/DailyNotesTimeline/index.ts) · [view test](../tests/dailyNotesTimeline/view.test.ts)
+- [Timeline preferences](architecture.md#timeline) · [state](../src/templates/DailyNotesTimeline/state.ts) · [state test](../tests/dailyNotesTimeline/state.test.ts)
+- [Calendar selection and grid](ui-and-styles.md#calendar-hosts) · [CalendarView](../src/templates/CalendarView/index.ts) · [activePeriodicSelection test](../tests/calendarView/activePeriodicSelection.test.ts)
+- [Embedded calendar and keyboard](ui-and-styles.md#calendar-hosts) · [EmbeddedCalendar](../src/templates/EmbeddedCalendar/index.ts) · [embeddedCalendar test](../tests/embeddedCalendar.test.ts)
+- [In-note navigation](ui-and-styles.md#calendar-hosts) · [NoteNavigation](../src/components/NoteNavigation/index.ts) · [noteNavigationModel test](../tests/components/noteNavigationModel.test.ts)
+- [Profile drafts and settings effects](ui-and-styles.md#settings) · [settingEffects](../src/templates/Setting/settingEffects.ts) · [profiles test](../tests/services/profiles.test.ts)
+- [Stored settings and upgrades](date-engine.md#historical-storage) · [SettingsMigration](../src/services/SettingsMigration/index.ts) · [settingsMigration test](../tests/services/settingsMigration.test.ts)
+- [Startup, commands and teardown](architecture.md#startup-and-teardown) · [main](../src/main.ts) · [placeholderMigrationWorkflow test](../tests/services/placeholderMigrationWorkflow.test.ts)
+- [Date properties and popouts](ui-and-styles.md#calendar-hosts) · [propertyInjector](../src/components/DatePicker/propertyInjector.ts) · [lifecycleCleanup test](../tests/services/lifecycleCleanup.test.ts)

@@ -27,9 +27,9 @@ export function openNoteContextMenu(
 				.onClick(() => new ProfileNotePicker(service.plugin, target).open()),
 		);
 	menu.setUseNativeMenu(false);
-	const menuEl = (menu as Menu & { dom: HTMLElement }).dom;
-	menuEl.setAttribute("dir", getDirection());
-	menuEl.addClass("persian-calendar-note-context-menu");
+	const menuEl = (menu as Menu & { dom?: HTMLElement }).dom;
+	menuEl?.setAttribute("dir", getDirection());
+	menuEl?.addClass("persian-calendar-note-context-menu");
 
 	menu.addItem((item) => {
 		item
@@ -69,10 +69,11 @@ export function openNoteContextMenu(
 				.setWarning(true)
 				.onClick(() => {
 					if (
-						!service?.profile ||
+						!service ||
 						(target &&
+							file &&
 							service.valid &&
-							file?.path === path &&
+							file.path === path &&
 							service.getPeriodicNoteFile(target) === file)
 					)
 						onDelete();

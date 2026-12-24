@@ -2,7 +2,7 @@ import type { CalendarDate } from "@internationalized/date";
 import { toCalendarDate } from "@internationalized/date";
 import { TFile } from "obsidian";
 import { Notice } from "src/components";
-import { getDirection, t } from "src/languages";
+import { t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import type { TBuildContext, TLocale, TSuggestProvider } from "src/types";
 import { nowTehran, todayTehran } from "src/utils/dateUtils";
@@ -39,44 +39,41 @@ export default class Placeholder {
 		}
 	}
 
-	public async insertPersianDate(file: TFile) {
+	public async insertPersianDate(file: TFile, automatic = false) {
 		const { vault } = this.plugin.app;
-		const data = this.plugin.setting.profiles;
+		const root = this.plugin.noteService;
+		const service = root.current;
 		const path = file.path;
-		if (data) {
-			const initial = this.plugin.noteService.owner(file);
-			if (typeof initial === "string") return false;
-			const valid = () => {
-				if (
-					data !== this.plugin.setting.profiles ||
-					file.path !== path ||
-					vault.getFileByPath(path) !== file
-				)
-					return false;
-				const owner = this.plugin.noteService.owner(file);
-				return typeof owner !== "string" && owner?.service === initial?.service;
-			};
+		const initial = service.profile ? root.owner(file) : null;
+		if (typeof initial === "string") return false;
+		const valid = () => {
+			if (
+				!service.valid ||
+				file.path !== path ||
+				vault.getFileByPath(path) !== file ||
+				(automatic && (root.isTemplate(path) || root.writing.has(path)))
+			)
+				return false;
+			if (!service.profile) return true;
+			const owner = root.owner(file);
+			return typeof owner !== "string" && owner?.service === initial?.service;
+		};
+		try {
 			const current = await vault.read(file);
+			if (!valid()) return false;
 			if (!current.includes("{{")) return true;
 			const changed = this.processPlaceholders(file, current);
-			if (current !== changed) {
-				if (!valid()) return false;
-				let applied = false;
-				await vault.process(file, (text) => {
-					if (text !== current || !valid()) return text;
-					applied = true;
-					return changed;
-				});
-				return applied;
-			}
-			return true;
-		}
-		const fileContent = await this.plugin.app.vault.read(file);
-		const updatedContent = this.processPlaceholders(file, fileContent);
-
-		if (updatedContent !== fileContent) {
-			await this.plugin.app.vault.modify(file, updatedContent);
-			Notice(t("notice.success.placeholder"), getDirection());
+			if (current === changed) return true;
+			let applied = false;
+			await vault.process(file, (text) => {
+				applied = text === current && valid();
+				return applied ? changed : text;
+			});
+			if (applied && automatic && !service.profile) Notice(t("notice.success.placeholder"));
+			return applied;
+		} catch {
+			if (automatic && service.valid) Notice(t("notice.error.placeholder") + " " + path);
+			return false;
 		}
 	}
 

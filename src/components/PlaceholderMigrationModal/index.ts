@@ -1,3 +1,4 @@
+import Notice from "src/components/Notice";
 import { Modal, Setting } from "obsidian";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
@@ -401,12 +402,23 @@ export default class PlaceholderMigrationModal extends Modal {
 
 		try {
 			const summary = await executeVaultLegacyPlaceholderMigration(this.app, {
+				signal: this.plugin.unloadSignal,
 				dateFormat: this.selectedDateFormat,
 				onProgress: (progress) => {
 					if (this.closed) return;
 					updateProgress(progress);
 				},
 			});
+			if (summary.status === "interrupted") {
+				Notice(
+					formatMessage(t("notice.error.interrupted"), {
+						scanned: summary.scannedFiles,
+						modified: summary.modifiedFiles,
+						failed: summary.failedFiles.length,
+					}),
+				);
+				return;
+			}
 			if (this.closed) return;
 			this.renderSummary(summary);
 		} finally {

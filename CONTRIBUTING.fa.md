@@ -1,6 +1,6 @@
 <div dir="ltr" align="center">
 
-[**English**](CONTRIBUTING.md) / [**فارسی**](CONTRIBUTING_FA.md)
+[**English**](CONTRIBUTING.md) / [**فارسی**](CONTRIBUTING.fa.md)
 
 </div>
 

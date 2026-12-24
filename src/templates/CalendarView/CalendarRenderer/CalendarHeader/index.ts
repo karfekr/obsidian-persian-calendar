@@ -1,3 +1,4 @@
+import { bindCalendarButton } from "../keyboard";
 import { setIcon, setTooltip } from "obsidian";
 import { t } from "src/languages";
 import type { NoteService } from "src/services";
@@ -129,11 +130,11 @@ export default class CalendarHeaderRender {
 			cls: "persian-calendar__nav-previous",
 		});
 		if (this.options.showNavigation !== false) {
-			this.createNavArrow(previousEl, `chevrons-${backSide}`, () => {
+			this.createNavArrow(previousEl, `chevrons-${backSide}`, "yearly.prev", () => {
 				this.navigation.changeYear("prev");
 			});
 
-			this.createNavArrow(previousEl, `chevron-${backSide}`, () => {
+			this.createNavArrow(previousEl, `chevron-${backSide}`, "monthly.prev", () => {
 				this.navigation.changeMonth("prev");
 			});
 		}
@@ -159,6 +160,8 @@ export default class CalendarHeaderRender {
 			text: isFa ? toFaNumber(jYearState) : String(jYearState),
 		});
 
+		bindCalendarButton(yearEl, "year");
+		bindCalendarButton(monthEl, "month");
 		yearEl.addEventListener("click", (e) => {
 			e.stopPropagation();
 			void notes.openOrCreateYearlyNote(jYearState);
@@ -215,20 +218,27 @@ export default class CalendarHeaderRender {
 			cls: "persian-calendar__nav-next",
 		});
 		if (this.options.showNavigation !== false) {
-			this.createNavArrow(nextEl, `chevron-${forwardSide}`, () => {
+			this.createNavArrow(nextEl, `chevron-${forwardSide}`, "monthly.next", () => {
 				this.navigation.changeMonth("next");
 			});
 
-			this.createNavArrow(nextEl, `chevrons-${forwardSide}`, () => {
+			this.createNavArrow(nextEl, `chevrons-${forwardSide}`, "yearly.next", () => {
 				this.navigation.changeYear("next");
 			});
 		}
 	}
 
-	private createNavArrow(containerEl: HTMLElement, icon: string, onClick: () => void) {
+	private createNavArrow(
+		containerEl: HTMLElement,
+		icon: string,
+		action: string,
+		onClick: () => void,
+	) {
 		const arrowEl = containerEl.createSpan({
 			cls: "persian-calendar__arrow",
 		});
+		bindCalendarButton(arrowEl, action);
+		arrowEl.setAttribute("aria-label", t("noteNavigation." + action, this.setting.language));
 		setIcon(arrowEl, icon);
 		arrowEl.addEventListener("click", onClick);
 		return arrowEl;

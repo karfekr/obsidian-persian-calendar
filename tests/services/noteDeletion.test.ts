@@ -55,10 +55,6 @@ vi.mock("obsidian", async (importOriginal) => {
 	}
 
 	class MenuMock {
-		dom = {
-			setAttribute: vi.fn(),
-			addClass: vi.fn(),
-		};
 		setUseNativeMenu() {
 			return this;
 		}
@@ -360,6 +356,7 @@ describe("seasonal note context menu", () => {
 			createDiv: () => {
 				const index = seasonEls.length;
 				const seasonEl = {
+					setAttribute: vi.fn(),
 					addClass: vi.fn(),
 					addEventListener: (type: string, handler: (event: MouseEvent) => void) => {
 						handlers.set(`${index}:${type}`, handler);
@@ -369,9 +366,12 @@ describe("seasonal note context menu", () => {
 				return seasonEl;
 			},
 		};
+		const seasonalFile = { path: "1403-S2.md" };
 		const notesService = {
+			valid: true,
+			getPeriodicNoteFile: () => seasonalFile,
 			getSeasonsWithNotes: () => [2],
-			getSeasonalNoteFile: (_year: number, season: number) => (season === 2 ? {} : null),
+			getSeasonalNoteFile: (_year: number, season: number) => (season === 2 ? seasonalFile : null),
 			openOrCreateSeasonalNote: vi.fn(),
 			deleteSeasonalNote: vi.fn(),
 		};
@@ -469,3 +469,34 @@ describe("openNoteContextMenu", () => {
 		}
 	});
 });
+
+it.each([0, 1, 2])(
+	"rejects replaced files and superseded aliases with %i saved profiles",
+	(count) => {
+		const { service, plugin, addFile } = createHarness({ askForDeleteNote: false });
+		plugin.noteService = service;
+		const first = profiles(plugin.setting)[0];
+		const work = { id: "work", name: "Work", notes: { ...first.notes } };
+		for (const kind of kinds)
+			work.notes[`${kind}NotesPath`] = "Work/" + first.notes[`${kind}NotesPath`];
+		if (count) Object.assign(plugin.setting, profilePatch([first, work].slice(0, count)));
+		const owner = service.all.at(-1)!;
+		const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() } as never;
+		const onDelete = vi.fn();
+		for (const target of [
+			{ mode: "daily", jy: 1405, jm: 1, jd: 2 },
+			{ mode: "weekly", weekYear: 1405, weekNumber: 1 },
+		] as const) {
+			const path = owner.pathFor(target);
+			const file = addFile(path.replace("W01.md", "W1.md"));
+			openNoteContextMenu(event, vi.fn(), onDelete, owner, target, file);
+			const next = addFile(path);
+			menuItems.at(-1)?.onClick?.();
+			expect(onDelete).not.toHaveBeenCalled();
+			openNoteContextMenu(event, vi.fn(), onDelete, owner, target, next);
+			menuItems.at(-1)?.onClick?.();
+			expect(onDelete).toHaveBeenCalledOnce();
+			onDelete.mockClear();
+		}
+	},
+);

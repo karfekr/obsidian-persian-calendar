@@ -91,17 +91,11 @@ export default class Suggestion extends EditorSuggest<string> {
 		const editor = ctx.editor;
 		const end = { ...ctx.end };
 
-		const after = editor.getRange(end, {
-			line: end.line,
-			ch: end.ch + 2,
-		});
-
-		if (after === "}}") {
-			end.ch += 2;
-		} else if (after.startsWith("}")) {
-			end.ch += 1;
-		}
-
+		const trigger = editor.getLine(ctx.start.line).slice(ctx.start.ch, ctx.start.ch + 2);
+		const limit = trigger === "{{" ? 2 : trigger === "{+" ? 1 : 0;
+		const suffix = editor.getLine(end.line).slice(end.ch, end.ch + limit);
+		if (suffix === "}}") end.ch += 2;
+		else if (suffix.startsWith("}")) end.ch++;
 		const result = this.activeProvider.onSelect(value, ctx);
 		editor.replaceRange(result, ctx.start, end);
 	}

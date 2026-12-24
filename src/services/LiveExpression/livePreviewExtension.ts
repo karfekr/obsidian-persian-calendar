@@ -6,7 +6,7 @@ import { editorLivePreviewField } from "obsidian";
 
 import type LiveExpression from "./index";
 import type { TLiveExpressionCadence } from "./index";
-import { LIVE_EXPRESSION_PATTERN } from "./index";
+import { LIVE_EXPRESSION_PATTERN } from "./registry";
 
 const widgetCleanups = new WeakMap<HTMLElement, () => void>();
 
@@ -86,10 +86,19 @@ export class LiveExpressionWidget extends WidgetType {
 	}
 }
 
+function fenceAfter(text: string, open: string): string {
+	const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+	if (!match) return open;
+	const [, marker, rest] = match;
+	if (!open) return marker[0] === "`" && rest.includes("`") ? "" : marker;
+	return marker.startsWith(open) && !rest.trim() ? "" : open;
+}
+
 export function createLiveExpressionEditorExtension(liveExpression: LiveExpression): Extension {
 	return ViewPlugin.fromClass(
 		class {
 			decorations: DecorationSet;
+			private prefix?: { doc: EditorView["state"]["doc"]; line: number; fence: string };
 
 			constructor(view: EditorView) {
 				this.decorations = this.buildDecorations(view);
@@ -103,6 +112,7 @@ export function createLiveExpressionEditorExtension(liveExpression: LiveExpressi
 
 			private buildDecorations(view: EditorView): DecorationSet {
 				if (!view.state.field(editorLivePreviewField, false)) {
+					this.prefix = undefined;
 					return Decoration.none;
 				}
 
@@ -110,35 +120,25 @@ export function createLiveExpressionEditorExtension(liveExpression: LiveExpressi
 				const selectionRanges = view.state.selection.ranges;
 
 				const doc = view.state.doc;
-				let inFencedCodeBlock = false;
-				let processedUpToLine = 0;
-
+				let fence = "";
+				let processed = 0;
 				for (const { from, to } of view.visibleRanges) {
-					const startLineNum = doc.lineAt(from).number;
-					const endLineNum = doc.lineAt(to).number;
-
-					// Track fenced code blocks from the start of the document up to startLineNum
-					for (let ln = processedUpToLine + 1; ln < startLineNum; ln++) {
-						const trimmed = doc.line(ln).text.trimStart();
-						if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-							inFencedCodeBlock = !inFencedCodeBlock;
-						}
+					const start = doc.lineAt(from).number;
+					const end = doc.lineAt(to).number;
+					// Selections reuse only the prefix before the first visible line of this immutable document.
+					if (!processed && this.prefix?.doc === doc && this.prefix.line === start) {
+						fence = this.prefix.fence;
+					} else {
+						for (let ln = processed + 1; ln < start; ln++)
+							fence = fenceAfter(doc.line(ln).text, fence);
+						if (!processed) this.prefix = { doc, line: start, fence };
 					}
-					processedUpToLine = Math.max(processedUpToLine, startLineNum - 1);
-
-					for (let ln = startLineNum; ln <= endLineNum; ln++) {
+					for (let ln = Math.max(start, processed + 1); ln <= end; ln++) {
 						const line = doc.line(ln);
-						processedUpToLine = ln;
-						const trimmed = line.text.trimStart();
-
-						if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-							inFencedCodeBlock = !inFencedCodeBlock;
-							continue;
-						}
-
-						if (inFencedCodeBlock || !line.text.includes("{+")) {
-							continue;
-						}
+						processed = ln;
+						const inside = !!fence;
+						fence = fenceAfter(line.text, fence);
+						if (inside || fence || !line.text.includes("{+")) continue;
 
 						const codeRanges = findInlineCodeRanges(line.text);
 						const regex = new RegExp(LIVE_EXPRESSION_PATTERN.source, "g");

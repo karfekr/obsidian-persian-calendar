@@ -556,6 +556,27 @@ describe("Timeline view result lifecycle", () => {
 });
 
 describe("Timeline search", () => {
+	it("reads each small match once on a cold 200-note search refresh", async () => {
+		const notes = Array.from({ length: 200 }, (_, i) => makeNote(i + 1, "match " + i));
+		const { view, root, status, cards, cachedRead } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("20 notes shown"));
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
+		root.querySelector("input")?.enter("match");
+		await vi.waitFor(() => expect(status()).toBe("200 matching notes"));
+		cachedRead.mockClear();
+		view.refresh();
+		await vi.waitFor(() => expect(status()).toBe("200 matching notes"));
+		expect(
+			new Set(
+				cards().map(
+					(card) => card.querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+				),
+			).size,
+		).toBe(20);
+		expect(cachedRead).toHaveBeenCalledTimes(200);
+		expect(view["previewCache"].size).toBeLessThanOrEqual(128);
+	});
 	it("toggles localized search fields and clears queries while retaining other filters", async () => {
 		const { view, root, status, cards, setting } = harness([
 			makeNote(1, "> [!note] One"),
@@ -663,6 +684,33 @@ describe("Timeline search", () => {
 		await vi.waitFor(() => expect(status()).toBe("No items found"));
 	});
 
+	it("discards a pending search when the active journal changes", async () => {
+		const personal = makeNote(1, "shared"),
+			work = makeNote(2, "shared");
+		personal.file.path = "D/1405-01-01.md";
+		work.file.path = "Work/D/1405-01-02.md";
+		personal.file.basename = "1405-01-01";
+		work.file.basename = "1405-01-02";
+		const { view, root, cards, status, cachedRead, plugin } = harness([personal, work], true);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
+		root.querySelector("input")?.enter("shared");
+		const held = deferred<string>();
+		cachedRead.mockImplementationOnce(() => held.promise);
+		view.refresh();
+		await vi.waitFor(() => expect(cachedRead).toHaveBeenCalledTimes(2));
+		plugin.activeProfileId = "work";
+		view.refresh();
+		await vi.waitFor(() => expect(status()).toBe("1 matching note"));
+		held.resolve("shared");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(
+			cards().map(
+				(card) => card.querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+			),
+		).toEqual(["1405-01-02"]);
+	});
 	it("discards in-flight search results when the query changes", async () => {
 		const { view, root, cards, status, cachedRead } = harness([
 			makeNote(1, "One"),

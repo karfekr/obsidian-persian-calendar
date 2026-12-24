@@ -137,7 +137,7 @@ export type TPlaceholderScanOptions = {
 };
 
 export type TPlaceholderMigrationSummary = {
-	status: "completed" | "partial-failure" | "failed" | "already-running";
+	status: "completed" | "partial-failure" | "failed" | "interrupted" | "already-running";
 	scannedFiles: number;
 	modifiedFiles: number;
 	replacedPlaceholders: number;
@@ -291,6 +291,7 @@ export async function executeVaultLegacyPlaceholderMigration(
 	app: App,
 	options: {
 		dateFormat?: TDateFormatWithoutHijri;
+		signal?: AbortSignal;
 		onProgress?: (progress: TPlaceholderMigrationProgress) => void;
 	} = {},
 ): Promise<TPlaceholderMigrationSummary> {
@@ -316,6 +317,7 @@ export async function executeVaultLegacyPlaceholderMigration(
 		let lastYieldAt = Date.now();
 
 		for (const file of files) {
+			if (options.signal?.aborted) break;
 			scannedFiles += 1;
 			options.onProgress?.({
 				processedFiles: scannedFiles,
@@ -356,7 +358,13 @@ export async function executeVaultLegacyPlaceholderMigration(
 		}
 
 		const status: TPlaceholderMigrationSummary["status"] =
-			failedFiles.length === 0 ? "completed" : modifiedFiles > 0 ? "partial-failure" : "failed";
+			scannedFiles < files.length
+				? "interrupted"
+				: failedFiles.length === 0
+					? "completed"
+					: modifiedFiles > 0
+						? "partial-failure"
+						: "failed";
 
 		return {
 			status,

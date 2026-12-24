@@ -1,6 +1,8 @@
 import type { App } from "obsidian";
 import type * as Obsidian from "obsidian";
-import { TFile } from "obsidian";
+import NoteNavigation from "src/components/NoteNavigation";
+import { MarkdownView, TFile } from "obsidian";
+import { registerDatePickerPropertyInjector } from "src/components/DatePicker/propertyInjector";
 import { SocialLinks } from "src/components";
 import createNoteModal from "src/components/ConfirmModal";
 import { setLocal } from "src/languages";
@@ -252,4 +254,150 @@ describe("Lifecycle ownership and cleanup hardening", () => {
 		setLocal("en");
 		expect(links[0].title).toBe(faTitle);
 	});
+});
+
+it("owns initial and popout date controls across locale changes, close and re-enable", () => {
+	function property() {
+		const buttons: {
+			onclick: unknown;
+			title: string;
+			remove: () => void;
+			parentElement: unknown;
+		}[] = [];
+		const field = {
+			addClass: vi.fn(),
+			removeClass: vi.fn(),
+			querySelector: (selector: string) => (selector.startsWith("input") ? {} : buttons[0]),
+			createEl: () => {
+				const button = {
+					onclick: null,
+					title: "",
+					parentElement: field,
+					remove: () => {
+						buttons.pop();
+					},
+				};
+				buttons.push(button);
+				return button;
+			},
+		};
+		return {
+			buttons,
+			document: {
+				body: {
+					querySelectorAll: (selector: string) =>
+						selector.startsWith(".metadata") ? [field] : buttons,
+				},
+			},
+		};
+	}
+	const main = property(),
+		pop = property();
+	vi.stubGlobal("window", main);
+	const callbacks: MutationCallback[] = [];
+	vi.stubGlobal(
+		"MutationObserver",
+		class {
+			constructor(callback: MutationCallback) {
+				callbacks.push(callback);
+			}
+			observe() {}
+			disconnect() {}
+		},
+	);
+	const events = new Map<string, (owner: unknown, win: unknown) => void>();
+	const plugin = {
+		app: {
+			workspace: {
+				on: (name: string, handler: never) => events.set(name, handler),
+				iterateAllLeaves: vi.fn(),
+			},
+		},
+		registerEvent: vi.fn(),
+	} as unknown as PersianCalendarPlugin;
+	const cleanup = registerDatePickerPropertyInjector(plugin);
+	events.get("window-open")?.(null, pop);
+	const first = main.buttons[0];
+	const title = first.title;
+	setLocal("fa");
+	expect(first.title).not.toBe(title);
+	expect(pop.buttons[0].title).toBe(first.title);
+	const target = { closest: () => null };
+	const detached = { nodeType: 1, isConnected: false, querySelectorAll: () => main.buttons };
+	callbacks[0](
+		[{ target, removedNodes: [detached], addedNodes: [] }] as unknown as MutationRecord[],
+		{} as MutationObserver,
+	);
+	expect(first.onclick).toBeNull();
+	expect(main.buttons).toHaveLength(0);
+	const field = main.document.body.querySelectorAll(".metadata")[0];
+	Object.assign(field, { isConnected: true });
+	callbacks[0](
+		[
+			{ target: { closest: () => field }, removedNodes: [], addedNodes: [] },
+		] as unknown as MutationRecord[],
+		{} as MutationObserver,
+	);
+	expect(main.buttons).toHaveLength(1);
+	events.get("window-close")?.(null, pop);
+	expect(pop.buttons).toHaveLength(0);
+	cleanup();
+	expect(first.onclick).toBeNull();
+	expect(main.buttons).toHaveLength(0);
+	const stop = registerDatePickerPropertyInjector(plugin);
+	expect(main.buttons).toHaveLength(1);
+	stop();
+});
+
+it("refreshes mounted Today navigation only on a changed Tehran day and unsubscribes", () => {
+	vi.useFakeTimers();
+	vi.setSystemTime(new Date("2025-03-20T20:29:00Z"));
+	const root = { remove: vi.fn() };
+	vi.stubGlobal("createDiv", () => root);
+	vi.stubGlobal(
+		"MutationObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	const view = Object.assign(new MarkdownView({} as never), {
+		file: new TFile(),
+		getMode: () => "preview",
+		contentEl: { querySelector: () => null },
+		containerEl: { doc: { adoptNode: () => root } },
+	});
+	let tick = () => {};
+	const off = vi.fn();
+	const subscribe = vi.fn((_cadence: string, listener: () => void) => {
+		tick = listener;
+		return off;
+	});
+	const plugin = {
+		app: { workspace: { getLeavesOfType: () => [{ view }] } },
+		liveExpression: { subscribe },
+		setting: {
+			showInNoteNavigation: true,
+			language: "en",
+			weekCalculation: "jalali-first-week-start",
+		},
+		noteService: { owner: () => ({ info: { type: "daily", jy: 1403, jm: 12, jd: 30 } }) },
+	} as unknown as PersianCalendarPlugin;
+	const nav = new NoteNavigation(plugin);
+	const render = vi
+		.spyOn(
+			nav as unknown as { render: (root: HTMLElement, model: { isCurrent: boolean }) => void },
+			"render",
+		)
+		.mockImplementation(() => {});
+	nav.refreshAll();
+	tick();
+	expect(render).toHaveBeenCalledOnce();
+	expect(render.mock.calls[0][1].isCurrent).toBe(true);
+	vi.setSystemTime(new Date("2025-03-20T20:31:00Z"));
+	tick();
+	expect(render.mock.calls[1][1].isCurrent).toBe(false);
+	expect(subscribe).toHaveBeenCalledOnce();
+	nav.destroy();
+	expect(off).toHaveBeenCalledOnce();
 });
