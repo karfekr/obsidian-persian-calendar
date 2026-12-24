@@ -1,4 +1,4 @@
-import { validatePattern } from "src/utils/dateEngine/validator";
+import { validatePattern } from "@karfekr/date-engine/validator";
 
 describe("validatePattern - fatal errors", () => {
 	it("flags an empty pattern as invalid", () => {

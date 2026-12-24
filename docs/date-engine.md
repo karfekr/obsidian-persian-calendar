@@ -1,6 +1,6 @@
 # Date Engine, Calendar Math & Migrations
 
-This document covers the calendar utilities, timezone rules, week calculators, the custom Date Engine (`src/utils/dateEngine/`), and settings migrations (`src/services/SettingsMigration/`).
+This document covers the calendar utilities, timezone rules, week calculators, the custom Date Engine (`packages/date-engine/src/`), and settings migrations (`src/services/SettingsMigration/`).
 
 ## Timezone & Date Representation Rules
 
@@ -45,7 +45,7 @@ Each calculator implements `TWeekCalculator`:
 
 ---
 
-## Date Engine (`src/utils/dateEngine/`)
+## Date Engine (`packages/date-engine/src/`)
 
 The Date Engine powers both **formatting** (building folder paths and filenames from dates) and **parsing** (detecting which daily note corresponds to a given vault file path).
 
@@ -83,7 +83,7 @@ Why? In v5.0.0, folder paths inverted bracket semantics so normal English folder
 
 When `NotePathBuilder.buildDetectionPattern()` constructs a full-path regex to parse daily note paths, it converts the `"bracketed"` folder pattern into `"standard"` syntax via `bracketedToStandardPattern()`, then appends `/${dailyNoteFormat}.md`.
 
-### Supported Token Registry (`src/utils/dateEngine/tokens/`)
+### Supported Token Registry (`packages/date-engine/src/tokens/`)
 
 | Family    | Token                  | `TDateEngineContext` Field | Meaning / Output                                                 |
 | --------- | ---------------------- | -------------------------- | ---------------------------------------------------------------- |

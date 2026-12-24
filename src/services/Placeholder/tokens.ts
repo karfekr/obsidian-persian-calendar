@@ -1,7 +1,7 @@
 import { HIJRI_MONTHS_NAME } from "src/constants";
 import type { TDateEngineContext, TLocale, TTokenDefinition } from "src/types";
 import { defaultTokenRegistry, TokenRegistry, tokenize } from "src/utils/dateEngine";
-import { createNameToken, createNumericToken } from "src/utils/dateEngine/tokens/tokenFactories";
+import { createNameToken, createNumericToken } from "@karfekr/date-engine/tokens/tokenFactories";
 
 const hijriTokens: TTokenDefinition[] = [
 	createNumericToken({ token: "iYYYY", family: "hijri", field: "hy", digits: 4, pad: true }),

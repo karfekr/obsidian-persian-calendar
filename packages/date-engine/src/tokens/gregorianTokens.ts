@@ -1,5 +1,5 @@
-import { GREGORIAN_MONTHS_NAME, WEEKDAYS_NAME } from "src/constants";
-import type { TTokenDefinition } from "src/types";
+import { GREGORIAN_MONTHS_NAME, WEEKDAYS_NAME } from "../names";
+import type { TTokenDefinition } from "../types";
 import { createNameToken, createNumericToken } from "./tokenFactories";
 
 export const gregorianTokens: TTokenDefinition[] = [

@@ -1,5 +1,5 @@
-import { clearCompiledPatternCache } from "src/utils/dateEngine/compiler";
-import { parsePattern } from "src/utils/dateEngine/parser";
+import { clearCompiledPatternCache } from "@karfekr/date-engine/compiler";
+import { parsePattern } from "@karfekr/date-engine/parser";
 
 beforeEach(() => {
 	clearCompiledPatternCache();

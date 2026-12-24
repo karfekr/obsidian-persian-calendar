@@ -1,6 +1,6 @@
-import { clearCompiledPatternCache } from "src/utils/dateEngine/compiler";
-import { DatePatternFormatError } from "src/utils/dateEngine/errors";
-import { formatPattern } from "src/utils/dateEngine/formatter";
+import { clearCompiledPatternCache } from "@karfekr/date-engine/compiler";
+import { DatePatternFormatError } from "@karfekr/date-engine/errors";
+import { formatPattern } from "@karfekr/date-engine/formatter";
 
 beforeEach(() => {
 	clearCompiledPatternCache();

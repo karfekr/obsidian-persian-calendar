@@ -1,4 +1,4 @@
-import type { TDateEngineContext, TLocale, TPatternMode } from "src/types";
+import type { TDateEngineContext, TLocale, TPatternMode } from "./types";
 import { compilePattern } from "./compiler";
 import { DatePatternFormatError } from "./errors";
 

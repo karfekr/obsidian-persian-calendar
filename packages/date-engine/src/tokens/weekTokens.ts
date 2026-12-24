@@ -1,4 +1,4 @@
-import type { TTokenDefinition } from "src/types";
+import type { TTokenDefinition } from "../types";
 import { createNumericToken } from "./tokenFactories";
 
 export const weekTokens: TTokenDefinition[] = [

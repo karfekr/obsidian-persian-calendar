@@ -1,6 +1,6 @@
 import type { TTokenDefinition } from "src/types";
-import { defaultTokenRegistry } from "src/utils/dateEngine/tokens";
-import { TokenRegistry } from "src/utils/dateEngine/tokens/registry";
+import { defaultTokenRegistry } from "@karfekr/date-engine/tokens";
+import { TokenRegistry } from "@karfekr/date-engine/tokens/registry";
 
 function fakeToken(token: string): TTokenDefinition {
 	return {

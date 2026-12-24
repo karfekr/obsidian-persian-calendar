@@ -4,7 +4,7 @@ import type {
 	TTokenField,
 	TValidationError,
 	TValidationResult,
-} from "src/types";
+} from "./types";
 import { tokenize } from "./tokenizer";
 import { defaultTokenRegistry } from "./tokens";
 
