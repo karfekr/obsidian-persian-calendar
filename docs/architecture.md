@@ -26,7 +26,7 @@ On unload the plugin aborts its lifetime signal, removes injected controls, clos
 
 ## Timeline
 
-PeriodicNoteLinker indexes all journals. `periodicNotes()` projects the current journal and preferred weekly aliases. [State](../src/templates/DailyNotesTimeline/state.ts) normalizes shared visibility, order and sort, plus leaf-local category and kinds. Settings migration currently imports that normalizer. Search text, page size in use, preview cache and rendered children belong to the view.
+PeriodicNoteLinker indexes all journals. `periodicNotes()` projects the current journal and preferred weekly aliases. [State](../src/templates/DailyNotesTimeline/state.ts) normalizes shared visibility, order and sort, plus leaf-local category and kinds. Settings migration currently imports that normalizer. Search text, page size in use, expanded note paths, preview cache and rendered children belong to the view.
 
 The search scans candidates for exact totals. Missing metadata can mean pending. Check result identity after each await, release obsolete render children and validate cached previews by file, path, time, size, metadata and category. The first matching page shares the bounded cache. Source refresh clears it.
 
