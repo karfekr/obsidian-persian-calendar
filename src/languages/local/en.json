@@ -69,6 +69,8 @@
 		},
 		"loading": "Loading…",
 		"loadMore": "Load more notes",
+		"showMore": "Show more",
+		"showLess": "Show less",
 		"readError": "Couldn't preview this note.",
 		"filterTitle": "Filters",
 		"search": "Search",
