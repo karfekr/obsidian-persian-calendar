@@ -3,7 +3,7 @@
 Pick one route. Open the linked section and start with the source and fixture beside it. For cross-feature work check [state ownership](architecture.md) or [validation and releases](development-and-testing.md).
 
 - [Week IDs, anchors, New Year](date-engine.md#dates-and-weeks) · [weekCalculator](../src/utils/dateUtils/weekCalculator/index.ts) · [tehranWeeks test](../tests/dateUtils/tehranWeeks.test.ts)
-- [Date tokens and parsing](date-engine.md#paths-and-tokens) · [tokens](../packages/date-engine/src/tokens/index.ts) · [backwardCompatibility test](../tests/dateEngine/backwardCompatibility.test.ts)
+- [Date tokens and parsing](date-engine.md#paths-and-tokens) · [tokens](https://github.com/HamidRezaAshkiyan/persian-date-engine/blob/main/src/tokens/index.ts) · [backwardCompatibility test](../tests/dateEngine/backwardCompatibility.test.ts)
 - [Note paths and labels](date-engine.md#paths-and-tokens) · [NotePathBuilder](../src/services/NotePathBuilder/index.ts) · [notePathBuilder test](../tests/services/notePathBuilder.test.ts)
 - [Public dates and events](architecture.md#api) · [ApiService](../src/services/ApiService/index.ts) · [apiTimezone test](../tests/services/apiTimezone.test.ts)
 - [Profile ownership and selection](architecture.md#profiles) · [profileOwnership](../src/services/NoteService/profileOwnership.ts) · [profiles test](../tests/services/profiles.test.ts)

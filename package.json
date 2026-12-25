@@ -63,7 +63,7 @@
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
-		"@karfekr/date-engine": "file:packages/date-engine",
+		"@karfekr/date-engine": "git+https://github.com/HamidRezaAshkiyan/persian-date-engine.git#8781ee53d7261babccccf43761faf13d18d6ec2b",
 		"iran-estehlal": "^1.0.1",
 		"persian-holidays": "^2.1.0"
 	},
