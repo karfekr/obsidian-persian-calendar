@@ -4,8 +4,7 @@ import { MarkdownRenderChild } from "obsidian";
 import type PersianCalendarPlugin from "src/main";
 import type { TSetting, TSuggestProvider } from "src/types";
 import { evaluateDynamicPlaceholder } from "../Placeholder/evaluator";
-import { placeholderTokenRegistry, timeOnlyTokenRegistry } from "../Placeholder/tokens";
-import { tokenize } from "src/utils/dateEngine";
+import { getPlaceholderTokenFields } from "../Placeholder/tokens";
 import { nowTehran } from "src/utils/dateUtils";
 import { toEnNumber, toFaNumber } from "src/utils/formatters";
 
@@ -119,15 +118,9 @@ export default class LiveExpression {
 		const key = keyword.trim();
 		if (/^now:\s*(?:week|month|season|year)\.(?:start|end)(?::|$)/.test(key)) return "day";
 		const scoped = key.startsWith("now:");
-		const segments = tokenize(
-			scoped ? key.slice(4) : key,
-			scoped ? placeholderTokenRegistry : timeOnlyTokenRegistry,
-			"standard",
-		);
+		const fields = getPlaceholderTokenFields(scoped ? key.slice(4) : key, scoped);
 		let cadence: TLiveExpressionCadence = "day";
-		for (const segment of segments) {
-			if (segment.type === "literal") continue;
-			const field = segment.token.field;
+		for (const field of fields) {
 			if (field === "second") return "second";
 			if (field === "hour" || field === "minute") cadence = "minute";
 		}

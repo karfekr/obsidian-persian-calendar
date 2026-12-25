@@ -1,6 +1,6 @@
 import { Notice } from "src/components";
 import { t } from "src/languages";
-import { DatePatternFormatError } from "src/utils/dateEngine";
+import { FormatError } from "persian-date-engine";
 
 export function safeRender(containerEl: HTMLElement, label: string, fn: () => void): boolean {
 	try {
@@ -23,7 +23,7 @@ function renderCalendarError(containerEl: HTMLElement, error: unknown) {
 		text: t("calendarView.renderError.title"),
 	});
 
-	if (error instanceof DatePatternFormatError) {
+	if (error instanceof FormatError) {
 		box.createDiv({
 			cls: "persian-calendar__render-error-body",
 			text: t("calendarView.renderError.patternBody"),

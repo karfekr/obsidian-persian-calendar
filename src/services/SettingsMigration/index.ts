@@ -3,21 +3,12 @@ import { DEFAULT_SETTING } from "src/constants/setting";
 import { t } from "src/languages";
 import { validateProfiles } from "../profiles";
 import type { TSetting, TWeekDays } from "src/types";
-import { defaultTokenRegistry, tokenize } from "src/utils/dateEngine";
+import { tokenize } from "persian-date-engine";
 
-const LEGACY_RECOGNIZED_TOKENS = new Set([
-	"jYYYY",
-	"jYY",
-	"jQQQQ",
-	"jQQ",
-	"jQ",
-	"jMMMM",
-	"jMMM",
-	"jMM",
-	"jM",
-	"jDD",
-	"jD",
-]);
+// Time tokens were added in persian-date-engine@1.0.1 and were plain text in v3/v4 folder paths.
+function isTimeField(field: string): boolean {
+	return field === "hour" || field === "minute" || field === "second";
+}
 
 const LEGACY_PATH_KEYS = [
 	"dailyNotesPath",
@@ -30,7 +21,7 @@ const LEGACY_PATH_KEYS = [
 type TPathKey = (typeof LEGACY_PATH_KEYS)[number];
 
 export function migrateLegacyPathPattern(pattern: string): string {
-	const segments = tokenize(pattern, defaultTokenRegistry, "standard");
+	const segments = tokenize(pattern, { mode: "standard" });
 
 	return segments
 		.map((segment) => {
@@ -38,9 +29,12 @@ export function migrateLegacyPathPattern(pattern: string): string {
 				return segment.escaped ? `[${segment.value}]` : segment.value;
 			}
 
-			return LEGACY_RECOGNIZED_TOKENS.has(segment.token.token)
-				? segment.token.token
-				: `[${segment.token.token}]`;
+			if (isTimeField(segment.token.field)) {
+				return segment.token.token;
+			}
+
+			// Legacy v3 folder paths only evaluated Jalali tokens; non-Jalali tokens (e.g. D, M in Daily/Monthly) were literals.
+			return segment.token.family === "jalali" ? segment.token.token : `[${segment.token.token}]`;
 		})
 		.join("");
 }
@@ -59,12 +53,16 @@ export function migrateLegacyPathPatterns(
 }
 
 export function migrateV4PathPatternToV5(pattern: string): string {
-	const segments = tokenize(pattern, defaultTokenRegistry, "standard");
+	const segments = tokenize(pattern, { mode: "standard" });
 
 	return segments
 		.map((segment) => {
 			if (segment.type === "literal") {
 				return segment.value;
+			}
+
+			if (isTimeField(segment.token.field)) {
+				return segment.token.token;
 			}
 
 			return `[${segment.token.token}]`;

@@ -204,17 +204,17 @@ export type TSocialLink = {
 };
 
 export type {
-	TCalendarFamily,
-	TDateEngineContext,
-	TTokenField,
-	TTokenDefinition,
-	TPatternMode,
-	TPatternSegment,
-	TCompiledPattern,
-	TValidationSeverity,
-	TValidationError,
-	TValidationResult,
-} from "@karfekr/date-engine/types";
+	CalendarFamily as TCalendarFamily,
+	DateContext as TDateEngineContext,
+	TokenField as TTokenField,
+	TokenDefinition as TTokenDefinition,
+	PatternMode as TPatternMode,
+	PatternSegment as TPatternSegment,
+	CompiledPattern as TCompiledPattern,
+	ValidationSeverity as TValidationSeverity,
+	ValidationError as TValidationError,
+	ValidationResult as TValidationResult,
+} from "persian-date-engine/types";
 
 export type TWeekCalculator = {
 	getWeekNumber(date: CalendarDate, weekStart?: TWeekStart): { jy: number; weekNumber: number };

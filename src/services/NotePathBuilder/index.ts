@@ -1,7 +1,7 @@
 import { JALALI_MONTHS_NAME, SEASONS_NAME } from "src/constants";
 import type { NoteNaming, NoteStorage } from "src/types";
 import type { TDateEngineContext, TLocale } from "src/types";
-import { defaultTokenRegistry, formatPattern, tokenize } from "src/utils/dateEngine";
+import { format, tokenize } from "persian-date-engine";
 import {
 	getWeekStartCalculator,
 	gregorianDayOfWeek,
@@ -62,12 +62,12 @@ export default class NotePathBuilder {
 	private resolveFolderPattern(path: string | undefined, context: TDateEngineContext) {
 		const normalized = this.normalizeFolderPath(path);
 		return normalized
-			? formatPattern(normalized, this.buildEngineContext(context), "bracketed")
+			? format(normalized, this.buildEngineContext(context), { mode: "bracketed" })
 			: "";
 	}
 
 	private bracketedToStandardPattern(pattern: string): string {
-		const segments = tokenize(pattern, defaultTokenRegistry, "bracketed");
+		const segments = tokenize(pattern, { mode: "bracketed" });
 
 		return segments
 			.map((segment) => {
@@ -112,7 +112,7 @@ export default class NotePathBuilder {
 			).weekNumber,
 		});
 
-		return formatPattern(this.plugin.setting.dailyNoteFormat, context);
+		return format(this.plugin.setting.dailyNoteFormat, context);
 	}
 
 	public buildDailyNotePath(jy: number, jm: number, jd: number) {
@@ -161,9 +161,9 @@ export default class NotePathBuilder {
 
 		if (this.plugin.setting.monthlyNoteNaming === "gregorian") {
 			const { year, month } = mapJalaliMonthToGregorianLabel(jy, jm);
-			fileName = `${formatPattern("YYYY-MM", { gy: year, gm: month })}.md`;
+			fileName = `${format("YYYY-MM", { gy: year, gm: month })}.md`;
 		} else {
-			fileName = `${formatPattern("jYYYY-jMM", { jy, jm })}.md`;
+			fileName = `${format("jYYYY-jMM", { jy, jm })}.md`;
 		}
 
 		const notesLocation = this.plugin.setting.monthlyNotesPath;
@@ -181,7 +181,7 @@ export default class NotePathBuilder {
 	}
 
 	public buildSeasonalNotePath(jy: number, seasonNumber: number, local: TLocale = "fa") {
-		const fileName = `${formatPattern("jYYYY-[S]jQ", {
+		const fileName = `${format("jYYYY-[S]jQ", {
 			jy,
 			season: seasonNumber,
 		})}.md`;
@@ -214,9 +214,9 @@ export default class NotePathBuilder {
 
 		if (this.plugin.setting.yearlyNoteNaming === "gregorian") {
 			const { year } = mapJalaliYearToGregorianLabel(jy);
-			fileName = `${formatPattern("YYYY", { gy: year })}.md`;
+			fileName = `${format("YYYY", { gy: year })}.md`;
 		} else {
-			fileName = `${formatPattern("jYYYY", { jy })}.md`;
+			fileName = `${format("jYYYY", { jy })}.md`;
 		}
 
 		const notesLocation = this.plugin.setting.yearlyNotesPath;
@@ -239,11 +239,11 @@ export default class NotePathBuilder {
 
 		if (!filePattern) return null;
 
-		if (!folderPattern) return `${filePattern}.md`;
+		if (!folderPattern) return `${filePattern}[.md]`;
 
 		if (this.detection?.folder === folderPattern && this.detection.format === filePattern)
 			return this.detection.pattern;
-		const pattern = `${this.bracketedToStandardPattern(folderPattern)}/${filePattern}.md`;
+		const pattern = `${this.bracketedToStandardPattern(folderPattern)}/${filePattern}[.md]`;
 		this.detection = { folder: folderPattern, format: filePattern, pattern };
 		return pattern;
 	}

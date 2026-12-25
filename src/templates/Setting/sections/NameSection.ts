@@ -1,6 +1,6 @@
 import type { SettingDefinitionItem, SettingGroupItem } from "obsidian";
 import { t } from "src/languages";
-import { validatePattern } from "src/utils/dateEngine";
+import { validate as validateDatePattern } from "persian-date-engine";
 import type PersianCalendarPlugin from "src/main";
 import type { NoteNaming } from "src/types";
 import { validateProfiles } from "src/services/profiles";
@@ -21,7 +21,7 @@ export function getNameSettings(plugin: PersianCalendarPlugin): SettingDefinitio
 				type: "text",
 				key: "dailyNoteFormat",
 				validate: (value: string) => {
-					const result = validatePattern(value);
+					const result = validateDatePattern(value);
 
 					if (result.valid) return validate("dailyNoteFormat", value);
 

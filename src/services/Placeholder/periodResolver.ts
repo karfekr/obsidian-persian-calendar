@@ -4,7 +4,7 @@ import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type { TDateEngineContext, TJalali } from "src/types";
 import { dashToCalendarDate, gregorianDashToCalendarDate } from "src/utils/dashUtils";
-import { parsePattern } from "src/utils/dateEngine";
+import { parse } from "persian-date-engine";
 import {
 	checkKabiseh,
 	checkValidJalali,
@@ -331,7 +331,7 @@ export function resolveNoteDate(plugin: PersianCalendarPlugin, file: TFile): Cal
 		const pathBuilder = new NotePathBuilder(plugin);
 		const detectionPattern = pathBuilder.buildDetectionPattern();
 		if (detectionPattern && file.path) {
-			const parsed = parsePattern(detectionPattern, file.path);
+			const parsed = parse(detectionPattern, file.path);
 			if (parsed) {
 				const jDate = resolveJalaliFromContext(plugin, parsed);
 				if (jDate) {
@@ -342,7 +342,7 @@ export function resolveNoteDate(plugin: PersianCalendarPlugin, file: TFile): Cal
 
 		const dailyNoteFormat = plugin.setting.dailyNoteFormat;
 		if (dailyNoteFormat && file.basename) {
-			const parsed = parsePattern(dailyNoteFormat, file.basename);
+			const parsed = parse(dailyNoteFormat, file.basename);
 			if (parsed) {
 				const jDate = resolveJalaliFromContext(plugin, parsed);
 				if (jDate) {

@@ -5,7 +5,7 @@ import { TFile } from "obsidian";
 import type NoteService from "../NoteService";
 import type PersianCalendarPlugin from "src/main";
 import type { TPeriodicNoteInfo } from "src/types";
-import { DatePatternFormatError } from "src/utils/dateEngine";
+import { FormatError } from "persian-date-engine";
 import {
 	calendarDaysBetween,
 	dateToEndDayOfSeasonCalendarDate,
@@ -214,7 +214,7 @@ export default class PeriodicNoteLinker {
 			const period = periodOf(owner.info);
 			if (period) this.periods.set(file, { ...period, service: owner.service });
 		} catch (error) {
-			if (!(error instanceof DatePatternFormatError)) this.conflicts.add(file);
+			if (!(error instanceof FormatError)) this.conflicts.add(file);
 		}
 	}
 	private ensureIndex() {

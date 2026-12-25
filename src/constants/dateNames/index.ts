@@ -1,11 +1,11 @@
 import type { TLocale } from "src/types";
 
 export {
-	GREGORIAN_MONTHS_NAME,
-	JALALI_MONTHS_NAME,
-	SEASONS_NAME,
-	WEEKDAYS_NAME,
-} from "@karfekr/date-engine";
+	GREGORIAN_MONTHS as GREGORIAN_MONTHS_NAME,
+	JALALI_MONTHS as JALALI_MONTHS_NAME,
+	SEASONS as SEASONS_NAME,
+	WEEKDAYS as WEEKDAYS_NAME,
+} from "persian-date-engine";
 
 export const HIJRI_MONTHS_NAME: Record<TLocale, Record<number, string>> = {
 	fa: {

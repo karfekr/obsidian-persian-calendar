@@ -1,7 +1,7 @@
 import { normalizePath } from "obsidian";
 import { t } from "src/languages";
 import type { NoteKind, NoteNaming, NoteStorage, Profile, ProfileData, TSetting } from "src/types";
-import { compilePattern, validatePattern } from "src/utils/dateEngine";
+import { compile, validate } from "persian-date-engine";
 import { matches } from "./NoteService/periodicDetection";
 import NotePathBuilder from "./NotePathBuilder";
 
@@ -94,8 +94,8 @@ function directory(path: string) {
 	return trimmed.split("/").map((segment) => (segment.includes("[") ? null : folded(segment)));
 }
 function checkDaily(b: NotePathBuilder, format: string) {
-	if (!validatePattern(format).valid || format.includes("/")) return false;
-	const { segments } = compilePattern(b.buildDetectionPattern() ?? "");
+	if (!validate(format).valid || format.includes("/")) return false;
+	const { segments } = compile(b.buildDetectionPattern() ?? "");
 	const safe = new Set<string>();
 	for (const [i, part] of segments.entries()) {
 		if (part.type !== "token") continue;

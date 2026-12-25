@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 import { TFile } from "obsidian";
 import type NotePathBuilder from "src/services/NotePathBuilder";
 import type { TDateEngineContext, TJalali, TPeriodicNoteInfo, TSetting } from "src/types";
-import { parsePattern } from "src/utils/dateEngine";
+import { parse } from "persian-date-engine";
 import {
 	checkValidJalali,
 	dateToJalali,
@@ -119,7 +119,7 @@ export function detectDailyNoteDate(
 	const detectionPattern = pathBuilder.buildDetectionPattern();
 	if (!detectionPattern) return null;
 
-	const parsed = parsePattern(detectionPattern, file.path);
+	const parsed = parse(detectionPattern, file.path);
 	if (!parsed) return null;
 
 	const date = resolveJalaliFromContext(parsed);
