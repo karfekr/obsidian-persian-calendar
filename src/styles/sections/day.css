@@ -1,6 +1,6 @@
 .persian-calendar__days {
 	align-items: center;
-	column-gap: var(--persian-calendar-gap-x-days);
+	gap: 0 var(--persian-calendar-gap-x-days);
 	display: grid;
 	grid-column: 2;
 	grid-row: 1 / -1;

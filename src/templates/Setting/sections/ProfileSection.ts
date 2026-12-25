@@ -50,14 +50,14 @@ export function getProfileSettings(
 							.setIcon("trash")
 							.setTooltip(t("profiles.remove"))
 							.onClick(async () => {
-								if (
-									!(await createNoteModal(plugin.app, {
-										title: profile.name,
-										message: t("profiles.confirm"),
-									}))
-								)
-									return;
 								try {
+									if (
+										!(await createNoteModal(plugin.app, {
+											title: profile.name,
+											message: t("profiles.confirm"),
+										}))
+									)
+										return;
 									await plugin.saveProfiles(
 										list.filter((p) => p.id !== profile.id),
 										expected,

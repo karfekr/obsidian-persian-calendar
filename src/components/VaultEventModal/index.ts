@@ -13,6 +13,8 @@ function generateVaultSourceId(win: Window): string {
 
 export default class VaultEventModal extends Modal {
 	private pathSuggest?: AbstractInputSuggest<TFile>;
+	private saving = false;
+	private closed = false;
 
 	constructor(
 		plugin: PersianCalendarPlugin,
@@ -23,6 +25,7 @@ export default class VaultEventModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.closed = false;
 		this.modalEl.addClass("persian-calendar");
 		this.modalEl.setAttr("dir", getDirection());
 		this.setTitle(t(this.source ? "setting.events.vault.edit" : "setting.events.vault.addBtn"));
@@ -69,7 +72,9 @@ export default class VaultEventModal extends Modal {
 				input.setValue(draft.path).onChange((value) => {
 					if (!value) setPath("");
 				});
-				input.inputEl.addEventListener("blur", () => input.setValue(draft.path));
+				input.inputEl.addEventListener("blur", () => {
+					input.setValue(draft.path);
+				});
 				suggest.onSelect((file) => {
 					setPath(file.path);
 					input.setValue(file.path);
@@ -98,24 +103,39 @@ export default class VaultEventModal extends Modal {
 				button
 					.setButtonText(t("setting.events.vault.saveBtn"))
 					.setCta()
-					.onClick(async () => {
+					.onClick(() => {
+						if (this.saving) return;
 						if (!draft.path) {
 							errorEl.setText(t("setting.events.vault.emptyNotePath"));
 							return;
 						}
 
+						this.saving = true;
+						errorEl.setText("");
 						button.setDisabled(true);
-						try {
-							await this.onSave({ ...draft });
-							this.close();
-						} finally {
-							button.setDisabled(false);
-						}
+						void this.onSave({ ...draft })
+							.then(() => {
+								if (!this.closed) this.close();
+							})
+							.catch((error: unknown) => {
+								if (!this.closed) {
+									errorEl.setText(
+										error instanceof Error && error.message
+											? error.message
+											: t("notice.error.saveSettings"),
+									);
+								}
+							})
+							.finally(() => {
+								this.saving = false;
+								if (!this.closed) button.setDisabled(false);
+							});
 					});
 			});
 	}
 
 	onClose(): void {
+		this.closed = true;
 		this.pathSuggest?.close();
 		this.pathSuggest = undefined;
 		this.contentEl.empty();

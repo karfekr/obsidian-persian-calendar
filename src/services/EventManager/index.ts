@@ -1,5 +1,7 @@
 import type { TAbstractFile } from "obsidian";
 import { debounce, TFile, TFolder } from "obsidian";
+import Notice from "src/components/Notice";
+import { t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 
 export default class EventManager {
@@ -16,9 +18,14 @@ export default class EventManager {
 		this.plugin.noteNavigation?.refreshAll();
 	}, 50);
 	private debouncedVaultEventsRefresh = debounce(() => {
-		void this.plugin.vaultEventService.refresh().then(() => {
-			if (!this.destroyed) this.plugin.refreshCalendarViews();
-		});
+		void this.plugin.vaultEventService
+			.refresh()
+			.then(() => {
+				if (!this.destroyed) this.plugin.refreshCalendarViews();
+			})
+			.catch(() => {
+				// Refresh handles individual repository read errors; ignore unexpected teardown rejections.
+			});
 	}, 150);
 
 	constructor(private plugin: PersianCalendarPlugin) {
@@ -107,16 +114,22 @@ export default class EventManager {
 
 	private registerFileModifyEvent() {
 		this.plugin.registerEvent(
-			this.plugin.app.vault.on("modify", async (file: TAbstractFile) => {
+			this.plugin.app.vault.on("modify", (file: TAbstractFile) => {
 				if (file instanceof TFile && file.path.endsWith(".md")) {
 					const isNewFile = Date.now() - file.stat.ctime < 2000;
+					const refreshIfRelevant = () => {
+						if (!this.destroyed && this.plugin.vaultEventService.isRelevantFile(file.path))
+							this.debouncedVaultEventsRefresh();
+					};
 
 					if (isNewFile && !this.protected(file)) {
-						await this.plugin.placeholder.insertPersianDate(file, true);
+						void Promise.resolve(this.plugin.placeholder.insertPersianDate(file, true))
+							.catch(() => false)
+							.then(refreshIfRelevant);
+						return;
 					}
 
-					if (!this.destroyed && this.plugin.vaultEventService.isRelevantFile(file.path))
-						this.debouncedVaultEventsRefresh();
+					refreshIfRelevant();
 				}
 			}),
 		);
@@ -138,7 +151,7 @@ export default class EventManager {
 
 	private registerFileRenameEvent() {
 		this.plugin.registerEvent(
-			this.plugin.app.vault.on("rename", async (file, oldPath) => {
+			this.plugin.app.vault.on("rename", (file, oldPath) => {
 				const isFolder = file instanceof TFolder;
 				const isMarkdown = file instanceof TFile && file.path.endsWith(".md");
 				const service = this.plugin.vaultEventService;
@@ -153,7 +166,11 @@ export default class EventManager {
 					this.plugin.periodicLinks.filesChanged(file);
 					this.handleFileUpdate();
 				}
-				if (moved) await this.plugin.saveSetting();
+				if (moved) {
+					void Promise.resolve(this.plugin.saveSetting()).catch(() => {
+						Notice(t("notice.error.saveSettings"));
+					});
+				}
 			}),
 		);
 	}

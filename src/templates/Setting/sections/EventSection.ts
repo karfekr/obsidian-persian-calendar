@@ -1,5 +1,6 @@
 import type { SettingDefinitionItem } from "obsidian";
 import { Setting } from "obsidian";
+import Notice from "src/components/Notice";
 import VaultEventModal from "src/components/VaultEventModal";
 import { t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
@@ -78,11 +79,14 @@ export function getEventSettings(
 								.setClass("persian-calendar-event-repository")
 								.setDesc(t(`setting.events.vault.calendars.${source.calendar}`))
 								.addToggle((toggle) => {
-									toggle.setValue(source.enabled).onChange(async (enabled) => {
+									toggle.setValue(source.enabled).onChange((enabled) => {
 										const updated = plugin.setting.vaultEventSources.map((item) =>
 											item.id === source.id ? { ...item, enabled } : item,
 										);
-										await onVaultEventSourcesChange(updated);
+										void onVaultEventSourcesChange(updated).catch(() => {
+											toggle.setValue(source.enabled);
+											Notice(t("notice.error.saveSettings"));
+										});
 									});
 								})
 								.addExtraButton((button) => {
@@ -95,11 +99,13 @@ export function getEventSettings(
 									button
 										.setIcon("trash")
 										.setTooltip(t("setting.events.vault.delete"))
-										.onClick(async () => {
+										.onClick(() => {
 											const updated = plugin.setting.vaultEventSources.filter(
 												(item) => item.id !== source.id,
 											);
-											await onVaultEventSourcesChange(updated);
+											void onVaultEventSourcesChange(updated).catch(() => {
+												Notice(t("notice.error.saveSettings"));
+											});
 										});
 								})
 								.setDisabled(disabled);
