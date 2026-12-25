@@ -22,14 +22,42 @@ import {
 import { checkHoliday, dateToEvents } from "src/utils/eventUtils";
 import { toEnNumber, toFaNumber } from "src/utils/formatters";
 
+import { noteStorage, profiles } from "../profiles";
+
 export default class ApiService {
 	constructor(
 		private readonly getSetting?: () => TSetting,
 		private readonly getCustomEvents?: () => TCustomEvent[],
+		private readonly activeId?: () => string,
 	) {}
+
+	private noteSettings() {
+		const setting = this.getSetting?.();
+		if (!setting) return;
+		const list = profiles(setting).map(({ id, name, notes }) => ({
+			id,
+			name,
+			notes: noteStorage(notes),
+		}));
+		const selected = this.activeId?.();
+		const activeProfile = list.find(({ id }) => id === selected) ?? list[0];
+		const { dailyNoteFormat, weekCalculation, monthlyNoteNaming, yearlyNoteNaming } = setting;
+		return {
+			dailyNoteFormat,
+			weekCalculation,
+			monthlyNoteNaming,
+			yearlyNoteNaming,
+			weeklyNoteFormat: "YYYY-[W]WW",
+			monthlyNoteFormat: monthlyNoteNaming === "gregorian" ? "YYYY-MM" : "jYYYY-jMM",
+			profiles: list,
+			activeProfile,
+		};
+	}
 
 	build() {
 		return Object.freeze({
+			getNoteSettings: () => this.noteSettings(),
+			getActiveProfile: () => this.noteSettings()?.activeProfile,
 			toEnNumber,
 			toFaNumber,
 			dateToGregorian: (date: Date) => dateToGregorian(calendarDateFromDate(date)),
