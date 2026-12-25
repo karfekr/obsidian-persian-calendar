@@ -403,9 +403,25 @@ pcApi.hijriToJalali(1448, 6, 24, { base: "umalqura" }); // {jy: 1405, jm: 9, jd:
 pcApi.checkHoliday(new Date()); // Is it a holiday? true/false
 pcApi.dateToEvents(new Date()); // Array of {title(fa/en), categories, isHolidayInIran}
 pcApi.dateToEvents(new Date(), { base: "umalqura" }); // With Umm al-Qura basis
+
+// Note settings and profiles
+const settings = pcApi.getNoteSettings(); // Note naming settings, profiles, and activeProfile
+const activeProfile = pcApi.getActiveProfile(); // Active { id, name, notes } profile
 ```
 
 </div>
+
+`getNoteSettings()` returns `undefined` if plugin settings are not available yet. Otherwise, it returns an object with:
+
+- `dailyNoteFormat`: Daily note filename format (for example, `"YYYY-MM-DD"`).
+- `weekCalculation`: Week calculation mode (for example, `"jalali-first-week-start"`).
+- `monthlyNoteNaming` / `yearlyNoteNaming`: `"jalali"` or `"gregorian"`.
+- `weeklyNoteFormat`: `"YYYY-[W]WW"`.
+- `monthlyNoteFormat`: `"YYYY-MM"` when `monthlyNoteNaming` is `"gregorian"`, otherwise `"jYYYY-jMM"`.
+- `profiles`: Array of `{ id, name, notes }` objects, where `notes` holds the folder paths (`dailyNotesPath`, `weeklyNotesPath`, `monthlyNotesPath`, `seasonalNotesPath`, `yearlyNotesPath`) and template paths (`dailyTemplatePath`, `weeklyTemplatePath`, `monthlyTemplatePath`, `seasonalTemplatePath`, `yearlyTemplatePath`).
+- `activeProfile`: The active profile matching the current selection, falling back to the first profile.
+
+`getActiveProfile()` returns `getNoteSettings()?.activeProfile`.
 
 ## <a name="collaboration"></a><a name="collaboration-and-project-participation"></a> Contributing
 

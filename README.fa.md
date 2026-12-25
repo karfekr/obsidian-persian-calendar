@@ -409,9 +409,25 @@ pcApi.hijriToJalali(1448, 6, 24, { base: "umalqura" }); // {jy: 1405, jm: 9, jd:
 pcApi.checkHoliday(new Date()); // آیا روز تعطیل است؟ true/false
 pcApi.dateToEvents(new Date()); // آرایه‌ای از {title(fa/en), categories, isHolidayInIran}
 pcApi.dateToEvents(new Date(), { base: "umalqura" }); // با مبنای ام‌القری
+
+// تنظیمات یادداشت‌ها و پروفایل‌ها
+const settings = pcApi.getNoteSettings(); // تنظیمات نام‌گذاری، پروفایل‌ها و پروفایل فعال
+const activeProfile = pcApi.getActiveProfile(); // پروفایل فعال به‌شکل { id, name, notes }
 ```
 
 </div>
+
+اگر تنظیمات افزونه در دسترس نباشد، <code dir="ltr">getNoteSettings()</code> مقدار <code dir="ltr">undefined</code> برمی‌گرداند. در غیر این صورت، شیئی با فیلدهای زیر برمی‌گرداند:
+
+- <code dir="ltr">dailyNoteFormat</code>: قالب نام فایل روزنوشت (برای نمونه <code dir="ltr">"YYYY-MM-DD"</code>).
+- <code dir="ltr">weekCalculation</code>: روش شمارش هفته (برای نمونه <code dir="ltr">"jalali-first-week-start"</code>).
+- <code dir="ltr">monthlyNoteNaming</code> و <code dir="ltr">yearlyNoteNaming</code>: برابر <code dir="ltr">"jalali"</code> یا <code dir="ltr">"gregorian"</code>.
+- <code dir="ltr">weeklyNoteFormat</code>: برابر <code dir="ltr">"YYYY-[W]WW"</code>.
+- <code dir="ltr">monthlyNoteFormat</code>: وقتی <code dir="ltr">monthlyNoteNaming</code> برابر <code dir="ltr">"gregorian"</code> باشد، <code dir="ltr">"YYYY-MM"</code> و در غیر این صورت <code dir="ltr">"jYYYY-jMM"</code>.
+- <code dir="ltr">profiles</code>: آرایه‌ای از شیءهای <code dir="ltr">{ id, name, notes }</code> که در آن <code dir="ltr">notes</code> شامل مسیر پوشه‌ها (<code dir="ltr">dailyNotesPath</code>، <code dir="ltr">weeklyNotesPath</code>، <code dir="ltr">monthlyNotesPath</code>، <code dir="ltr">seasonalNotesPath</code>، <code dir="ltr">yearlyNotesPath</code>) و مسیر قالب‌ها (<code dir="ltr">dailyTemplatePath</code>، <code dir="ltr">weeklyTemplatePath</code>، <code dir="ltr">monthlyTemplatePath</code>، <code dir="ltr">seasonalTemplatePath</code>، <code dir="ltr">yearlyTemplatePath</code>) است.
+- <code dir="ltr">activeProfile</code>: پروفایل مطابق با انتخاب فعال (یا اولین پروفایل به‌عنوان جایگزین).
+
+متد <code dir="ltr">getActiveProfile()</code> مقدار <code dir="ltr">getNoteSettings()?.activeProfile</code> را برمی‌گرداند.
 
 ## <a name="collaboration"></a><a name="همراهی-و-مشارکت-در-پروژه"></a> مشارکت
 
