@@ -1,4 +1,4 @@
-import { formatPattern, parsePattern } from "./src/index";
+import { formatPattern, parsePattern } from "@karfekr/date-engine";
 
 describe("daily note compatibility", () => {
 	const context = { jy: 1404, jm: 1, jd: 1, gy: 2025, gm: 3, gd: 21 };
