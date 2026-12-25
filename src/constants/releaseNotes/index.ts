@@ -3,6 +3,15 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.3.0",
+		changes: {
+			fa: [
+				"از این پس توسعه‌دهندگان سایر پلاگین‌ها می‌توانند تنظیمات و پروفایل فعال را از طریق API عمومی دریافت کنند",
+			],
+			en: ["Added public API access to retrieve plugin settings and the active profile"],
+		},
+	},
+	{
 		version: "6.2.0",
 		changes: {
 			fa: ["رفع باگ بهم ریختگی ساختار یادداشت‌ها در خط‌زمانی", "بهبود نمایش یادداشت‌ها در تایم‌لاین"],
