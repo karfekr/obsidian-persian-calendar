@@ -2,13 +2,13 @@ import {
 	clearCompiledPatternCache,
 	compilePattern,
 	getCompiledPatternCacheSize,
-} from "src/utils/dateEngine/compiler";
-import { DatePatternFormatError } from "src/utils/dateEngine/errors";
-import { formatPattern } from "src/utils/dateEngine/formatter";
-import { parsePattern } from "src/utils/dateEngine/parser";
-import { tokenize } from "src/utils/dateEngine/tokenizer";
-import { defaultTokenRegistry } from "src/utils/dateEngine/tokens";
-import { validatePattern } from "src/utils/dateEngine/validator";
+} from "@karfekr/date-engine/compiler";
+import { DatePatternFormatError } from "@karfekr/date-engine/errors";
+import { formatPattern } from "@karfekr/date-engine/formatter";
+import { parsePattern } from "@karfekr/date-engine/parser";
+import { tokenize } from "@karfekr/date-engine/tokenizer";
+import { defaultTokenRegistry } from "@karfekr/date-engine/tokens";
+import { validatePattern } from "@karfekr/date-engine/validator";
 
 beforeEach(() => {
 	clearCompiledPatternCache();

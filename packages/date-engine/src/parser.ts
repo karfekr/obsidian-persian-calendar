@@ -1,4 +1,4 @@
-import type { TDateEngineContext, TPatternMode } from "src/types";
+import type { TDateEngineContext, TPatternMode } from "./types";
 import { compilePattern } from "./compiler";
 
 export function parsePattern(

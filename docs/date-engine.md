@@ -19,7 +19,7 @@ The [linker fixtures](../tests/services/periodicNoteLinker.test.ts) exercise thi
 
 [NotePathBuilder](../src/services/NotePathBuilder/index.ts) builds paths. In bracketed folder mode `Journal/[jYYYY]/Daily` evaluates only the year. In standard filename mode `jYYYY-[S]jQ` escapes S. Path names use English for stable parsing under both UI languages. Static placeholder names use the plugin locale. Live expressions have separate output and numeral preferences.
 
-Add a `TTokenDefinition` to the appropriate [token family](../src/utils/dateEngine/tokens/index.ts). Check longest-match tokenization, required fields, format and parse in each applicable mode. Compilation caches by pattern and mode. Test the final path through detection, including partial dates and Gregorian month or year labels. A formatted string alone cannot prove unique ownership.
+The shared [date engine package](../packages/date-engine/README.md) provides formatting, parsing, compilation, validation and token definitions. Calendar consumes it through its existing [entry point](../src/utils/dateEngine/index.ts); token rules remain unchanged. Add a `TTokenDefinition` to the appropriate [token family](../packages/date-engine/src/tokens/index.ts). Check longest-match tokenization, required fields, format and parse in each applicable mode. Compilation caches by pattern and mode. Test the final path through detection, including partial dates and Gregorian month or year labels. A formatted string alone cannot prove unique ownership.
 
 ## Historical storage
 

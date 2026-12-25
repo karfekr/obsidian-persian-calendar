@@ -1,4 +1,4 @@
-import type { TPatternMode, TPatternSegment } from "src/types";
+import type { TPatternMode, TPatternSegment } from "./types";
 import type { TokenRegistry } from "./tokens/registry";
 import { escapeRegex } from "./utils";
 

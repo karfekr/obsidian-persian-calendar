@@ -1,4 +1,4 @@
-import type { TCompiledPattern, TPatternMode, TTokenField } from "src/types";
+import type { TCompiledPattern, TPatternMode, TTokenField } from "./types";
 import { tokenize } from "./tokenizer";
 import { defaultTokenRegistry } from "./tokens";
 import { escapeRegex } from "./utils";

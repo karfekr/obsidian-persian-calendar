@@ -63,6 +63,7 @@
 	},
 	"dependencies": {
 		"@internationalized/date": "^3.12.4",
+		"@karfekr/date-engine": "file:packages/date-engine",
 		"iran-estehlal": "^1.0.1",
 		"persian-holidays": "^2.1.0"
 	},

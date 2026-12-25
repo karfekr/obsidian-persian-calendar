@@ -14,7 +14,7 @@ import { applySettingsMigrations } from "src/services/SettingsMigration";
 import { getGeneralSettings } from "src/templates/Setting/sections/GeneralSection";
 import type { TSetting } from "src/types";
 import { dateToDash } from "src/utils/dashUtils";
-import { clearCompiledPatternCache } from "src/utils/dateEngine/compiler";
+import { clearCompiledPatternCache } from "@karfekr/date-engine/compiler";
 import { todayTehran } from "src/utils/dateUtils";
 import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
 import { vi } from "vitest";

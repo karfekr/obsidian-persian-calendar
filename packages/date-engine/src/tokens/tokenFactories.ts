@@ -1,4 +1,4 @@
-import type { TCalendarFamily, TLocale, TTokenDefinition, TTokenField } from "src/types";
+import type { TCalendarFamily, TLocale, TTokenDefinition, TTokenField } from "../types";
 import { escapeRegex } from "../utils";
 
 export function createNumericToken(opts: {
