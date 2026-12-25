@@ -19,7 +19,7 @@ import type CalendarNavigation from "src/templates/CalendarView/CalendarRenderer
 import CalendarState from "src/templates/CalendarView/CalendarState";
 import type { TWeekCalculationMode } from "src/types";
 import { dashToJWeekDash } from "src/utils/dashUtils";
-import { formatPattern } from "src/utils/dateEngine";
+import { format } from "persian-date-engine";
 import {
 	getWeekStartCalculator,
 	gregorianToCalendarDate,
@@ -157,7 +157,7 @@ describe.each(modes)("weekly note formatting: %s", (mode) => {
 			`Custom/week-2/padded-02/${year}-W02.md`,
 			`Week: ${year}-W02`,
 		);
-		expect(formatPattern("[week:]w[ / ]ww", { week: 2 })).toBe("week:2 / 02");
+		expect(format("[week:]w[ / ]ww", { week: 2 })).toBe("week:2 / 02");
 	});
 });
 

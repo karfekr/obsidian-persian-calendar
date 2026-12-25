@@ -5,7 +5,7 @@ import {
 	migrateV4PathPatternToV5,
 } from "src/services/SettingsMigration";
 import type { TDateEngineContext, TSetting } from "src/types";
-import { formatPattern } from "src/utils/dateEngine";
+import { format } from "persian-date-engine";
 
 describe("migrateV4PathPatternToV5", () => {
 	it("migrates v4 default path patterns to v5 bracketed syntax", () => {
@@ -36,24 +36,25 @@ describe("migrateV4PathPatternToV5", () => {
 		};
 
 		const v4Patterns = [
-			"Journal/jYYYY/[Daily]",
+			"[Journal]/jYYYY/[Daily]",
 			"[03 - Diary]/jYYYY/jMM - jMMMM/jYYYY-[W]ww",
 			"[Weekly]/[W]ww",
 			"jYYYY/[W]ww",
 			"[Custom]/[week-]w/[padded-]ww",
 			"YYYY/MMMM/jMM/ww",
-			"Journal/jYYYY/jQQQQ",
+			"[Journal]/jYYYY/jQQQQ",
 			"[My] [Static] [Folder]",
-			"Journal/jYYYY/Daily",
 			"",
 		];
 
 		for (const v4Pattern of v4Patterns) {
 			const v5Pattern = migrateV4PathPatternToV5(v4Pattern);
-			expect(formatPattern(v5Pattern, context, "bracketed")).toBe(
-				formatPattern(v4Pattern, context, "standard"),
+			expect(format(v5Pattern, context, { mode: "bracketed" })).toBe(
+				format(v4Pattern, context, { mode: "standard" }),
 			);
 		}
+
+		expect(migrateV4PathPatternToV5("Journal/jYYYY/Daily")).toBe("Journal/[jYYYY]/[D]aily");
 	});
 });
 

@@ -7,7 +7,7 @@ import NoteService from "src/services/NoteService";
 import Placeholder from "src/services/Placeholder";
 import type { TSetting } from "src/types";
 import { dashToCalendarDate, dateToDash } from "src/utils/dashUtils";
-import { clearCompiledPatternCache } from "@karfekr/date-engine/compiler";
+import { clearCache } from "persian-date-engine/compiler";
 import { todayTehran } from "src/utils/dateUtils";
 import { setDefaultEventAdapter } from "src/utils/eventUtils/eventAdapter";
 
@@ -16,7 +16,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-	clearCompiledPatternCache();
+	clearCache();
 });
 
 function createMockPlugin(

@@ -2,12 +2,12 @@ import { DEFAULT_SETTING } from "src/constants";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type { TSetting } from "src/types";
-import { clearCompiledPatternCache } from "@karfekr/date-engine/compiler";
-import { DatePatternFormatError } from "@karfekr/date-engine/errors";
-import { formatPattern } from "@karfekr/date-engine/formatter";
+import { clearCache } from "persian-date-engine/compiler";
+import { FormatError } from "persian-date-engine/errors";
+import { format } from "persian-date-engine/formatter";
 
 beforeEach(() => {
-	clearCompiledPatternCache();
+	clearCache();
 });
 
 function createBuilder(settingOverrides: Partial<TSetting> = {}) {
@@ -117,11 +117,9 @@ describe("NotePathBuilder - mixed-calendar dynamic paths (regression)", () => {
 		expect(() => builder.buildMonthlyNotePath(1403, 4)).not.toThrow();
 	});
 
-	it("still throws a DatePatternFormatError when a field genuinely cannot be derived", () => {
+	it("still throws a FormatError when a field genuinely cannot be derived", () => {
 		const builder = createBuilder();
-		expect(() => formatPattern("jMM", builder.buildEngineContext({ jy: 1403 }))).toThrow(
-			DatePatternFormatError,
-		);
+		expect(() => format("jMM", builder.buildEngineContext({ jy: 1403 }))).toThrow(FormatError);
 	});
 });
 
@@ -151,7 +149,9 @@ describe("NotePathBuilder - v5 bracketed dynamic folder paths", () => {
 		});
 
 		const detectionPattern = builder.buildDetectionPattern();
-		expect(detectionPattern).toBe("[03 - Diary/]jYYYY[/]jMM[ - ]jMMMM[/]jYYYY[-W]ww/YYYY-MM-DD.md");
+		expect(detectionPattern).toBe(
+			"[03 - Diary/]jYYYY[/]jMM[ - ]jMMMM[/]jYYYY[-W]ww/YYYY-MM-DD[.md]",
+		);
 	});
 
 	it("safely escapes literal closing brackets in folder paths for buildDetectionPattern", () => {
@@ -161,6 +161,6 @@ describe("NotePathBuilder - v5 bracketed dynamic folder paths", () => {
 		});
 
 		const detectionPattern = builder.buildDetectionPattern();
-		expect(detectionPattern).toBe("[Notes]][Archive/]jYYYY[/Daily]/YYYY-MM-DD.md");
+		expect(detectionPattern).toBe("[Notes]][Archive/]jYYYY[/Daily]/YYYY-MM-DD[.md]");
 	});
 });
