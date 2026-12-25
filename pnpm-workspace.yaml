@@ -5,3 +5,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - persian-holidays@2.1.0
   - iran-estehlal@1.0.1
+  - persian-date-engine@1.0.1
