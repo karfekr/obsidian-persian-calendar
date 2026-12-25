@@ -410,8 +410,6 @@ const settings = pcApi.getNoteSettings(); // Note naming settings, profiles, and
 
 </div>
 
-`getNoteSettings()` returns `undefined` if plugin settings are not available yet. Otherwise, it returns an object with:
-
 - `dailyNoteFormat`: Daily note filename format (for example, `"YYYY-MM-DD"`).
 - `weekCalculation`: Week calculation mode (for example, `"jalali-first-week-start"`).
 - `monthlyNoteNaming` / `yearlyNoteNaming`: `"jalali"` or `"gregorian"`.

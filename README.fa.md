@@ -416,8 +416,6 @@ const settings = pcApi.getNoteSettings(); // تنظیمات نام‌گذاری�
 
 </div>
 
-اگر تنظیمات افزونه در دسترس نباشد، <code dir="ltr">getNoteSettings()</code> مقدار <code dir="ltr">undefined</code> برمی‌گرداند. در غیر این صورت، شیئی با فیلدهای زیر برمی‌گرداند:
-
 - <code dir="ltr">dailyNoteFormat</code>: قالب نام فایل روزنوشت (برای نمونه <code dir="ltr">"YYYY-MM-DD"</code>).
 - <code dir="ltr">weekCalculation</code>: روش شمارش هفته (برای نمونه <code dir="ltr">"jalali-first-week-start"</code>).
 - <code dir="ltr">monthlyNoteNaming</code> و <code dir="ltr">yearlyNoteNaming</code>: برابر <code dir="ltr">"jalali"</code> یا <code dir="ltr">"gregorian"</code>.
