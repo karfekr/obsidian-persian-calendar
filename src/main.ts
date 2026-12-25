@@ -85,6 +85,7 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.apiService = new ApiService(
 			() => this.setting,
 			() => this.getAllCustomEvents(),
+			() => this.activeProfileId,
 		);
 
 		// Initialize note service
