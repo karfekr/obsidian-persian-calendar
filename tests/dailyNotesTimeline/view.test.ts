@@ -30,12 +30,35 @@ vi.mock("obsidian", async (importOriginal) => {
 		checked = false;
 		dir = "";
 		textContent = "";
+		scrollTop = 0;
+		scrollHeight = 0;
+		clientHeight = 0;
+		cssProps: Record<string, string> = {};
+		getBoundingClientRect?: () => {
+			top: number;
+			bottom: number;
+			height: number;
+			left: number;
+			right: number;
+			width: number;
+		};
 		constructor(readonly tag = "div") {}
 		get childElementCount() {
 			return this.children.length;
 		}
 		addClass(...classes: string[]) {
 			for (const cls of classes) this.classes.add(cls);
+		}
+		removeClass(...classes: string[]) {
+			for (const cls of classes) this.classes.delete(cls);
+		}
+		toggleClass(cls: string, force?: boolean) {
+			const next = force ?? !this.classes.has(cls);
+			if (next) this.classes.add(cls);
+			else this.classes.delete(cls);
+		}
+		setCssProps(props: Record<string, string>) {
+			Object.assign(this.cssProps, props);
 		}
 		setAttribute(key: string, value: string) {
 			this.attributes[key] = value;
@@ -159,6 +182,18 @@ type TestNode = {
 	dir: string;
 	disabled: boolean;
 	checked: boolean;
+	scrollTop: number;
+	scrollHeight: number;
+	clientHeight: number;
+	cssProps: Record<string, string>;
+	getBoundingClientRect?: () => {
+		top: number;
+		bottom: number;
+		height: number;
+		left: number;
+		right: number;
+		width: number;
+	};
 };
 
 function deferred<T>() {
@@ -179,7 +214,7 @@ function makeNote(day: number, source: string, cache: CachedMetadata | null = {}
 }
 
 const instances: DailyNotesTimeline[] = [];
-function harness(notes: Note[], discover = false) {
+function harness(notes: Note[], discover = false, options?: { previewMaxHeight?: number }) {
 	const setting = structuredClone(DEFAULT_SETTING);
 	if (discover) {
 		Object.assign(setting, {
@@ -233,7 +268,12 @@ function harness(notes: Note[], discover = false) {
 			return [service];
 		},
 	};
-	const plugin = { app, setting, activeProfileId: "default" } as unknown as PersianCalendarPlugin;
+	const plugin = {
+		app,
+		setting,
+		activeProfileId: "default",
+		toggleTimelineSortOrder,
+	} as unknown as PersianCalendarPlugin;
 	if (discover) {
 		plugin.noteService = new NoteService(plugin.app, plugin);
 		plugin.periodicLinks = new PeriodicNoteLinker(plugin);
@@ -242,6 +282,7 @@ function harness(notes: Note[], discover = false) {
 		{} as WorkspaceLeaf,
 		discover ? plugin.noteService : (service as unknown as NoteService),
 		setting,
+		options,
 	);
 	view.app = app as unknown as App;
 	instances.push(view);
@@ -784,5 +825,286 @@ describe("Timeline filter modal", () => {
 			},
 		});
 		expect(preferences).toEqual(DEFAULT_SETTING.timeline);
+	});
+});
+
+describe("Timeline collapsible note previews", () => {
+	function mockRenderHeights(heights: Record<string, number>) {
+		render.mockImplementation(async (_app: unknown, markdown: string, body: unknown) => {
+			const el = body as TestNode;
+			const height =
+				Object.entries(heights).find(([needle]) => markdown.includes(needle))?.[1] ?? 100;
+			el.scrollHeight = height;
+		});
+	}
+
+	function cardToggle(card: TestNode) {
+		return card.querySelector(".persian-calendar-timeline__preview-toggle");
+	}
+
+	function toggleLabel(card: TestNode) {
+		return cardToggle(card)?.querySelector(".persian-calendar-timeline__preview-toggle-label")
+			?.textContent;
+	}
+
+	it("truncates overflowing previews across all periodic note types while leaving short notes unclipped", async () => {
+		const infos: TPeriodicNoteInfo[] = [
+			{ type: "daily", jy: 1405, jm: 1, jd: 5 },
+			{ type: "weekly", weekYear: 1405, weekNumber: 1, anchor: { jy: 1405, jm: 1, jd: 4 } },
+			{ type: "monthly", jy: 1405, jm: 1 },
+			{ type: "seasonal", jy: 1405, seasonNumber: 1 },
+			{ type: "yearly", jy: 1405 },
+		];
+		const notes = infos.map((info, index) => ({
+			...makeNote(index + 1, info.type === "weekly" ? "short-weekly" : `long-${info.type}`),
+			info,
+		}));
+		mockRenderHeights({
+			"long-daily": 420,
+			"short-weekly": 120,
+			"long-monthly": 360,
+			"long-seasonal": 500,
+			"long-yearly": 310,
+		});
+		const { view, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("5 notes shown"));
+
+		expect(cards()).toHaveLength(5);
+		// Notes are sorted newest-first: daily (5) -> weekly (4) -> monthly (3) -> seasonal (2) -> yearly (1)
+		const [dailyCard, weeklyCard, monthlyCard, seasonalCard, yearlyCard] = cards();
+		for (const overflowingCard of [dailyCard, monthlyCard, seasonalCard, yearlyCard]) {
+			const toggle = cardToggle(overflowingCard);
+			const wrap = overflowingCard.querySelector(".persian-calendar-timeline__preview-wrap");
+			expect(overflowingCard.classes.has("persian-calendar-timeline__note--truncated")).toBe(true);
+			expect(overflowingCard.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+			expect(toggle?.hidden).toBe(false);
+			expect(toggle?.attributes["aria-expanded"]).toBe("false");
+			expect(toggle?.attributes["aria-controls"]).toBe(wrap?.attributes.id);
+			expect(toggleLabel(overflowingCard)).toBe("Show more");
+		}
+		expect(weeklyCard.classes.has("persian-calendar-timeline__note--truncated")).toBe(false);
+		expect(weeklyCard.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cardToggle(weeklyCard)?.hidden).toBe(true);
+	});
+
+	it("expands and collapses notes independently without re-rendering and supports localized labels", async () => {
+		const notes = [makeNote(1, "long-one"), makeNote(2, "long-two"), makeNote(3, "short-three")];
+		mockRenderHeights({ "long-one": 400, "long-two": 350, "short-three": 140 });
+		const { view, cards, status, cachedRead } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("3 notes shown"));
+
+		render.mockClear();
+		cachedRead.mockClear();
+
+		const [card3, card2, card1] = cards();
+		expect(cardToggle(card3)?.hidden).toBe(true);
+
+		cardToggle(card2)?.click();
+		expect(card2.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(card2.classes.has("persian-calendar-timeline__note--truncated")).toBe(true);
+		expect(cardToggle(card2)?.attributes["aria-expanded"]).toBe("true");
+		expect(toggleLabel(card2)).toBe("Show less");
+		expect(card1.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+
+		cardToggle(card1)?.click();
+		expect(card1.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(card2.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(render).not.toHaveBeenCalled();
+		expect(cachedRead).not.toHaveBeenCalled();
+
+		setLocal("fa");
+		view.refreshPreferences();
+		expect(toggleLabel(card1)).toBe("نمایش کمتر");
+		expect(toggleLabel(card2)).toBe("نمایش کمتر");
+
+		cardToggle(card2)?.click();
+		expect(card2.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cardToggle(card2)?.attributes["aria-expanded"]).toBe("false");
+		expect(toggleLabel(card2)).toBe("نمایش کامل");
+		expect(card1.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+	});
+
+	it("respects a configurable internal maximum height and isolates expansion state per timeline host", async () => {
+		const notes = [makeNote(1, "medium-note")];
+		mockRenderHeights({ "medium-note": 180 });
+		const hostDefault = harness(notes);
+		const hostCompact = harness(notes, false, { previewMaxHeight: 120 });
+
+		await hostDefault.view.onOpen();
+		await hostCompact.view.onOpen();
+		await vi.waitFor(() => expect(hostDefault.status()).toBe("1 note shown"));
+		await vi.waitFor(() => expect(hostCompact.status()).toBe("1 note shown"));
+
+		expect(hostCompact.root.cssProps["--persian-calendar-timeline-preview-max-height"]).toBe(
+			"120px",
+		);
+		expect(cardToggle(hostDefault.cards()[0])?.hidden).toBe(true);
+		expect(cardToggle(hostCompact.cards()[0])?.hidden).toBe(false);
+
+		// Two hosts with the same compact max height keep independent expansion state.
+		const hostCompactTwo = harness(notes, false, { previewMaxHeight: 120 });
+		await hostCompactTwo.view.onOpen();
+		await vi.waitFor(() => expect(hostCompactTwo.status()).toBe("1 note shown"));
+
+		cardToggle(hostCompact.cards()[0])?.click();
+		expect(hostCompact.cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(
+			true,
+		);
+		expect(hostCompactTwo.cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(
+			false,
+		);
+	});
+
+	it("preserves expansion across sort and search while clearing on profile switch", async () => {
+		const personal = makeNote(1, "shared long-one");
+		const personalTwo = makeNote(2, "shared long-two");
+		const work = makeNote(3, "shared long-work");
+		personal.file.path = "D/1405-01-01.md";
+		personal.file.basename = "1405-01-01";
+		personalTwo.file.path = "D/1405-01-02.md";
+		personalTwo.file.basename = "1405-01-02";
+		work.file.path = "Work/D/1405-01-03.md";
+		work.file.basename = "1405-01-03";
+		mockRenderHeights({ "long-one": 420, "long-two": 420, "long-work": 420 });
+
+		const { view, root, cards, status, plugin } = harness([personal, personalTwo, work], true);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+
+		cardToggle(cards()[0])?.click();
+		expect(cards()[0].querySelector(".persian-calendar-timeline__note-filename")?.textContent).toBe(
+			"1405-01-02",
+		);
+		expect(cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+
+		// Toggling sort preserves the expanded note in its new position.
+		root.querySelector(".persian-calendar-timeline__sort")?.click();
+		await vi.waitFor(() =>
+			expect(
+				cards()[0].querySelector(".persian-calendar-timeline__note-filename")?.textContent,
+			).toBe("1405-01-01"),
+		);
+		expect(cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cards()[1].classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+
+		// Search matches content inside truncated notes and keeps expansion working.
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
+		root.querySelector("input")?.enter("long-one");
+		await vi.waitFor(() => expect(status()).toBe("1 matching note"));
+		expect(cardToggle(cards()[0])?.hidden).toBe(false);
+		cardToggle(cards()[0])?.click();
+		expect(cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+
+		// Switching profiles resets expanded state.
+		root.querySelector(".persian-calendar-timeline__search-button")?.click();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		plugin.activeProfileId = "work";
+		view.refresh();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+		expect(cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		plugin.activeProfileId = "default";
+		view.refresh();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+		expect(cards()[0].classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cards()[1].classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+	});
+
+	it("preserves scroll position naturally when expanding and collapsing long notes", async () => {
+		const notes = [makeNote(1, "long-one")];
+		mockRenderHeights({ "long-one": 900 });
+		const { view, root, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+
+		const card = cards()[0];
+		const toggle = cardToggle(card)!;
+		const docTop = { entry: 150, expandedHeight: 900, collapsedHeight: 280 };
+		const rectFor = (top: number, height: number) => ({
+			top,
+			bottom: top + height,
+			height,
+			left: 0,
+			right: 300,
+			width: 300,
+		});
+		root.getBoundingClientRect = () => rectFor(100, 600);
+		card.getBoundingClientRect = () => {
+			const expanded = card.classes.has("persian-calendar-timeline__note--expanded");
+			return rectFor(
+				100 + docTop.entry - root.scrollTop,
+				expanded ? docTop.expandedHeight : docTop.collapsedHeight,
+			);
+		};
+		toggle.getBoundingClientRect = () => {
+			const expanded = card.classes.has("persian-calendar-timeline__note--expanded");
+			const cardHeight = expanded ? docTop.expandedHeight : docTop.collapsedHeight;
+			return rectFor(100 + docTop.entry + cardHeight - 32 - root.scrollTop, 32);
+		};
+
+		// Expanding keeps scrollTop anchored at the note top.
+		root.scrollTop = 100;
+		toggle.click();
+		expect(root.scrollTop).toBe(100);
+
+		// User scrolls deep inside the expanded note so the note top is above the viewport.
+		// Collapsing keeps the toggle button anchored near the viewport position instead of jumping past the note.
+		root.scrollTop = 650;
+		toggle.click();
+		// Button doc Y moved from (150 + 900 - 32 = 1018) to (150 + 280 - 32 = 398), delta = -620 -> scrollTop = 30
+		expect(root.scrollTop).toBe(30);
+	});
+
+	it("updates overflow state via ResizeObserver when layout size changes and disconnects on close", async () => {
+		const observed = new Map<unknown, ResizeObserverCallback>();
+		const disconnect = vi.fn();
+		class MockResizeObserver {
+			constructor(readonly cb: ResizeObserverCallback) {}
+			observe(target: Element) {
+				observed.set(target, this.cb);
+			}
+			unobserve() {}
+			disconnect() {
+				disconnect();
+			}
+		}
+		vi.stubGlobal("ResizeObserver", MockResizeObserver);
+
+		const notes = [makeNote(1, "dynamic-note")];
+		mockRenderHeights({ "dynamic-note": 120 });
+		const { view, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+
+		const card = cards()[0];
+		const body = card.querySelector(".persian-calendar-timeline__preview")!;
+		expect(cardToggle(card)?.hidden).toBe(true);
+
+		// Simulate an async image load / sidebar narrowing increasing content height past max height.
+		body.scrollHeight = 420;
+		const cb = observed.get(body);
+		expect(cb).toBeDefined();
+		cb?.(
+			[{ target: body as unknown as globalThis.Element } as ResizeObserverEntry],
+			{} as ResizeObserver,
+		);
+		expect(card.classes.has("persian-calendar-timeline__note--truncated")).toBe(true);
+		expect(cardToggle(card)?.hidden).toBe(false);
+
+		// Expanding and then widening the sidebar so the note fits hides the toggle again.
+		cardToggle(card)?.click();
+		expect(card.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		body.scrollHeight = 160;
+		cb?.(
+			[{ target: body as unknown as globalThis.Element } as ResizeObserverEntry],
+			{} as ResizeObserver,
+		);
+		expect(card.classes.has("persian-calendar-timeline__note--truncated")).toBe(false);
+		expect(card.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cardToggle(card)?.hidden).toBe(true);
+
+		await view.onClose();
+		expect(disconnect).toHaveBeenCalled();
 	});
 });
