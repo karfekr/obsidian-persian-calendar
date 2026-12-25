@@ -34,4 +34,4 @@ The search scans candidates for exact totals. Missing metadata can mean pending.
 
 [ApiService](../src/services/ApiService/index.ts) freezes `plugin.api` and reads settings through callbacks. Incoming native dates denote instants interpreted in Tehran. Returned dates use UTC noon. `dateToEvents` requests all built-in categories independently of sidebar filters and respects custom-event visibility.
 
-Call `plugin.api.getNoteSettings()` for a fresh snapshot of naming rules, `profiles` and the device's `activeProfile`. Each profile has an ID, name and `notes` with output and template paths for all five periods. Weekly `YYYY-[W]WW` denotes the week year and padded week according to `weekCalculation`. Use `getActiveProfile()` for just the selection. Feature-detect these methods on older releases.
+Call `plugin.api.getNoteSettings()` for a fresh snapshot of naming rules, `profiles` and the device's `activeProfile`. Each profile has an ID, name and `notes` with output and template paths for all five periods. Weekly `YYYY-[W]WW` denotes the week year and padded week according to `weekCalculation`.

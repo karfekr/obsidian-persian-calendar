@@ -57,7 +57,6 @@ export default class ApiService {
 	build() {
 		return Object.freeze({
 			getNoteSettings: () => this.noteSettings(),
-			getActiveProfile: () => this.noteSettings()?.activeProfile,
 			toEnNumber,
 			toFaNumber,
 			dateToGregorian: (date: Date) => dateToGregorian(calendarDateFromDate(date)),

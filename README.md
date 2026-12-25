@@ -406,7 +406,6 @@ pcApi.dateToEvents(new Date(), { base: "umalqura" }); // With Umm al-Qura basis
 
 // Note settings and profiles
 const settings = pcApi.getNoteSettings(); // Note naming settings, profiles, and activeProfile
-const activeProfile = pcApi.getActiveProfile(); // Active { id, name, notes } profile
 ```
 
 </div>
@@ -420,8 +419,6 @@ const activeProfile = pcApi.getActiveProfile(); // Active { id, name, notes } pr
 - `monthlyNoteFormat`: `"YYYY-MM"` when `monthlyNoteNaming` is `"gregorian"`, otherwise `"jYYYY-jMM"`.
 - `profiles`: Array of `{ id, name, notes }` objects, where `notes` holds the folder paths (`dailyNotesPath`, `weeklyNotesPath`, `monthlyNotesPath`, `seasonalNotesPath`, `yearlyNotesPath`) and template paths (`dailyTemplatePath`, `weeklyTemplatePath`, `monthlyTemplatePath`, `seasonalTemplatePath`, `yearlyTemplatePath`).
 - `activeProfile`: The active profile matching the current selection, falling back to the first profile.
-
-`getActiveProfile()` returns `getNoteSettings()?.activeProfile`.
 
 ## <a name="collaboration"></a><a name="collaboration-and-project-participation"></a> Contributing
 

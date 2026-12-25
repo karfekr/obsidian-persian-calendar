@@ -101,7 +101,5 @@ it("returns detached periodic settings and follows the device selection", () => 
 	expect(snapshot.activeProfile.notes).toEqual(notes);
 	expect(snapshot.profiles).toHaveLength(2);
 	snapshot.activeProfile.notes.dailyNotesPath = "changed";
-	expect(api.getActiveProfile()?.notes.dailyNotesPath).toBe("Work");
 	selected = "default";
-	expect(api.getActiveProfile()?.notes).toEqual(noteStorage(setting));
 });

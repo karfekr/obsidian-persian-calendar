@@ -412,7 +412,6 @@ pcApi.dateToEvents(new Date(), { base: "umalqura" }); // با مبنای ام‌
 
 // تنظیمات یادداشت‌ها و پروفایل‌ها
 const settings = pcApi.getNoteSettings(); // تنظیمات نام‌گذاری، پروفایل‌ها و پروفایل فعال
-const activeProfile = pcApi.getActiveProfile(); // پروفایل فعال به‌شکل { id, name, notes }
 ```
 
 </div>
@@ -426,8 +425,6 @@ const activeProfile = pcApi.getActiveProfile(); // پروفایل فعال به�
 - <code dir="ltr">monthlyNoteFormat</code>: وقتی <code dir="ltr">monthlyNoteNaming</code> برابر <code dir="ltr">"gregorian"</code> باشد، <code dir="ltr">"YYYY-MM"</code> و در غیر این صورت <code dir="ltr">"jYYYY-jMM"</code>.
 - <code dir="ltr">profiles</code>: آرایه‌ای از شیءهای <code dir="ltr">{ id, name, notes }</code> که در آن <code dir="ltr">notes</code> شامل مسیر پوشه‌ها (<code dir="ltr">dailyNotesPath</code>، <code dir="ltr">weeklyNotesPath</code>، <code dir="ltr">monthlyNotesPath</code>، <code dir="ltr">seasonalNotesPath</code>، <code dir="ltr">yearlyNotesPath</code>) و مسیر قالب‌ها (<code dir="ltr">dailyTemplatePath</code>، <code dir="ltr">weeklyTemplatePath</code>، <code dir="ltr">monthlyTemplatePath</code>، <code dir="ltr">seasonalTemplatePath</code>، <code dir="ltr">yearlyTemplatePath</code>) است.
 - <code dir="ltr">activeProfile</code>: پروفایل مطابق با انتخاب فعال (یا اولین پروفایل به‌عنوان جایگزین).
-
-متد <code dir="ltr">getActiveProfile()</code> مقدار <code dir="ltr">getNoteSettings()?.activeProfile</code> را برمی‌گرداند.
 
 ## <a name="collaboration"></a><a name="همراهی-و-مشارکت-در-پروژه"></a> مشارکت
 
