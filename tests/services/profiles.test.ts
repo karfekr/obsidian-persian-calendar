@@ -545,6 +545,11 @@ it("marks the settings container for stable scrollbar gutter and centers tabs in
 	);
 	expect(css).toMatch(/\.persian-calendar-settings[\s\S]*?scrollbar-gutter:\s*stable/);
 	expect(css).toMatch(/\.persian-calendar-settings-tabs\s*\{[^}]*justify-content:\s*center/);
+	expect(css).toMatch(/\.persian-calendar-banner\s*\{[^}]*overflow:\s*hidden/);
+	expect(css).toMatch(
+		/\.persian-calendar-banner::after\s*\{[^}]*persian-calendar-banner-shimmer\s+4s\s+ease-in-out\s+infinite/,
+	);
+	expect(css).toMatch(/@keyframes\s+persian-calendar-banner-shimmer\s*\{/);
 });
 
 function makeFolder(folderPath: string, root = false): TFolder {
