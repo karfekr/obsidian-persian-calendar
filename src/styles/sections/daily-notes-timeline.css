@@ -1,3 +1,9 @@
+@property --persian-calendar-timeline-preview-mask-alpha {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 0;
+}
+
 .persian-calendar-timeline {
 	--persian-calendar-timeline-preview-max-height: 15rem;
 	inline-size: 100%;
@@ -167,19 +173,45 @@
 }
 
 .persian-calendar-timeline__preview-wrap {
+	--persian-calendar-timeline-preview-mask-alpha: 0;
 	max-block-size: var(--persian-calendar-timeline-preview-max-height, 15rem);
 	overflow: hidden;
+	transition:
+		max-block-size 280ms cubic-bezier(0.22, 1, 0.36, 1),
+		--persian-calendar-timeline-preview-mask-alpha 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .persian-calendar-timeline__note--expanded > .persian-calendar-timeline__preview-wrap {
+	--persian-calendar-timeline-preview-mask-alpha: 1;
+}
+
+.persian-calendar-timeline__note--expanded:not(.persian-calendar-timeline__note--animating)
+	> .persian-calendar-timeline__preview-wrap {
 	max-block-size: none;
 	overflow: visible;
 }
 
-.persian-calendar-timeline__note--truncated:not(.persian-calendar-timeline__note--expanded)
+.persian-calendar-timeline__note--animating > .persian-calendar-timeline__preview-wrap {
+	max-block-size: var(--persian-calendar-timeline-preview-animate-height);
+	overflow: hidden;
+	overflow-anchor: none;
+}
+
+.persian-calendar-timeline__note--truncated:is(
+		:not(.persian-calendar-timeline__note--expanded),
+		.persian-calendar-timeline__note--animating
+	)
 	> .persian-calendar-timeline__preview-wrap {
-	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
-	mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent 100%);
+	-webkit-mask-image: linear-gradient(
+		to bottom,
+		#000 calc(100% - 3rem),
+		rgb(0 0 0 / var(--persian-calendar-timeline-preview-mask-alpha)) 100%
+	);
+	mask-image: linear-gradient(
+		to bottom,
+		#000 calc(100% - 3rem),
+		rgb(0 0 0 / var(--persian-calendar-timeline-preview-mask-alpha)) 100%
+	);
 }
 
 .persian-calendar-timeline__preview {
@@ -482,4 +514,11 @@
 .persian-calendar-timeline button:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.persian-calendar-timeline__preview-wrap,
+	.persian-calendar-timeline-modal__kind {
+		transition: none;
+	}
 }

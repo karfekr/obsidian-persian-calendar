@@ -21,9 +21,9 @@ vi.mock("obsidian", async (importOriginal) => {
 	class Element {
 		children: Element[] = [];
 		attributes: Record<string, string> = {};
-		listeners: Record<string, Array<() => void>> = {};
+		listeners: Record<string, Array<(event?: unknown) => void>> = {};
 		classes = new Set<string>();
-		ownerDocument = { activeElement: null };
+		ownerDocument: { activeElement: null; documentElement: Element; defaultView?: unknown };
 		value = "";
 		hidden = false;
 		disabled = false;
@@ -42,7 +42,10 @@ vi.mock("obsidian", async (importOriginal) => {
 			right: number;
 			width: number;
 		};
-		constructor(readonly tag = "div") {}
+		getClientRects?: () => Array<{ top: number; height: number }>;
+		constructor(readonly tag = "div") {
+			this.ownerDocument = { activeElement: null, documentElement: this };
+		}
 		get childElementCount() {
 			return this.children.length;
 		}
@@ -97,8 +100,18 @@ vi.mock("obsidian", async (importOriginal) => {
 		createSpan(opts?: Parameters<Element["createEl"]>[1]) {
 			return this.createEl("span", opts);
 		}
-		addEventListener(name: string, fn: () => void) {
+		addEventListener(name: string, fn: (event?: unknown) => void) {
 			(this.listeners[name] ??= []).push(fn);
+		}
+		removeEventListener(name: string, fn: (event?: unknown) => void) {
+			const list = this.listeners[name];
+			if (!list) return;
+			this.listeners[name] = list.filter((item) => item !== fn);
+		}
+		dispatchEvent(event: { type: string; target?: unknown; propertyName?: string }) {
+			for (const fn of [...(this.listeners[event.type] ?? [])]) {
+				fn({ target: this, ...event });
+			}
 		}
 		click() {
 			if (this.disabled) return;
@@ -194,6 +207,8 @@ type TestNode = {
 		right: number;
 		width: number;
 	};
+	getClientRects?: () => Array<{ top: number; height: number }>;
+	dispatchEvent: (event: { type: string; target?: unknown; propertyName?: string }) => void;
 };
 
 function deferred<T>() {
@@ -1106,5 +1121,213 @@ describe("Timeline collapsible note previews", () => {
 
 		await view.onClose();
 		expect(disconnect).toHaveBeenCalled();
+	});
+
+	it("animates dynamic heights independently on expand/collapse and cleans up on transitionend or fallback timeout", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("getComputedStyle", (el: TestNode) => ({
+			maxBlockSize: el.cssProps["--persian-calendar-timeline-preview-animate-height"] || "240px",
+			fontSize: "16px",
+			getPropertyValue: (prop: string) =>
+				prop === "--persian-calendar-timeline-preview-max-height" ? "240px" : "",
+		}));
+
+		const notes = [makeNote(1, "tall-one"), makeNote(2, "medium-two")];
+		mockRenderHeights({ "tall-one": 1120, "medium-two": 460 });
+		const { view, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("2 notes shown"));
+
+		const [cardTwo, cardOne] = cards();
+		const rectFor = (height: number) => ({
+			top: 0,
+			bottom: height,
+			height,
+			left: 0,
+			right: 300,
+			width: 300,
+		});
+		const wrapTwo = cardTwo.querySelector(".persian-calendar-timeline__preview-wrap")!;
+		const bodyTwo = cardTwo.querySelector(".persian-calendar-timeline__preview")!;
+		const wrapOne = cardOne.querySelector(".persian-calendar-timeline__preview-wrap")!;
+		const bodyOne = cardOne.querySelector(".persian-calendar-timeline__preview")!;
+
+		let currentHeightTwo = 240;
+		let currentHeightOne = 240;
+		wrapTwo.getBoundingClientRect = () => rectFor(currentHeightTwo);
+		bodyTwo.getBoundingClientRect = () => rectFor(460);
+		wrapOne.getBoundingClientRect = () => rectFor(currentHeightOne);
+		bodyOne.getBoundingClientRect = () => rectFor(1120);
+
+		// Expand first note -> animates from 240px to its dynamic height 460px.
+		cardToggle(cardTwo)?.click();
+		expect(cardTwo.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(cardTwo.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+		expect(wrapTwo.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBe("460px");
+
+		// Expand second note independently while first is still animating.
+		cardToggle(cardOne)?.click();
+		expect(cardOne.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(cardOne.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+		expect(wrapOne.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBe("1120px");
+
+		// Unrelated child transitionend does not prematurely finish animation.
+		bodyTwo.dispatchEvent({
+			type: "transitionend",
+			target: bodyTwo,
+			propertyName: "max-block-size",
+		});
+		expect(cardTwo.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+
+		// Mask alpha transitionend does not prematurely finish height animation.
+		wrapTwo.dispatchEvent({
+			type: "transitionend",
+			target: wrapTwo,
+			propertyName: "--persian-calendar-timeline-preview-mask-alpha",
+		});
+		expect(cardTwo.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+
+		// Completing max-block-size transition cleans up animating state on note 2 only.
+		currentHeightTwo = 460;
+		wrapTwo.dispatchEvent({
+			type: "transitionend",
+			target: wrapTwo,
+			propertyName: "max-block-size",
+		});
+		expect(cardTwo.classes.has("persian-calendar-timeline__note--animating")).toBe(false);
+		expect(wrapTwo.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBe("");
+		expect(cardOne.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+
+		// Interrupting note 1 mid-expand reverses smoothly from its current rendered height (780px -> 240px).
+		currentHeightOne = 780;
+		cardToggle(cardOne)?.click();
+		expect(cardOne.classes.has("persian-calendar-timeline__note--expanded")).toBe(false);
+		expect(cardOne.classes.has("persian-calendar-timeline__note--animating")).toBe(true);
+		expect(wrapOne.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBe("240px");
+
+		// Fallback timer cleans up if transitionend never fires.
+		currentHeightOne = 240;
+		vi.advanceTimersByTime(400);
+		expect(cardOne.classes.has("persian-calendar-timeline__note--animating")).toBe(false);
+		expect(wrapOne.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBe("");
+	});
+
+	it("tracks scroll anchor smoothly across collapse animation frames and stops if user scrolls", async () => {
+		vi.stubGlobal("getComputedStyle", () => ({
+			maxBlockSize: "240px",
+			fontSize: "16px",
+			getPropertyValue: () => "240px",
+		}));
+		const rafQueue = new Map<number, FrameRequestCallback>();
+		let rafId = 0;
+		vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+			const id = ++rafId;
+			rafQueue.set(id, cb);
+			return id;
+		});
+		vi.stubGlobal("cancelAnimationFrame", (id: number) => {
+			rafQueue.delete(id);
+		});
+
+		const notes = [makeNote(1, "long-scroll")];
+		mockRenderHeights({ "long-scroll": 900 });
+		const { view, root, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+
+		const card = cards()[0];
+		const wrap = card.querySelector(".persian-calendar-timeline__preview-wrap")!;
+		const body = card.querySelector(".persian-calendar-timeline__preview")!;
+		const toggle = cardToggle(card)!;
+
+		let wrapHeight = 240;
+		const rectFor = (top: number, height: number) => ({
+			top,
+			bottom: top + height,
+			height,
+			left: 0,
+			right: 300,
+			width: 300,
+		});
+		root.clientHeight = 600;
+		root.scrollHeight = 1400;
+		root.getBoundingClientRect = () => rectFor(100, 600);
+		card.getBoundingClientRect = () => rectFor(100 + 150 - root.scrollTop, wrapHeight + 40);
+		wrap.getBoundingClientRect = () => rectFor(100 + 150 + 24 - root.scrollTop, wrapHeight);
+		body.getBoundingClientRect = () => rectFor(0, 900);
+		toggle.getBoundingClientRect = () => rectFor(100 + 150 + wrapHeight + 8 - root.scrollTop, 32);
+
+		// Expand immediately finishes via transitionend.
+		cardToggle(card)?.click();
+		wrapHeight = 900;
+		wrap.dispatchEvent({ type: "transitionend", target: wrap, propertyName: "max-block-size" });
+		expect(rafQueue.size).toBe(0);
+
+		// User scrolls deep inside expanded note so header is above viewport.
+		root.scrollTop = 650;
+		cardToggle(card)?.click();
+		expect(rafQueue.size).toBe(1);
+
+		// Frame 1: wrap shrinks from 900 -> 570 (-330px); scrollTop follows smoothly without jump.
+		wrapHeight = 570;
+		const frame1 = [...rafQueue.values()][0];
+		rafQueue.clear();
+		frame1(16);
+		expect(root.scrollTop).toBe(320);
+		expect(rafQueue.size).toBe(1);
+
+		// Frame 2: wrap shrinks from 570 -> 240 (-330px); scrollTop follows to 0 (clamped at 0).
+		wrapHeight = 240;
+		const frame2 = [...rafQueue.values()][0];
+		rafQueue.clear();
+		frame2(32);
+		expect(root.scrollTop).toBe(0);
+
+		wrap.dispatchEvent({ type: "transitionend", target: wrap, propertyName: "max-block-size" });
+		expect(rafQueue.size).toBe(0);
+
+		// If the user manually scrolls mid-animation, rAF anchor tracking stops immediately.
+		wrapHeight = 240;
+		cardToggle(card)?.click();
+		expect(rafQueue.size).toBe(1);
+		root.scrollTop = 120;
+		const userScrollFrame = [...rafQueue.values()][0];
+		rafQueue.clear();
+		userScrollFrame(16);
+		expect(root.scrollTop).toBe(120);
+		expect(rafQueue.size).toBe(0);
+	});
+
+	it("respects prefers-reduced-motion by skipping height transitions", async () => {
+		vi.stubGlobal("getComputedStyle", () => ({
+			maxBlockSize: "240px",
+			fontSize: "16px",
+			getPropertyValue: () => "240px",
+		}));
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === "(prefers-reduced-motion: reduce)",
+		}));
+
+		const notes = [makeNote(1, "reduced-motion-note")];
+		mockRenderHeights({ "reduced-motion-note": 600 });
+		const { view, cards, status } = harness(notes);
+		await view.onOpen();
+		await vi.waitFor(() => expect(status()).toBe("1 note shown"));
+
+		const card = cards()[0];
+		const wrap = card.querySelector(".persian-calendar-timeline__preview-wrap")!;
+		wrap.getBoundingClientRect = () => ({
+			top: 0,
+			bottom: 240,
+			height: 240,
+			left: 0,
+			right: 300,
+			width: 300,
+		});
+
+		cardToggle(card)?.click();
+		expect(card.classes.has("persian-calendar-timeline__note--expanded")).toBe(true);
+		expect(card.classes.has("persian-calendar-timeline__note--animating")).toBe(false);
+		expect(wrap.cssProps["--persian-calendar-timeline-preview-animate-height"]).toBeUndefined();
 	});
 });

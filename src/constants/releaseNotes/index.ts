@@ -3,7 +3,7 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
-		version: "6.1.6",
+		version: "6.2.0",
 		changes: {
 			fa: ["رفع باگ بهم ریختگی ساختار یادداشت‌ها در خط‌زمانی", "بهبود نمایش یادداشت‌ها در تایم‌لاین"],
 			en: ["Fixed a note layout issue in the Timeline", "Improved note previews in the Timeline"],
