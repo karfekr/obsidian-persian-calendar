@@ -115,11 +115,286 @@ function checkDaily(b: NotePathBuilder, format: string) {
 			(safe.has(p + "DD") || safe.has(p + "D")),
 	);
 }
+export function normalizeProfileName(name: string): string {
+	return name.trim().normalize("NFC").toLowerCase();
+}
+
+export type ProfileFieldKey = "profileName" | `${NoteKind}NotesPath` | `${NoteKind}TemplatePath`;
+
+export type ProfileValidationCode =
+	| "nameRequired"
+	| "nameDuplicate"
+	| "pathRequired"
+	| "pathInvalid"
+	| "pathOverlap"
+	| "pathConflict"
+	| "templateInvalid"
+	| "templateConflict"
+	| "dailyFormatInvalid"
+	| "invalid";
+
+export type ProfileValidationIssue = {
+	field?: ProfileFieldKey;
+	code: ProfileValidationCode;
+	message: string;
+	otherName?: string;
+	otherPath?: string;
+	path?: string;
+};
+
+const SAMPLE_KINDS: NoteKind[] = ["daily", "weekly", "weekly", "monthly", "seasonal", "yearly"];
+
+function formatOverlapMessage(otherName: string, otherPath: string): string {
+	// Isolate dynamic profile name (first-strong) and folder path (LTR) for plain-text error surfaces.
+	const isolatedName = `\u2068${otherName}\u2069`;
+	const isolatedPath = `\u2066${otherPath}\u2069`;
+	return t("profiles.pathOverlap")
+		.replace("{profile}", () => isolatedName)
+		.replace("{path}", () => isolatedPath);
+}
+
+function collectProfileIssues(
+	s: TSetting,
+	list: Profile[],
+	options: { targetId?: string; requirePaths?: boolean } = {},
+): ProfileValidationIssue[] {
+	const { targetId, requirePaths = false } = options;
+	const issues: ProfileValidationIssue[] = [];
+	const push = (issue: ProfileValidationIssue, ownerId?: string) => {
+		if (targetId === undefined || ownerId === undefined || ownerId === targetId) {
+			issues.push(issue);
+		}
+	};
+
+	const ids = new Set<string>();
+	const names = new Set<string>();
+	const reserved = new Map<string, { path: string; ownerId: string; field: ProfileFieldKey }[]>();
+	for (const profile of list) {
+		for (const k of kinds) {
+			const template = profile.notes?.[`${k}TemplatePath`];
+			if (typeof template === "string" && template) {
+				const key = folded(template);
+				const entries = reserved.get(key) ?? [];
+				entries.push({ path: template, ownerId: profile.id, field: `${k}TemplatePath` });
+				reserved.set(key, entries);
+			}
+		}
+	}
+
+	const dailyValid =
+		typeof s.dailyNoteFormat === "string" &&
+		[s.monthlyNoteNaming, s.yearlyNoteNaming].every((x) => x === "jalali" || x === "gregorian");
+	const folders: { id: string; name: string; parts: (string | null)[]; path: string }[] = [];
+
+	// When validating a specific draft, check existing profiles first so duplicate/overlap
+	// issues are attributed to the edited draft rather than an unrelated saved profile.
+	const ordered =
+		targetId !== undefined
+			? [...list.filter((p) => p.id !== targetId), ...list.filter((p) => p.id === targetId)]
+			: list;
+
+	let reportedDailyFormat = false;
+	for (const { id, name, notes } of ordered) {
+		const idInvalid = typeof id !== "string" || !id.trim() || ids.has(id);
+		if (idInvalid || !notes || typeof notes !== "object") {
+			push({ code: "invalid", message: t("profiles.invalid") }, id);
+			continue;
+		}
+		ids.add(id);
+
+		const nameValidType = typeof name === "string";
+		const trimmedName = nameValidType ? name.trim() : "";
+		if (!trimmedName) {
+			push({ field: "profileName", code: "nameRequired", message: t("profiles.nameRequired") }, id);
+		} else {
+			const normalized = normalizeProfileName(trimmedName);
+			if (names.has(normalized)) {
+				push(
+					{ field: "profileName", code: "nameDuplicate", message: t("profiles.nameDuplicate") },
+					id,
+				);
+			} else {
+				names.add(normalized);
+			}
+		}
+
+		if (
+			Object.values(noteStorage(notes)).some((v) => typeof v !== "string") ||
+			![s.monthlyNoteNaming, s.yearlyNoteNaming].every((x) => x === "jalali" || x === "gregorian")
+		) {
+			push({ code: "invalid", message: t("profiles.invalid") }, id);
+			continue;
+		}
+
+		const validFolderKinds = new Set<NoteKind>();
+		for (const kind of kinds) {
+			const path = notes[`${kind}NotesPath`];
+			const field: ProfileFieldKey = `${kind}NotesPath`;
+			const trimmedPath = path.trim();
+			if (requirePaths && !trimmedPath) {
+				push({ field, code: "pathRequired", message: t("profiles.pathRequired") }, id);
+				continue;
+			}
+			let parts: (string | null)[];
+			try {
+				parts = directory(path);
+			} catch {
+				push({ field, code: "pathInvalid", message: t("profiles.pathInvalid"), path }, id);
+				continue;
+			}
+			validFolderKinds.add(kind);
+			const other = folders.find(
+				(f) =>
+					f.id !== id &&
+					parts.length === f.parts.length &&
+					!parts.some((part, i) => part !== null && f.parts[i] !== null && part !== f.parts[i]),
+			);
+			if (other) {
+				push(
+					{
+						field,
+						code: "pathOverlap",
+						message: formatOverlapMessage(other.name, other.path),
+						otherName: other.name,
+						otherPath: other.path,
+						path,
+					},
+					id,
+				);
+			}
+			folders.push({ id, name: trimmedName, parts, path });
+
+			const template = notes[`${kind}TemplatePath`];
+			if (template && (unsafe(template) || !template.endsWith(".md"))) {
+				push(
+					{
+						field: `${kind}TemplatePath`,
+						code: "templateInvalid",
+						message: t("profiles.templateInvalid"),
+						path: template,
+					},
+					id,
+				);
+			}
+		}
+
+		const setting = { ...s, ...noteStorage(notes) };
+		const b = new NotePathBuilder({ setting });
+		if (dailyValid && validFolderKinds.has("daily") && !checkDaily(b, s.dailyNoteFormat)) {
+			if (!reportedDailyFormat) {
+				reportedDailyFormat = true;
+				push({ code: "dailyFormatInvalid", message: t("profiles.dailyFormatInvalid") });
+			}
+			continue;
+		}
+		if (!dailyValid) {
+			if (!reportedDailyFormat) {
+				reportedDailyFormat = true;
+				push({ code: "dailyFormatInvalid", message: t("profiles.dailyFormatInvalid") });
+			}
+			continue;
+		}
+
+		// Skip path round-trip checks if any folder path has invalid syntax.
+		if (validFolderKinds.size !== kinds.length) continue;
+
+		let paths: string[];
+		try {
+			paths = samplePaths(b, s.weekCalculation);
+		} catch {
+			push({ code: "invalid", message: t("profiles.invalid") }, id);
+			continue;
+		}
+
+		for (const entries of reserved.values()) {
+			const sample = entries[0];
+			const matched = matches(b, setting, sample.path);
+			if (matched.length > 0) {
+				const ownEntry = entries.find((entry) => entry.ownerId === id);
+				if (ownEntry) {
+					push(
+						{
+							field: ownEntry.field,
+							code: "templateConflict",
+							message: t("profiles.templateConflict"),
+							path: ownEntry.path,
+						},
+						id,
+					);
+				} else {
+					const matchedKind = matched[0]?.type;
+					push(
+						{
+							field: matchedKind ? `${matchedKind}NotesPath` : undefined,
+							code: "pathConflict",
+							message: t("profiles.pathConflict"),
+							path: sample.path,
+						},
+						id,
+					);
+				}
+			}
+		}
+
+		const seenSamplePaths = new Map<string, NoteKind>();
+		for (const [i, path] of paths.entries()) {
+			const expectedKind = SAMPLE_KINDS[i];
+			const field: ProfileFieldKey = `${expectedKind}NotesPath`;
+			const key = folded(path);
+			if (unsafe(path)) {
+				push({ field, code: "pathInvalid", message: t("profiles.pathInvalid"), path }, id);
+				continue;
+			}
+			if (reserved.has(key)) {
+				const entries = reserved.get(key)!;
+				const ownEntry = entries.find((entry) => entry.ownerId === id);
+				push(
+					ownEntry
+						? {
+								field: ownEntry.field,
+								code: "templateConflict",
+								message: t("profiles.templateConflict"),
+								path: ownEntry.path,
+							}
+						: {
+								field,
+								code: "pathConflict",
+								message: t("profiles.pathConflict"),
+								path,
+							},
+					id,
+				);
+				continue;
+			}
+			const found = matches(b, setting, path);
+			if (found.length !== 1 || found[0].type !== expectedKind) {
+				push({ field, code: "pathConflict", message: t("profiles.pathConflict"), path }, id);
+				continue;
+			}
+			const prev = seenSamplePaths.get(key);
+			if (prev && !(prev === "weekly" && expectedKind === "weekly")) {
+				push({ field, code: "pathConflict", message: t("profiles.pathConflict"), path }, id);
+			} else {
+				seenSamplePaths.set(key, expectedKind);
+			}
+		}
+	}
+
+	return issues;
+}
+
+export function validateProfileDraft(
+	s: TSetting,
+	draft: Profile,
+	list: Profile[],
+	isExisting: boolean,
+): ProfileValidationIssue[] {
+	const next = isExisting ? list.map((p) => (p.id === draft.id ? draft : p)) : [...list, draft];
+	return collectProfileIssues(s, next, { targetId: draft.id, requirePaths: true });
+}
+
 export function validateProfiles(s: TSetting) {
 	if (s.profiles === undefined) return;
-	const invalid = () => {
-		throw new Error(t("profiles.invalid"));
-	};
 	const data = s.profiles;
 	if (
 		!data ||
@@ -128,83 +403,7 @@ export function validateProfiles(s: TSetting) {
 		!data.defaultProfile ||
 		data.additional.some((item) => !item || typeof item !== "object")
 	)
-		invalid();
-	const ids = new Set<string>(),
-		names = new Set<string>();
-	const reserved = new Map<string, string>();
-	for (const { notes } of profiles(s))
-		for (const k of kinds) {
-			const template = notes?.[`${k}TemplatePath`];
-			if (typeof template === "string" && template) reserved.set(folded(template), template);
-		}
-	const folders: { id: string; name: string; parts: (string | null)[]; path: string }[] = [];
-	for (const { id, name, notes } of profiles(s)) {
-		if (
-			typeof id !== "string" ||
-			!id.trim() ||
-			ids.has(id) ||
-			typeof name !== "string" ||
-			!name.trim() ||
-			names.has(name.trim().toLowerCase()) ||
-			!notes
-		)
-			invalid();
-		ids.add(id);
-		names.add(name.trim().toLowerCase());
-		try {
-			if (
-				Object.values(noteStorage(notes)).some((v) => typeof v !== "string") ||
-				![s.monthlyNoteNaming, s.yearlyNoteNaming].every((x) => x === "jalali" || x === "gregorian")
-			)
-				invalid();
-			const setting = { ...s, ...noteStorage(notes) };
-			const b = new NotePathBuilder({ setting });
-			const paths = samplePaths(b, s.weekCalculation);
-			if (
-				!checkDaily(b, s.dailyNoteFormat) ||
-				[...reserved.values()].some((path) => matches(b, setting, path).length > 0) ||
-				paths.some((path, i) => {
-					const expected = ["daily", "weekly", "weekly", "monthly", "seasonal", "yearly"][i];
-					const found = matches(b, setting, path);
-					return (
-						unsafe(path) ||
-						reserved.has(folded(path)) ||
-						found.length !== 1 ||
-						found[0].type !== expected
-					);
-				}) ||
-				new Set(paths.map(folded)).size !== paths.length
-			)
-				invalid();
-			for (const kind of kinds) {
-				const path = notes[`${kind}NotesPath`];
-				const parts = directory(path);
-				const template = notes[`${kind}TemplatePath`];
-				if (template && (unsafe(template) || !template.endsWith(".md"))) invalid();
-				const other = folders.find(
-					(f) =>
-						f.id !== id &&
-						parts.length === f.parts.length &&
-						!parts.some((part, i) => part !== null && f.parts[i] !== null && part !== f.parts[i]),
-				);
-				if (other)
-					throw new Error(
-						t("profiles.overlap") +
-							" " +
-							other.name +
-							" (" +
-							other.path +
-							") / " +
-							name +
-							" (" +
-							path +
-							")",
-					);
-				folders.push({ id, name, parts, path });
-			}
-		} catch (e) {
-			if (e instanceof Error && e.message.startsWith(t("profiles.overlap"))) throw e;
-			throw Error(t("profiles.invalid") + " " + name, { cause: e });
-		}
-	}
+		throw new Error(t("profiles.invalid"));
+	const issues = collectProfileIssues(s, profiles(s), { requirePaths: false });
+	if (issues.length > 0) throw new Error(issues[0].message);
 }

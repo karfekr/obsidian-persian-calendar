@@ -179,6 +179,101 @@
 	margin-inline-start: auto;
 }
 
+.persian-calendar-profile-list-header {
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+}
+
+.persian-calendar-profile-field {
+	flex-wrap: wrap;
+	row-gap: var(--size-4-1);
+}
+
+.persian-calendar-profile-field > .setting-item-info {
+	min-inline-size: 0;
+}
+
+.persian-calendar-profile-field > .setting-item-control {
+	min-inline-size: 0;
+}
+
 .persian-calendar input.persian-calendar-profile-required[aria-invalid="true"] {
 	border-color: var(--text-error);
+}
+
+.persian-calendar input.persian-calendar-profile-required[aria-invalid="true"]:focus-visible {
+	box-shadow: 0 0 0 1px var(--text-error);
+}
+
+.persian-calendar-profile-field-error,
+.persian-calendar-profile-form-error {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	min-inline-size: 0;
+	color: var(--text-error);
+	font-size: var(--font-ui-smaller);
+	line-height: var(--line-height-tight);
+	text-align: start;
+	unicode-bidi: isolate;
+	overflow-wrap: anywhere;
+}
+
+.persian-calendar-profile-field-error[hidden],
+.persian-calendar-profile-form-error[hidden] {
+	display: none;
+}
+
+.persian-calendar-profile-field-error {
+	flex: 1 0 100%;
+	margin-block-start: var(--size-4-1);
+}
+
+.persian-calendar-profile-form-error {
+	inline-size: 100%;
+	max-inline-size: var(--setting-group-max-width, 100%);
+	margin-inline: auto;
+	margin-block-end: var(--size-4-3);
+	padding-block: var(--size-4-2);
+	padding-inline: var(--size-4-3);
+	border-radius: var(--radius-s);
+	border-inline-start: 3px solid var(--text-error);
+	background: color-mix(in srgb, var(--text-error) 8%, transparent);
+	box-sizing: border-box;
+}
+
+.persian-calendar-profile-page-header > .persian-calendar-profile-form-error,
+.persian-calendar-profile-list-header > .persian-calendar-profile-form-error {
+	flex: 1 0 100%;
+	margin-block-start: var(--size-4-1);
+	margin-block-end: 0;
+}
+
+.persian-calendar-profile-error-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	margin-block-start: 1px;
+}
+
+.persian-calendar-profile-error-icon svg {
+	inline-size: var(--icon-xs, 14px);
+	block-size: var(--icon-xs, 14px);
+}
+
+.persian-calendar-profile-error-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	min-inline-size: 0;
+}
+
+.persian-calendar-profile-error-line {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.persian-calendar-profile-error-line bdi {
+	unicode-bidi: isolate;
 }

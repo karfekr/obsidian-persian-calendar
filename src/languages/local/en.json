@@ -36,7 +36,16 @@
 		"overlap": "These profile folders may overlap.",
 		"failed": "Could not save profile.",
 		"stale": "Settings changed. Reopen the profile and try again.",
-		"name": "Profile name"
+		"name": "Profile name",
+		"nameRequired": "Enter a profile name.",
+		"nameDuplicate": "A profile with this name already exists.",
+		"pathRequired": "Enter a folder path.",
+		"pathInvalid": "Enter a valid relative folder path with balanced brackets.",
+		"pathOverlap": "Overlaps with «{profile}» ({path}).",
+		"pathConflict": "Matches another note type or template path.",
+		"templateInvalid": "Choose a valid .md template file.",
+		"templateConflict": "Template cannot match a periodic note path.",
+		"dailyFormatInvalid": "Check the daily note format in Note Naming. Include a full year, month, and day."
 	},
 	"current": "Current",
 	"command": {

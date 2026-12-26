@@ -3,6 +3,13 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.3.5",
+		changes: {
+			fa: ["امکان تغییر نام پروفایل پیشفرض", "بهبود نمایش خطاها در پروفایل"],
+			en: ["Added the ability to rename the default profile", "Improved profile error messages"],
+		},
+	},
+	{
 		version: "6.3.0",
 		changes: {
 			fa: [

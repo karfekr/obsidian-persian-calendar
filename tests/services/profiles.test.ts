@@ -16,7 +16,14 @@ import en from "src/languages/local/en.json";
 import fa from "src/languages/local/fa.json";
 import { describe, it, expect } from "vitest";
 import { applySettingsMigrations } from "src/services/SettingsMigration";
-import { profilePatch, profiles, kinds, validateProfiles } from "src/services/profiles";
+import {
+	normalizeProfileName,
+	profilePatch,
+	profiles,
+	kinds,
+	validateProfileDraft,
+	validateProfiles,
+} from "src/services/profiles";
 
 function fixture() {
 	const s = applySettingsMigrations(null);
@@ -354,6 +361,10 @@ class HeaderNode {
 		return this.createEl("div", options);
 	}
 
+	createSpan(options?: ElementOptions) {
+		return this.createEl("span", options);
+	}
+
 	prepend(child: HeaderNode) {
 		this.children = [child, ...this.children.filter((node) => node !== child)];
 	}
@@ -370,8 +381,22 @@ class HeaderNode {
 		this.attrs[key] = value;
 	}
 
+	removeAttribute(key: string) {
+		delete this.attrs[key];
+	}
+
+	empty() {
+		this.children = [];
+		this.textContent = "";
+	}
+
 	addClass(cls: string) {
 		this.classes.add(cls);
+	}
+
+	toggleClass(cls: string, force: boolean) {
+		if (force) this.classes.add(cls);
+		else this.classes.delete(cls);
 	}
 
 	addEventListener(event: string, callback: () => unknown) {
@@ -777,4 +802,304 @@ it("reports a rejected naming write and serializes rapid edits with an ordinary 
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 	}
+});
+
+describe("default profile renaming and inline validation", () => {
+	function renderDomEditor(page: ProfileEditorPage) {
+		const container = new HeaderNode("div");
+		const defs = page.getSettingDefinitions(container as unknown as HTMLElement);
+		const renderField = (item: SettingDefinitionItem) => {
+			const settingEl = new HeaderNode("div", container, { cls: "setting-item" });
+			container.children.push(settingEl);
+			const inputEl = new HeaderNode("input", settingEl);
+			const attrs = new Map<string, string>();
+			const focused = vi.fn();
+			const input = {
+				inputEl: {
+					addClass: (cls: string) => inputEl.addClass(cls),
+					setAttribute: (key: string, value: string) => {
+						attrs.set(key, value);
+						inputEl.setAttribute(key, value);
+					},
+					removeAttribute: (key: string) => {
+						attrs.delete(key);
+						inputEl.removeAttribute(key);
+					},
+					focus: focused,
+				},
+				setValue: () => input,
+				onChange: (cb: (v: string) => void) => {
+					change = cb;
+					return input;
+				},
+			};
+			let change: (v: string) => void = () => {};
+			const setting = {
+				settingEl,
+				setClass: (cls: string) => settingEl.addClass(cls),
+				nameEl: { textContent: "name" in item ? item.name : "" },
+				addText: (cb: (component: typeof input) => void) => cb(input),
+			};
+			const cleanup =
+				"render" in item
+					? item.render!(setting as unknown as Setting, {} as SettingGroup)
+					: undefined;
+			const errorEl = () =>
+				settingEl.children.find((child) =>
+					child.classes.has("persian-calendar-profile-field-error"),
+				);
+			return {
+				attrs,
+				focused,
+				change: (value: string) => change(value),
+				errorEl,
+				cleanup,
+			};
+		};
+		const name = renderField(defs[0]);
+		const [, pathsGroup] = defs;
+		if (!("items" in pathsGroup) || !pathsGroup.items) throw Error("Missing path group");
+		const paths = pathsGroup.items.map(renderField);
+		return {
+			container,
+			name,
+			paths,
+			flushHeader: async () => {
+				await Promise.resolve();
+				const header = container.children.find((node) => node.tag === "header");
+				const formError = header?.children.find((node) =>
+					node.classes.has("persian-calendar-profile-form-error"),
+				);
+				return { header, formError };
+			},
+			commit: () => (page as unknown as { commit: () => Promise<void> }).commit(),
+		};
+	}
+
+	function collectText(node?: HeaderNode): string {
+		if (!node) return "";
+		return node.textContent + node.children.map(collectText).join("");
+	}
+
+	function findNodes(node: HeaderNode | undefined, pred: (n: HeaderNode) => boolean): HeaderNode[] {
+		if (!node) return [];
+		const out: HeaderNode[] = pred(node) ? [node] : [];
+		for (const child of node.children) out.push(...findNodes(child, pred));
+		return out;
+	}
+
+	it("renames the default profile from flat and multi-profile settings and persists across restart", async () => {
+		setLocal("fa");
+		try {
+			const { plugin, personal, work, saveData } = lifecycle();
+			await plugin.loadSetting();
+			expect(plugin.setting.profiles).toBeUndefined();
+			const originalNotes = structuredClone(personal.notes);
+			const defaultProfile = profiles(plugin.setting)[0];
+			expect(defaultProfile.id).toBe("default");
+			expect(defaultProfile.name).toBe(t("profiles.default"));
+
+			// Rename default profile from flat settings (active).
+			const renameFromFlat = new ProfileEditorPage(plugin, vi.fn(), defaultProfile);
+			renameFromFlat.setControlValue("profileName", "  شخصی  ");
+			await (renameFromFlat as unknown as { commit: () => Promise<void> }).commit();
+
+			expect(saveData).toHaveBeenCalledTimes(1);
+			expect(plugin.activeProfileId).toBe("default");
+			expect(profiles(plugin.setting)[0]).toEqual({
+				id: "default",
+				name: "شخصی",
+				notes: originalNotes,
+			});
+
+			// Restart and verify persistence.
+			await plugin.loadSetting();
+			expect(plugin.activeProfileId).toBe("default");
+			expect(profiles(plugin.setting)[0]).toEqual({
+				id: "default",
+				name: "شخصی",
+				notes: originalNotes,
+			});
+
+			// Add a second profile, switch active to it, then rename the inactive default profile.
+			await plugin.saveProfiles([profiles(plugin.setting)[0], work], plugin.setting.profiles);
+			plugin.selectProfile(work.id);
+			expect(plugin.activeProfileId).toBe(work.id);
+
+			const renameInactive = new ProfileEditorPage(plugin, vi.fn(), profiles(plugin.setting)[0]);
+			renameInactive.setControlValue("profileName", "Work / شخصی");
+			await (renameInactive as unknown as { commit: () => Promise<void> }).commit();
+
+			await plugin.loadSetting();
+			expect(plugin.activeProfileId).toBe(work.id);
+			expect(profiles(plugin.setting)[0]).toEqual({
+				id: "default",
+				name: "Work / شخصی",
+				notes: originalNotes,
+			});
+			expect(profiles(plugin.setting)[1]).toEqual(work);
+
+			// Rename active non-default profile and preserve selection and notes.
+			const renameActive = new ProfileEditorPage(plugin, vi.fn(), profiles(plugin.setting)[1]);
+			renameActive.setControlValue("profileName", "دفتر Office");
+			await (renameActive as unknown as { commit: () => Promise<void> }).commit();
+
+			await plugin.loadSetting();
+			expect(plugin.activeProfileId).toBe(work.id);
+			expect(profiles(plugin.setting)[1]).toEqual({ ...work, name: "دفتر Office" });
+		} finally {
+			setLocal("en");
+		}
+	});
+
+	it("validates empty, whitespace, duplicate, Unicode, and mixed-language names inline and clears errors on fix", async () => {
+		setLocal("en");
+		const { plugin, personal, work, saveData } = lifecycle();
+		await plugin.saveProfiles([personal, work], undefined);
+		const notice = vi.spyOn(notices, "default");
+		try {
+			const page = new ProfileEditorPage(plugin, vi.fn(), profiles(plugin.setting)[0]);
+			const editor = renderDomEditor(page);
+			await editor.flushHeader();
+
+			// Empty name
+			editor.name.change("");
+			await editor.commit();
+			expect(saveData).toHaveBeenCalledTimes(1);
+			expect(editor.name.attrs.get("aria-invalid")).toBe("true");
+			expect(editor.name.attrs.get("aria-describedby")).toBe(
+				"persian-calendar-profile-error-profileName",
+			);
+			expect(editor.name.focused).toHaveBeenCalledOnce();
+			expect(collectText(editor.name.errorEl())).toContain(t("profiles.nameRequired"));
+			expect("hidden" in (editor.name.errorEl()?.attrs ?? {})).toBe(false);
+
+			// Whitespace-only name stays invalid
+			editor.name.change("   \t  ");
+			expect(editor.name.attrs.get("aria-invalid")).toBe("true");
+			expect(collectText(editor.name.errorEl())).toContain(t("profiles.nameRequired"));
+
+			// Duplicate name (case-insensitive + surrounding whitespace)
+			editor.name.change("  work  ");
+			expect(editor.name.attrs.get("aria-invalid")).toBe("true");
+			expect(collectText(editor.name.errorEl())).toContain(t("profiles.nameDuplicate"));
+			await editor.commit();
+			expect(saveData).toHaveBeenCalledTimes(1);
+			expect(notice).not.toHaveBeenCalled();
+
+			// Unicode NFC/NFD equivalence is treated as duplicate
+			const decomposed = "cafe\u0301";
+			const composed = "caf\u00e9";
+			expect(normalizeProfileName(decomposed)).toBe(normalizeProfileName(composed));
+			const nfcCheck = validateProfileDraft(
+				plugin.setting,
+				{ ...personal, name: decomposed },
+				[personal, { ...work, name: composed }],
+				true,
+			);
+			expect(nfcCheck.some((issue) => issue.code === "nameDuplicate")).toBe(true);
+
+			// Valid mixed-language name clears the error immediately and saves cleanly
+			editor.name.change("Personal / شخصی");
+			expect(editor.name.attrs.get("aria-invalid")).toBe("false");
+			expect(editor.name.attrs.has("aria-describedby")).toBe(false);
+			expect("hidden" in (editor.name.errorEl()?.attrs ?? {})).toBe(true);
+
+			await editor.commit();
+			expect(saveData).toHaveBeenCalledTimes(2);
+			expect(profiles(plugin.setting)[0].name).toBe("Personal / شخصی");
+			expect(notice).not.toHaveBeenCalled();
+		} finally {
+			notice.mockRestore();
+		}
+	});
+
+	it("renders contextual bidi-safe inline errors for invalid and overlapping paths in RTL and LTR", async () => {
+		const { plugin, personal, work, saveData } = lifecycle();
+		await plugin.saveProfiles([personal, { ...work, name: "Work / کار" }], undefined);
+
+		for (const locale of ["fa", "en"] as const) {
+			setLocal(locale);
+			const dir = locale === "fa" ? "rtl" : "ltr";
+			const page = new ProfileEditorPage(plugin, vi.fn(), profiles(plugin.setting)[0]);
+			const editor = renderDomEditor(page);
+			await editor.flushHeader();
+
+			// Invalid folder path
+			editor.paths[0].change("../Outside");
+			await editor.commit();
+			expect(editor.paths[0].attrs.get("aria-invalid")).toBe("true");
+			expect(editor.paths[0].errorEl()?.attrs.dir).toBe(dir);
+			expect(collectText(editor.paths[0].errorEl())).toContain(t("profiles.pathInvalid"));
+
+			// Overlapping path isolates profile name (dir=auto) and path (dir=ltr)
+			const overlapPath = work.notes.dailyNotesPath;
+			editor.paths[0].change(overlapPath);
+			expect(editor.paths[0].attrs.get("aria-invalid")).toBe("true");
+			const bdis = findNodes(editor.paths[0].errorEl(), (node) => node.tag === "bdi");
+			expect(bdis.map((node) => [node.attrs.dir, node.textContent])).toEqual([
+				["auto", "Work / کار"],
+				["ltr", overlapPath],
+			]);
+
+			// Resolving path clears error immediately
+			editor.paths[0].change(personal.notes.dailyNotesPath);
+			expect(editor.paths[0].attrs.get("aria-invalid")).toBe("false");
+			expect("hidden" in (editor.paths[0].errorEl()?.attrs ?? {})).toBe(true);
+		}
+		expect(saveData).toHaveBeenCalledTimes(1);
+		setLocal("en");
+	});
+
+	it("shows save failures inline in the header banner and clears on subsequent edit", async () => {
+		setLocal("en");
+		const { plugin, personal, saveData } = lifecycle();
+		await plugin.saveProfiles([personal], undefined);
+		saveData.mockRejectedValueOnce(Error("disk full"));
+
+		const page = new ProfileEditorPage(plugin, vi.fn(), profiles(plugin.setting)[0]);
+		const editor = renderDomEditor(page);
+		const { formError } = await editor.flushHeader();
+		expect("hidden" in (formError?.attrs ?? {})).toBe(true);
+
+		editor.name.change("Renamed");
+		await editor.commit();
+		expect("hidden" in (formError?.attrs ?? {})).toBe(false);
+		expect(collectText(formError)).toBe("disk full");
+
+		// Editing clears the stale save error
+		editor.name.change("Renamed 2");
+		expect("hidden" in (formError?.attrs ?? {})).toBe(true);
+
+		// Retrying succeeds
+		await editor.commit();
+		expect(profiles(plugin.setting)[0].name).toBe("Renamed 2");
+	});
+
+	it("reports template conflicts and uses logical CSS properties for inline errors", () => {
+		const { s, personal } = fixture();
+		s.profiles = profilePatch([personal]).profiles;
+		const draft = {
+			...personal,
+			notes: {
+				...personal.notes,
+				dailyTemplatePath: "Journal/1405/Daily/2026-03-21.md",
+			},
+		};
+		const issues = validateProfileDraft(s, draft, [personal], true);
+		expect(issues.some((issue) => issue.code === "templateConflict")).toBe(true);
+
+		const css = fs.readFileSync(
+			path.resolve(process.cwd(), "src/styles/sections/setting.css"),
+			"utf8",
+		);
+		const errorBlock = css.slice(css.indexOf(".persian-calendar-profile-field"));
+		expect(errorBlock).toContain("border-inline-start");
+		expect(errorBlock).toContain("padding-inline");
+		expect(errorBlock).toContain("margin-block-start");
+		expect(errorBlock).toContain("text-align: start");
+		expect(errorBlock).toContain("overflow-wrap: anywhere");
+		expect(errorBlock).not.toMatch(/\b(border|padding|margin)-(left|right)\b/);
+		expect(errorBlock).not.toMatch(/text-align:\s*(left|right)/);
+	});
 });

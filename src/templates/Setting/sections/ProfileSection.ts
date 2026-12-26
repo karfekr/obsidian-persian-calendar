@@ -1,13 +1,78 @@
-import { AbstractInputSuggest, ButtonComponent, Notice, prepareFuzzySearch } from "obsidian";
+import { AbstractInputSuggest, ButtonComponent, prepareFuzzySearch, setIcon } from "obsidian";
 import type { Setting, SettingDefinitionItem, TFolder } from "obsidian";
 import createNoteModal from "src/components/ConfirmModal";
 import { DEFAULT_SETTING } from "src/constants/setting";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
-import { kinds, noteStorage, profiles } from "src/services/profiles";
+import { kinds, noteStorage, profiles, validateProfileDraft } from "src/services/profiles";
+import type { ProfileFieldKey, ProfileValidationIssue } from "src/services/profiles";
 import type { Profile, TSetting } from "src/types";
 import { getPathSettings } from "./PathSection";
 import { getTemplateSettings } from "./TemplateSection";
+
+function extractErrorMessage(error: unknown): string {
+	const raw = error instanceof Error ? error.message : String(error);
+	return raw.trim() || t("profiles.failed");
+}
+
+function appendOverlapMessage(el: HTMLElement, otherName: string, otherPath: string) {
+	const template = t("profiles.pathOverlap");
+	const parts = template.split(/(\{profile\}|\{path\})/);
+	for (const part of parts) {
+		if (part === "{profile}") {
+			el.createEl("bdi", { text: otherName, attr: { dir: "auto" } });
+		} else if (part === "{path}") {
+			el.createEl("bdi", { text: otherPath, attr: { dir: "ltr" } });
+		} else if (part) {
+			el.createSpan({ text: part });
+		}
+	}
+}
+
+function renderIssueContent(el: HTMLElement, issue: ProfileValidationIssue) {
+	if (issue.code === "pathOverlap" && issue.otherName && issue.otherPath) {
+		appendOverlapMessage(el, issue.otherName, issue.otherPath);
+		return;
+	}
+	if (issue.field?.endsWith("TemplatePath")) {
+		const kind = issue.field.slice(0, -"TemplatePath".length);
+		const label = t(`setting.templates.${kind}.name`);
+		el.createSpan({ text: `${label}: ${issue.message}` });
+		return;
+	}
+	el.textContent = issue.message;
+}
+
+function populateErrorElement(
+	el: HTMLElement,
+	issues: ProfileValidationIssue[] | string | undefined,
+	direction: "ltr" | "rtl",
+) {
+	el.setAttribute("dir", direction);
+	el.empty?.();
+	const list = typeof issues === "string" ? [issues] : (issues ?? []);
+	if (list.length === 0) {
+		el.toggleClass?.("is-visible", false);
+		el.setAttribute("hidden", "");
+		return;
+	}
+	el.toggleClass?.("is-visible", true);
+	el.removeAttribute?.("hidden");
+	const icon = el.createSpan({
+		cls: "persian-calendar-profile-error-icon",
+		attr: { "aria-hidden": "true" },
+	});
+	setIcon(icon, "alert-circle");
+	const textWrap = el.createSpan({ cls: "persian-calendar-profile-error-text" });
+	for (const item of list) {
+		const line = textWrap.createSpan({ cls: "persian-calendar-profile-error-line" });
+		if (typeof item === "string") {
+			line.textContent = item;
+		} else {
+			renderIssueContent(line, item);
+		}
+	}
+}
 
 export function getProfileSettings(
 	plugin: PersianCalendarPlugin,
@@ -16,17 +81,29 @@ export function getProfileSettings(
 ): SettingDefinitionItem[] {
 	const expected = plugin.setting.profiles;
 	const list = profiles(plugin.setting);
+	let listErrorEl: HTMLElement | undefined;
+	const showListError = (message?: string) => {
+		if (!listErrorEl) return;
+		populateErrorElement(listErrorEl, message, getDirection());
+	};
 	return [
 		{
 			name: t("profiles.title"),
 			desc: t("profiles.desc"),
 			render: (setting) => {
+				setting.setClass?.("persian-calendar-profile-list-header");
 				setting.addButton((b) =>
 					b
 						.setButtonText(t("profiles.add"))
 						.setCta()
 						.onClick(() => open()),
 				);
+				if (setting.settingEl?.createDiv) {
+					listErrorEl = setting.settingEl.createDiv({
+						cls: "persian-calendar-profile-form-error",
+						attr: { role: "alert", "aria-live": "polite", hidden: "" },
+					});
+				}
 			},
 		},
 		...list.map((profile, index) => ({
@@ -50,6 +127,7 @@ export function getProfileSettings(
 							.setIcon("trash")
 							.setTooltip(t("profiles.remove"))
 							.onClick(async () => {
+								showListError(undefined);
 								try {
 									if (
 										!(await createNoteModal(plugin.app, {
@@ -64,7 +142,7 @@ export function getProfileSettings(
 									);
 									update();
 								} catch (e) {
-									new Notice(t("profiles.failed") + " " + String(e));
+									showListError(extractErrorMessage(e));
 								}
 							}),
 					);
@@ -73,7 +151,10 @@ export function getProfileSettings(
 	];
 }
 
-const REQUIRED_FIELDS = ["profileName", ...kinds.map((kind) => `${kind}NotesPath`)];
+const REQUIRED_FIELDS: ProfileFieldKey[] = [
+	"profileName",
+	...kinds.map((kind) => `${kind}NotesPath` as const),
+];
 
 export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	getSuggestions(query: string): TFolder[] {
@@ -102,6 +183,11 @@ export class ProfileEditorPage {
 	private saving = false;
 	private validationAttempted = false;
 	private readonly requiredInputs = new Map<string, HTMLInputElement>();
+	private readonly fieldErrors = new Map<string, HTMLElement>();
+	private fieldIssues = new Map<string, ProfileValidationIssue>();
+	private formIssues: ProfileValidationIssue[] = [];
+	private saveError?: string;
+	private formErrorEl?: HTMLElement;
 
 	constructor(
 		private readonly plugin: PersianCalendarPlugin,
@@ -134,22 +220,80 @@ export class ProfileEditorPage {
 			this.draft.notes[key as keyof Profile["notes"]] = key.endsWith("TemplatePath")
 				? value.trim()
 				: value;
-		this.updateFieldError(key);
+		this.saveError = undefined;
+		if (this.validationAttempted) {
+			this.refreshValidation();
+		} else {
+			this.renderFormError();
+		}
 	}
 
-	private isMissing(key: string): boolean {
-		return !this.getControlValue(key)?.trim();
+	private buildDraft(): Profile {
+		return {
+			...this.draft,
+			name: this.draft.name.trim(),
+			notes: noteStorage(this.draft.notes),
+		};
+	}
+
+	private refreshValidation(): ProfileValidationIssue[] {
+		const issues = validateProfileDraft(
+			this.plugin.setting,
+			this.buildDraft(),
+			this.list,
+			Boolean(this.source),
+		);
+		const nextFieldIssues = new Map<string, ProfileValidationIssue>();
+		const nextFormIssues: ProfileValidationIssue[] = [];
+		for (const issue of issues) {
+			if (issue.field && REQUIRED_FIELDS.includes(issue.field)) {
+				if (!nextFieldIssues.has(issue.field)) {
+					nextFieldIssues.set(issue.field, issue);
+				}
+			} else {
+				nextFormIssues.push(issue);
+			}
+		}
+		this.fieldIssues = nextFieldIssues;
+		this.formIssues = nextFormIssues;
+		for (const key of REQUIRED_FIELDS) this.updateFieldError(key);
+		this.renderFormError();
+		return issues;
 	}
 
 	private updateFieldError(key: string) {
-		this.requiredInputs
-			.get(key)
-			?.setAttribute("aria-invalid", String(this.validationAttempted && this.isMissing(key)));
+		const inputEl = this.requiredInputs.get(key);
+		const issue = this.validationAttempted ? this.fieldIssues.get(key) : undefined;
+		const errorId = `persian-calendar-profile-error-${key}`;
+		inputEl?.setAttribute("aria-invalid", String(Boolean(issue)));
+		if (issue) {
+			inputEl?.setAttribute("aria-describedby", errorId);
+		} else {
+			inputEl?.removeAttribute?.("aria-describedby");
+		}
+		const errorEl = this.fieldErrors.get(key);
+		if (errorEl) {
+			populateErrorElement(errorEl, issue ? [issue] : undefined, getDirection());
+		}
+	}
+
+	private renderFormError() {
+		if (!this.formErrorEl) return;
+		const items: (ProfileValidationIssue | string)[] = [];
+		if (this.saveError) items.push(this.saveError);
+		for (const issue of this.formIssues) items.push(issue);
+		populateErrorElement(
+			this.formErrorEl,
+			items.length > 0 ? (items as ProfileValidationIssue[]) : undefined,
+			getDirection(),
+		);
 	}
 
 	private renderRequiredField(setting: Setting, key: string, folderSuggest = false) {
 		let inputEl: HTMLInputElement;
+		let errorEl: HTMLElement | undefined;
 		let suggest: FolderSuggest | undefined;
+		setting.setClass?.("persian-calendar-profile-field");
 		setting.addText((input) => {
 			inputEl = input.inputEl;
 			inputEl.addClass("persian-calendar-profile-required");
@@ -168,25 +312,43 @@ export class ProfileEditorPage {
 					suggest?.close();
 				});
 			}
+			if (setting.settingEl?.createDiv) {
+				errorEl = setting.settingEl.createDiv({
+					cls: "persian-calendar-profile-field-error",
+					attr: {
+						id: `persian-calendar-profile-error-${key}`,
+						role: "alert",
+						"aria-live": "polite",
+						hidden: "",
+					},
+				});
+				this.fieldErrors.set(key, errorEl);
+			}
 			this.updateFieldError(key);
 		});
 		return () => {
 			suggest?.close();
 			if (this.requiredInputs.get(key) === inputEl) this.requiredInputs.delete(key);
+			if (errorEl && this.fieldErrors.get(key) === errorEl) {
+				this.fieldErrors.delete(key);
+				errorEl.remove();
+			}
 		};
 	}
 
 	private async commit() {
 		if (this.saving) return;
 		this.validationAttempted = true;
-		for (const key of REQUIRED_FIELDS) this.updateFieldError(key);
-		if (REQUIRED_FIELDS.some((key) => this.isMissing(key))) return;
+		this.saveError = undefined;
+		const issues = this.refreshValidation();
+		if (issues.length > 0) {
+			const firstInvalidKey = REQUIRED_FIELDS.find((key) => this.fieldIssues.has(key));
+			const firstInvalidEl = firstInvalidKey ? this.requiredInputs.get(firstInvalidKey) : undefined;
+			firstInvalidEl?.focus?.();
+			return;
+		}
 		this.saving = true;
-		const draft = {
-			...this.draft,
-			name: this.draft.name.trim(),
-			notes: noteStorage(this.draft.notes),
-		};
+		const draft = this.buildDraft();
 		const next = this.source
 			? this.list.map((p) => (p.id === draft.id ? draft : p))
 			: [...this.list, draft];
@@ -195,7 +357,8 @@ export class ProfileEditorPage {
 			this.close();
 		} catch (e) {
 			this.saving = false;
-			new Notice(t("profiles.failed") + " " + String(e));
+			this.saveError = extractErrorMessage(e);
+			this.renderFormError();
 		}
 	}
 
@@ -219,6 +382,12 @@ export class ProfileEditorPage {
 			.setButtonText(t("profiles.save"))
 			.setCta()
 			.onClick(() => this.commit());
+		const errorBanner = header.createDiv({
+			cls: "persian-calendar-profile-form-error",
+			attr: { role: "alert", "aria-live": "polite", hidden: "" },
+		});
+		this.formErrorEl = errorBanner;
+		this.renderFormError();
 		return header;
 	}
 
@@ -237,6 +406,9 @@ export class ProfileEditorPage {
 					});
 					return () => {
 						disposed = true;
+						if (header && this.formErrorEl && header.contains(this.formErrorEl)) {
+							this.formErrorEl = undefined;
+						}
 						header?.remove();
 						cleanup();
 					};
