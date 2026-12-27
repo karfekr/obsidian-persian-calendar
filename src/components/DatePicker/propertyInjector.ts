@@ -1,19 +1,30 @@
 import { TFile, setIcon } from "obsidian";
 import type { EventRef } from "obsidian";
 import DatePicker from "src/components/DatePicker";
+import { mergeDateWithTimeSuffix } from "src/components/DatePicker/model";
 import { onLocalChange, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 
-const DATE_PROPERTY_SELECTOR = '.metadata-property-value[data-property-type="date"]';
+const DATE_PROPERTY_SELECTOR =
+	'.metadata-property-value[data-property-type="date"], .metadata-property-value[data-property-type="datetime"]';
 const NATIVE_DATE_INPUT_SELECTOR = 'input[type="date"]';
+const NATIVE_DATETIME_INPUT_SELECTOR = 'input[type="datetime-local"]';
 const CUSTOM_DATE_INPUT_SELECTOR = ".date-input";
-const DATE_CONTROL_SELECTOR = `${NATIVE_DATE_INPUT_SELECTOR}, ${CUSTOM_DATE_INPUT_SELECTOR}`;
+const DATE_CONTROL_SELECTOR = `${NATIVE_DATE_INPUT_SELECTOR}, ${NATIVE_DATETIME_INPUT_SELECTOR}, ${CUSTOM_DATE_INPUT_SELECTOR}`;
 const NON_FILE_PROPERTY_CONTEXT_SELECTOR =
 	".bases-metadata-value, .filter-rhs-container, .bases-group-add-line, .markdown-embed";
 const DATE_PICKER_BUTTON_CLASS = "persian-calendar__datepicker-button";
 
 const buttonSelector = "button." + DATE_PICKER_BUTTON_CLASS;
 const marker = "persian-calendar__metadata-date";
+
+type SupportedPropertyType = "date" | "datetime";
+type NativeInputKind = "date" | "datetime-local";
+
+interface NativeInputMatch {
+	input: HTMLInputElement;
+	kind: NativeInputKind;
+}
 
 interface PropertyTarget {
 	file: TFile;
@@ -31,12 +42,50 @@ function pendingValueKey(filePath: string, lowerKey: string): string {
 	return `${filePath}\0${lowerKey}`;
 }
 
+function getPropertyType(field: HTMLElement): SupportedPropertyType | null {
+	if (typeof field.getAttribute === "function") {
+		const type = field.getAttribute("data-property-type");
+		if (type === "date" || type === "datetime") return type;
+	}
+	if (typeof field.matches === "function") {
+		if (field.matches('.metadata-property-value[data-property-type="datetime"]')) {
+			return "datetime";
+		}
+		if (field.matches('.metadata-property-value[data-property-type="date"]')) {
+			return "date";
+		}
+	}
+	return null;
+}
+
 function findDateControl(field: HTMLElement): HTMLElement | null {
 	return field.querySelector<HTMLElement>(DATE_CONTROL_SELECTOR);
 }
 
-function findNativeDateInput(field: HTMLElement): HTMLInputElement | null {
-	return field.querySelector<HTMLInputElement>(NATIVE_DATE_INPUT_SELECTOR);
+function findNativeInput(
+	field: HTMLElement,
+	propertyType: SupportedPropertyType | null,
+): NativeInputMatch | null {
+	if (propertyType === "datetime") {
+		const dateTimeInput = field.querySelector<HTMLInputElement>(NATIVE_DATETIME_INPUT_SELECTOR);
+		if (dateTimeInput) return { input: dateTimeInput, kind: "datetime-local" };
+	}
+	const dateInput = field.querySelector<HTMLInputElement>(NATIVE_DATE_INPUT_SELECTOR);
+	return dateInput ? { input: dateInput, kind: "date" } : null;
+}
+
+function hasRicherTimeSuffix(inputValue: string, persistedValue: string): boolean {
+	if (persistedValue.length <= inputValue.length) return false;
+	if (!persistedValue.startsWith(inputValue)) return false;
+	const nextChar = persistedValue.charAt(inputValue.length);
+	return (
+		nextChar === ":" ||
+		nextChar === "." ||
+		nextChar === "Z" ||
+		nextChar === "z" ||
+		nextChar === "+" ||
+		nextChar === "-"
+	);
 }
 
 function findFrontmatterKey(frontmatter: Record<string, unknown>, lowerKey: string): string | null {
@@ -158,23 +207,41 @@ export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin
 		pendingValues.delete(entryKey);
 	}
 
-	function readPropertyValue(field: HTMLElement, target: PropertyTarget | null): string | null {
-		const input = findNativeDateInput(field);
-		if (input?.value) return input.value;
-		if (target) {
-			const pending = pendingValues.get(pendingValueKey(target.file.path, target.key));
-			if (pending) return pending.value;
-			const frontmatter = plugin.app.metadataCache?.getFileCache?.(target.file)?.frontmatter;
-			if (frontmatter && typeof frontmatter === "object") {
-				const matchedKey = findFrontmatterKey(frontmatter, target.key);
-				const raw: unknown = matchedKey !== null ? frontmatter[matchedKey] : undefined;
-				if (typeof raw === "string") return raw.trim() || null;
-			}
-		}
-		return null;
+	function readFrontmatterString(target: PropertyTarget): string | null {
+		const frontmatter = plugin.app.metadataCache?.getFileCache?.(target.file)?.frontmatter;
+		if (!frontmatter || typeof frontmatter !== "object") return null;
+		const matchedKey = findFrontmatterKey(frontmatter, target.key);
+		const raw: unknown = matchedKey !== null ? frontmatter[matchedKey] : undefined;
+		return typeof raw === "string" ? raw.trim() || null : null;
 	}
 
-	function queueFrontMatterWrite(target: PropertyTarget, value: string): void {
+	function readPropertyValue(
+		field: HTMLElement,
+		target: PropertyTarget | null,
+		propertyType: SupportedPropertyType | null,
+	): string | null {
+		const native = findNativeInput(field, propertyType);
+		const inputValue = native?.input.value?.trim() || null;
+		if (target) {
+			const pending = pendingValues.get(pendingValueKey(target.file.path, target.key));
+			if (propertyType === "datetime" && native?.kind === "datetime-local" && inputValue) {
+				const fallback = pending?.value ?? readFrontmatterString(target);
+				if (fallback && hasRicherTimeSuffix(inputValue, fallback)) {
+					return fallback;
+				}
+			}
+			if (inputValue) return inputValue;
+			if (pending) return pending.value;
+			return readFrontmatterString(target);
+		}
+		return inputValue;
+	}
+
+	function queueFrontMatterWrite(
+		target: PropertyTarget,
+		value: string,
+		resolveValue?: (currentRaw: unknown) => string,
+	): void {
 		const fileManager = plugin.app.fileManager;
 		if (typeof fileManager?.processFrontMatter !== "function") return;
 		const filePath = target.file.path;
@@ -192,9 +259,14 @@ export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin
 					(frontmatter: Record<string, unknown>) => {
 						if (disposed || latestTokens.get(entryKey) !== token) return;
 						const matchedKey = findFrontmatterKey(frontmatter, target.key) ?? target.rawKey;
-						if (frontmatter[matchedKey] === value) return;
-						frontmatter[matchedKey] = value;
+						const nextValue = resolveValue ? resolveValue(frontmatter[matchedKey]) : value;
+						if (frontmatter[matchedKey] === nextValue) return;
+						frontmatter[matchedKey] = nextValue;
 						mutated = true;
+						const current = pendingValues.get(entryKey);
+						if (current?.token === token) {
+							current.value = nextValue;
+						}
 					},
 				);
 				if (disposed) return;
@@ -224,8 +296,14 @@ export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin
 	function writePropertyValue(
 		field: HTMLElement,
 		openedTarget: PropertyTarget | null,
-		value: string,
+		selectedDate: string,
 	): void {
+		const propertyType = getPropertyType(field);
+		const isDateTime = propertyType === "datetime";
+		const native = findNativeInput(field, propertyType);
+		const resolveDateTime = (currentRaw: unknown): string =>
+			mergeDateWithTimeSuffix(selectedDate, typeof currentRaw === "string" ? currentRaw : null);
+
 		if (openedTarget) {
 			const liveTarget = resolveFileProperty(plugin, field);
 			if (
@@ -235,26 +313,45 @@ export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin
 			) {
 				return;
 			}
-			const input = findNativeDateInput(field);
-			if (input && field.contains(input) && applyNativeDateValue(input, value)) {
-				supersedePending(liveTarget.file.path, liveTarget.key);
-				return;
+			const currentValue = isDateTime ? readPropertyValue(field, liveTarget, propertyType) : null;
+			const nextValue = isDateTime
+				? mergeDateWithTimeSuffix(selectedDate, currentValue)
+				: selectedDate;
+			if (native && field.contains(native.input)) {
+				const nativeValue = native.kind === "date" ? selectedDate : nextValue;
+				if (applyNativeDateValue(native.input, nativeValue)) {
+					supersedePending(liveTarget.file.path, liveTarget.key);
+					return;
+				}
 			}
 			if (typeof plugin.app.fileManager?.processFrontMatter === "function") {
-				queueFrontMatterWrite(liveTarget, value);
+				const fallbackValue = isDateTime
+					? mergeDateWithTimeSuffix(
+							selectedDate,
+							pendingValues.get(pendingValueKey(liveTarget.file.path, liveTarget.key))?.value ??
+								readFrontmatterString(liveTarget) ??
+								currentValue,
+						)
+					: selectedDate;
+				queueFrontMatterWrite(liveTarget, fallbackValue, isDateTime ? resolveDateTime : undefined);
 				return;
 			}
 		}
 
-		const input = findNativeDateInput(field);
-		if (input && field.contains(input)) {
-			applyNativeDateValue(input, value);
+		if (native && field.contains(native.input)) {
+			const currentValue =
+				isDateTime && native.kind === "datetime-local" ? native.input.value || null : null;
+			const nativeValue =
+				isDateTime && native.kind === "datetime-local"
+					? mergeDateWithTimeSuffix(selectedDate, currentValue)
+					: selectedDate;
+			applyNativeDateValue(native.input, nativeValue);
 			return;
 		}
 
 		const customInput = field.querySelector<HTMLElement>(CUSTOM_DATE_INPUT_SELECTOR);
 		if (customInput && field.contains(customInput)) {
-			applyCustomDateValue(customInput, value);
+			applyCustomDateValue(customInput, selectedDate);
 		}
 	}
 
@@ -288,7 +385,7 @@ export function registerDatePickerPropertyInjector(plugin: PersianCalendarPlugin
 			}
 			if (!findDateControl(field)) return;
 			const openedTarget = resolveFileProperty(plugin, field);
-			const initialValue = readPropertyValue(field, openedTarget);
+			const initialValue = readPropertyValue(field, openedTarget, getPropertyType(field));
 			new DatePicker(
 				plugin.app,
 				plugin.setting,

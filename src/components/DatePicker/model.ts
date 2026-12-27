@@ -15,6 +15,14 @@ import { extractDayFormat, toFaNumber } from "src/utils/formatters";
 
 export const PERSIAN_CALENDAR = new PersianCalendar();
 
+const DATETIME_VALUE_REGEX =
+	/^(\d{4}-\d{2}-\d{2})([T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/i;
+
+export interface DateTimeParts {
+	datePart: string;
+	timeSuffix: string;
+}
+
 export type DatePickerView = "days" | "months" | "years";
 
 export interface DatePickerDayCell {
@@ -77,12 +85,29 @@ export function todayJalali(): CalendarDate {
 	return toCalendar(todayTehran(), PERSIAN_CALENDAR);
 }
 
+export function splitDateTimeValue(value: string | null): DateTimeParts | null {
+	const trimmed = value?.trim();
+	if (!trimmed) return null;
+	const match = trimmed.match(DATETIME_VALUE_REGEX);
+	if (!match) return null;
+	return {
+		datePart: match[1],
+		timeSuffix: match[2] ?? "",
+	};
+}
+
+export function mergeDateWithTimeSuffix(datePart: string, currentValue: string | null): string {
+	const timeSuffix = splitDateTimeValue(currentValue)?.timeSuffix ?? "";
+	return `${datePart}${timeSuffix}`;
+}
+
 export function parseInitialDate(initial: string | null): {
 	date: CalendarDate;
 	outputMode: TDateFormat;
 } {
 	if (initial) {
-		const parsed = extractDayFormat(initial);
+		const datePart = splitDateTimeValue(initial)?.datePart ?? initial;
+		const parsed = extractDayFormat(datePart);
 		if (parsed) {
 			if (parsed.year > 1700) {
 				const gregorianDate = gregorianToCalendarDate(parsed.year, parsed.month, parsed.day);

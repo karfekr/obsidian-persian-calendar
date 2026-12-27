@@ -433,8 +433,11 @@ describe("DatePicker property injection compatibility", () => {
 		classes: Set<string>;
 		buttons: MockButton[];
 		nativeInput: MockInput | null;
+		nativeDateTimeInput: MockInput | null;
+		nativeTimeInput: MockInput | null;
 		customInput: MockCustomInput | null;
 		nonFileContext: boolean;
+		getAttribute: (name: string) => string | null;
 		addClass: (cls: string) => void;
 		removeClass: (cls: string) => void;
 		matches: (selector: string) => boolean;
@@ -445,13 +448,28 @@ describe("DatePicker property injection compatibility", () => {
 		createEl: (tag: string, opts?: { cls?: string; type?: string }) => MockButton;
 	}
 
+	const DATE_SELECTOR =
+		'.metadata-property-value[data-property-type="date"], .metadata-property-value[data-property-type="datetime"]';
+	const CONTROL_SELECTOR = 'input[type="date"], input[type="datetime-local"], .date-input';
+
 	function createMockField(options: {
 		propertyType?: string;
 		propertyKey?: string;
 		nativeInput?: string | null;
+		nativeDateTimeInput?: string | null;
+		nativeTimeInput?: string | null;
 		customInput?: boolean;
 		nonFileContext?: boolean;
 	}): MockField {
+		const createInput = (value: string): MockInput => ({
+			value,
+			events: [],
+			focus: vi.fn(),
+			dispatchEvent(event: Event) {
+				this.events.push(event);
+				return true;
+			},
+		});
 		const field: MockField = {
 			propertyType: options.propertyType ?? "date",
 			propertyKey: options.propertyKey ?? "due",
@@ -460,15 +478,15 @@ describe("DatePicker property injection compatibility", () => {
 			buttons: [],
 			nativeInput:
 				options.nativeInput !== undefined && options.nativeInput !== null
-					? {
-							value: options.nativeInput,
-							events: [],
-							focus: vi.fn(),
-							dispatchEvent(event: Event) {
-								this.events.push(event);
-								return true;
-							},
-						}
+					? createInput(options.nativeInput)
+					: null,
+			nativeDateTimeInput:
+				options.nativeDateTimeInput !== undefined && options.nativeDateTimeInput !== null
+					? createInput(options.nativeDateTimeInput)
+					: null,
+			nativeTimeInput:
+				options.nativeTimeInput !== undefined && options.nativeTimeInput !== null
+					? createInput(options.nativeTimeInput)
 					: null,
 			customInput: options.customInput
 				? {
@@ -482,6 +500,9 @@ describe("DatePicker property injection compatibility", () => {
 					}
 				: null,
 			nonFileContext: options.nonFileContext ?? false,
+			getAttribute(name) {
+				return name === "data-property-type" ? this.propertyType : null;
+			},
 			addClass(cls) {
 				this.classes.add(cls);
 			},
@@ -489,8 +510,14 @@ describe("DatePicker property injection compatibility", () => {
 				this.classes.delete(cls);
 			},
 			matches(selector) {
+				if (selector === DATE_SELECTOR) {
+					return this.propertyType === "date" || this.propertyType === "datetime";
+				}
 				if (selector === '.metadata-property-value[data-property-type="date"]') {
 					return this.propertyType === "date";
+				}
+				if (selector === '.metadata-property-value[data-property-type="datetime"]') {
+					return this.propertyType === "datetime";
 				}
 				return false;
 			},
@@ -503,14 +530,16 @@ describe("DatePicker property injection compatibility", () => {
 						getAttribute: (name) => (name === "data-property-key" ? this.propertyKey : null),
 					};
 				}
-				if (selector === '.metadata-property-value[data-property-type="date"]') {
-					return this.propertyType === "date" ? (this as never) : null;
+				if (selector === DATE_SELECTOR) {
+					return this.propertyType === "date" || this.propertyType === "datetime" ? this : null;
 				}
 				return null;
 			},
 			contains(node) {
 				return (
 					node === this.nativeInput ||
+					node === this.nativeDateTimeInput ||
+					node === this.nativeTimeInput ||
 					node === this.customInput ||
 					this.buttons.includes(node as MockButton)
 				);
@@ -522,11 +551,17 @@ describe("DatePicker property injection compatibility", () => {
 				if (selector === 'input[type="date"]') {
 					return this.nativeInput;
 				}
+				if (selector === 'input[type="datetime-local"]') {
+					return this.nativeDateTimeInput;
+				}
+				if (selector === 'input[type="time"]') {
+					return this.nativeTimeInput;
+				}
 				if (selector === ".date-input") {
 					return this.customInput;
 				}
-				if (selector === 'input[type="date"], .date-input') {
-					return this.nativeInput ?? this.customInput;
+				if (selector === CONTROL_SELECTOR) {
+					return this.nativeInput ?? this.nativeDateTimeInput ?? this.customInput;
 				}
 				return null;
 			},
@@ -589,8 +624,10 @@ describe("DatePicker property injection compatibility", () => {
 		const doc = {
 			body: {
 				querySelectorAll: (selector: string) => {
-					if (selector === '.metadata-property-value[data-property-type="date"]') {
-						return allFields().filter((field) => field.propertyType === "date");
+					if (selector === DATE_SELECTOR) {
+						return allFields().filter(
+							(field) => field.propertyType === "date" || field.propertyType === "datetime",
+						);
 					}
 					if (selector === "button.persian-calendar__datepicker-button") {
 						return allFields().flatMap((field) => [...field.buttons]);
@@ -1052,6 +1089,392 @@ describe("DatePicker property injection compatibility", () => {
 			expect(processFrontMatter).toHaveBeenCalledTimes(1);
 			expect(frontmatters["Notes/B.md"].beta).toBe("2027-02-03");
 			expect(frontmatters["Notes/A.md"].alpha).toBe("2026-12-27");
+		} finally {
+			stop();
+		}
+	});
+
+	it("injects into datetime .date-input fields, preserves time/seconds/timezone across Jalali and Gregorian modes, and keeps empty values date-only", async () => {
+		const file = new TFile();
+		file.path = "Notes/DateTime.md";
+		const localField = createMockField({
+			propertyType: "datetime",
+			propertyKey: "CreatedAt",
+			customInput: true,
+		});
+		const tzField = createMockField({
+			propertyType: "datetime",
+			propertyKey: "scheduled",
+			customInput: true,
+		});
+		const jalaliField = createMockField({
+			propertyType: "datetime",
+			propertyKey: "reminder",
+			customInput: true,
+		});
+		const emptyField = createMockField({
+			propertyType: "datetime",
+			propertyKey: "emptyTime",
+			customInput: true,
+		});
+		const frontmatters: Record<string, Record<string, unknown>> = {
+			"Notes/DateTime.md": {
+				CreatedAt: "2026-12-27T14:35:22",
+				scheduled: "2026-12-27T00:15:30.250+03:30",
+				reminder: "1405-10-06T09:05:45",
+				emptyTime: null,
+			},
+		};
+		const { plugin, processFrontMatter } = setupHost(
+			[{ file, fields: [localField, tzField, jalaliField, emptyField] }],
+			frontmatters,
+		);
+
+		const stop = registerDatePickerPropertyInjector(plugin);
+		try {
+			expect(localField.buttons).toHaveLength(1);
+			expect(tzField.buttons).toHaveLength(1);
+			expect(jalaliField.buttons).toHaveLength(1);
+			expect(emptyField.buttons).toHaveLength(1);
+			expect(localField.classes.has("persian-calendar__metadata-date")).toBe(true);
+
+			// Gregorian datetime with seconds
+			localField.buttons[0].onclick?.();
+			const localPicker = openedModals.at(-1) as unknown as {
+				outputMode: string;
+				currentJalali: { year: number; month: number; day: number };
+				onSelect: (val: string) => void;
+			};
+			expect(localPicker.outputMode).toBe("gregorian");
+			expect(localPicker.currentJalali).toMatchObject({ year: 1405, month: 10, day: 6 });
+			localPicker.onSelect("2026-12-31");
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/DateTime.md"].CreatedAt).toBe("2026-12-31T14:35:22");
+			});
+
+			// Timezone-aware datetime with fractional seconds (no day shift, exact suffix preserved)
+			tzField.buttons[0].onclick?.();
+			const tzPicker = openedModals.at(-1) as unknown as {
+				outputMode: string;
+				currentJalali: { year: number; month: number; day: number };
+				onSelect: (val: string) => void;
+			};
+			expect(tzPicker.outputMode).toBe("gregorian");
+			expect(tzPicker.currentJalali).toMatchObject({ year: 1405, month: 10, day: 6 });
+			tzPicker.onSelect("2027-01-02");
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/DateTime.md"].scheduled).toBe("2027-01-02T00:15:30.250+03:30");
+			});
+
+			// Jalali output mode preserves time and seconds
+			jalaliField.buttons[0].onclick?.();
+			const jalaliPicker = openedModals.at(-1) as unknown as {
+				outputMode: string;
+				currentJalali: { year: number; month: number; day: number };
+				onSelect: (val: string) => void;
+			};
+			expect(jalaliPicker.outputMode).toBe("jalali");
+			expect(jalaliPicker.currentJalali).toMatchObject({ year: 1405, month: 10, day: 6 });
+			jalaliPicker.onSelect("1405-02-31");
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/DateTime.md"].reminder).toBe("1405-02-31T09:05:45");
+			});
+
+			// Empty datetime leaves time uninitialized (no custom time default)
+			emptyField.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-29",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/DateTime.md"].emptyTime).toBe("2026-12-29");
+			});
+
+			expect(processFrontMatter).toHaveBeenCalledTimes(4);
+		} finally {
+			stop();
+		}
+	});
+
+	it("updates native datetime-local inputs directly and falls back to frontmatter for Jalali dates, timezone offsets, stripped seconds, and empty inputs", async () => {
+		vi.stubGlobal("InputEvent", Event);
+		const file = new TFile();
+		file.path = "Notes/NativeDateTime.md";
+		const field = createMockField({
+			propertyType: "datetime",
+			propertyKey: "meeting",
+			nativeDateTimeInput: "2026-12-27T14:35:22",
+			customInput: true,
+		});
+		const blurSpy = vi.fn();
+		const activeDoc = { activeElement: null as unknown };
+		Object.assign(field.nativeDateTimeInput!, {
+			ownerDocument: activeDoc,
+			blur: blurSpy,
+			focus: vi.fn(() => {
+				activeDoc.activeElement = field.nativeDateTimeInput;
+			}),
+		});
+		const frontmatters: Record<string, Record<string, unknown>> = {
+			"Notes/NativeDateTime.md": { meeting: "2026-12-27T14:35:22" },
+		};
+		const { plugin, processFrontMatter } = setupHost([{ file, fields: [field] }], frontmatters);
+
+		const stop = registerDatePickerPropertyInjector(plugin);
+		try {
+			// Direct native update when browser accepts exact Gregorian datetime string
+			field.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2027-01-01",
+			);
+			await Promise.resolve();
+			expect(field.nativeDateTimeInput!.value).toBe("2027-01-01T14:35:22");
+			expect(field.nativeDateTimeInput!.events.map((e) => e.type)).toEqual(["input", "change"]);
+			expect(blurSpy).toHaveBeenCalledTimes(1);
+			expect(processFrontMatter).not.toHaveBeenCalled();
+
+			// Native time edit keeps the selected date unchanged and is picked up on next selection
+			field.nativeDateTimeInput!.value = "2027-01-01T16:45:09";
+			frontmatters["Notes/NativeDateTime.md"].meeting = "2027-01-01T16:45:09";
+			field.nativeDateTimeInput!.events.length = 0;
+			blurSpy.mockClear();
+
+			field.buttons[0].onclick?.();
+			const afterTimeEdit = openedModals.at(-1) as unknown as {
+				currentJalali: { year: number; month: number; day: number };
+				onSelect: (val: string) => void;
+			};
+			expect(afterTimeEdit.currentJalali).toMatchObject({ year: 1405, month: 10, day: 11 });
+			afterTimeEdit.onSelect("2027-01-05");
+			await Promise.resolve();
+			expect(field.nativeDateTimeInput!.value).toBe("2027-01-05T16:45:09");
+			expect(processFrontMatter).not.toHaveBeenCalled();
+
+			// Native minute-precision input truncates seconds & timezone; frontmatter suffix is preserved via fallback
+			frontmatters["Notes/NativeDateTime.md"].meeting = "2027-01-05T16:45:09+03:30";
+			let storedVal = "2027-01-05T16:45";
+			Object.defineProperty(field.nativeDateTimeInput!, "value", {
+				get: () => storedVal,
+				set: (v: string) => {
+					storedVal = v.includes("+") || v.startsWith("1405-") || v === "2027-01-09" ? "" : v;
+				},
+				configurable: true,
+			});
+			field.nativeDateTimeInput!.events.length = 0;
+			blurSpy.mockClear();
+
+			field.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2027-01-06",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/NativeDateTime.md"].meeting).toBe("2027-01-06T16:45:09+03:30");
+			});
+			expect(storedVal).toBe("2027-01-05T16:45");
+			expect(field.nativeDateTimeInput!.events).toHaveLength(0);
+
+			// Jalali-only datetime falls back to processFrontMatter preserving seconds & timezone
+			field.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"1405-02-31",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/NativeDateTime.md"].meeting).toBe("1405-02-31T16:45:09+03:30");
+			});
+
+			// Empty datetime-local rejects bare date; falls back to frontmatter without inventing a time
+			storedVal = "";
+			frontmatters["Notes/NativeDateTime.md"].meeting = null;
+			field.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2027-01-09",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/NativeDateTime.md"].meeting).toBe("2027-01-09");
+			});
+			expect(storedVal).toBe("");
+			expect(processFrontMatter).toHaveBeenCalledTimes(3);
+		} finally {
+			stop();
+		}
+	});
+
+	it("preserves concurrent native time edits when a queued datetime frontmatter write executes", async () => {
+		const file = new TFile();
+		file.path = "Notes/Concurrent.md";
+		const field = createMockField({
+			propertyType: "datetime",
+			propertyKey: "updated",
+			customInput: true,
+		});
+		const frontmatters: Record<string, Record<string, unknown>> = {
+			"Notes/Concurrent.md": { updated: "2026-12-27T14:35:22" },
+		};
+		const gate = deferred<void>();
+		let callCount = 0;
+		const { plugin } = setupHost([{ file, fields: [field] }], frontmatters, {
+			processFrontMatter: async (targetFile, updater) => {
+				callCount += 1;
+				if (callCount === 1) await gate.promise;
+				updater(frontmatters[targetFile.path]);
+			},
+		});
+
+		const stop = registerDatePickerPropertyInjector(plugin);
+		try {
+			field.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-31",
+			);
+
+			// Simulate native time edit arriving before the queued write executes
+			frontmatters["Notes/Concurrent.md"].updated = "2026-12-27T19:20:45";
+			gate.resolve();
+
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/Concurrent.md"].updated).toBe("2026-12-31T19:20:45");
+			});
+		} finally {
+			stop();
+		}
+	});
+
+	it("updates only the date input for split date+time controls and switches cleanly between date, datetime, and text", async () => {
+		vi.stubGlobal("InputEvent", Event);
+		const file = new TFile();
+		file.path = "Notes/Switch.md";
+		const splitField = createMockField({
+			propertyType: "datetime",
+			propertyKey: "splitEvent",
+			nativeInput: "2026-12-27",
+			nativeTimeInput: "13:45:10",
+		});
+		const switchField = createMockField({
+			propertyType: "date",
+			propertyKey: "event",
+			customInput: true,
+		});
+		const frontmatters: Record<string, Record<string, unknown>> = {
+			"Notes/Switch.md": {
+				splitEvent: "2026-12-27T13:45:10",
+				event: "2026-12-27",
+			},
+		};
+		const { plugin, callbacks, processFrontMatter } = setupHost(
+			[{ file, fields: [splitField, switchField] }],
+			frontmatters,
+		);
+
+		const stop = registerDatePickerPropertyInjector(plugin);
+		try {
+			// Split date+time: updates only input[type="date"], leaves input[type="time"] untouched
+			splitField.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-30",
+			);
+			await Promise.resolve();
+			expect(splitField.nativeInput!.value).toBe("2026-12-30");
+			expect(splitField.nativeTimeInput!.value).toBe("13:45:10");
+			expect(splitField.nativeTimeInput!.events).toHaveLength(0);
+			expect(processFrontMatter).not.toHaveBeenCalled();
+
+			// Switch date -> datetime with existing time in frontmatter
+			switchField.propertyType = "datetime";
+			frontmatters["Notes/Switch.md"].event = "2026-12-27T08:30:00";
+			callbacks[0](
+				[{ type: "attributes", target: switchField, addedNodes: [], removedNodes: [] }] as never,
+				{} as MutationObserver,
+			);
+			expect(switchField.buttons).toHaveLength(1);
+			switchField.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-31",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/Switch.md"].event).toBe("2026-12-31T08:30:00");
+			});
+
+			// Switch datetime -> date writes date-only value
+			switchField.propertyType = "date";
+			callbacks[0](
+				[{ type: "attributes", target: switchField, addedNodes: [], removedNodes: [] }] as never,
+				{} as MutationObserver,
+			);
+			expect(switchField.buttons).toHaveLength(1);
+			switchField.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2027-01-03",
+			);
+			await vi.waitFor(() => {
+				expect(frontmatters["Notes/Switch.md"].event).toBe("2027-01-03");
+			});
+
+			// Switch date -> datetime -> text cleans up button and marker
+			switchField.propertyType = "datetime";
+			callbacks[0](
+				[{ type: "attributes", target: switchField, addedNodes: [], removedNodes: [] }] as never,
+				{} as MutationObserver,
+			);
+			expect(switchField.buttons).toHaveLength(1);
+			switchField.propertyType = "text";
+			callbacks[0](
+				[{ type: "attributes", target: switchField, addedNodes: [], removedNodes: [] }] as never,
+				{} as MutationObserver,
+			);
+			expect(switchField.buttons).toHaveLength(0);
+			expect(switchField.classes.has("persian-calendar__metadata-date")).toBe(false);
+		} finally {
+			stop();
+		}
+	});
+
+	it("preserves time in non-file native datetime-local inputs and leaves empty non-file datetime-local inputs uninitialized", () => {
+		vi.stubGlobal("InputEvent", Event);
+		const baseFile = new TFile();
+		baseFile.path = "Views/Items.base";
+		const populated = createMockField({
+			propertyType: "datetime",
+			propertyKey: "when",
+			nativeDateTimeInput: "2026-12-27T11:22:33",
+			nonFileContext: true,
+		});
+		const empty = createMockField({
+			propertyType: "datetime",
+			propertyKey: "whenEmpty",
+			nativeDateTimeInput: "",
+			nonFileContext: true,
+		});
+		let emptyVal = "";
+		Object.defineProperty(empty.nativeDateTimeInput!, "value", {
+			get: () => emptyVal,
+			set: (v: string) => {
+				emptyVal = v === "2026-12-30" ? "" : v;
+			},
+			configurable: true,
+		});
+		const { plugin, processFrontMatter } = setupHost([
+			{ file: baseFile, fields: [populated, empty] },
+		]);
+
+		const stop = registerDatePickerPropertyInjector(plugin);
+		try {
+			populated.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-30",
+			);
+			expect(populated.nativeDateTimeInput!.value).toBe("2026-12-30T11:22:33");
+			expect(populated.nativeDateTimeInput!.events.map((e) => e.type)).toEqual([
+				"input",
+				"change",
+				"blur",
+			]);
+
+			empty.buttons[0].onclick?.();
+			(openedModals.at(-1) as unknown as { onSelect: (val: string) => void }).onSelect(
+				"2026-12-30",
+			);
+			expect(emptyVal).toBe("");
+			expect(empty.nativeDateTimeInput!.events).toHaveLength(0);
+			expect(processFrontMatter).not.toHaveBeenCalled();
 		} finally {
 			stop();
 		}

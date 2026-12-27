@@ -12,8 +12,10 @@ import {
 	formatPickerNumber,
 	getWeekdayLabels,
 	getYearRangeStart,
+	mergeDateWithTimeSuffix,
 	parseInitialDate,
 	PERSIAN_CALENDAR,
+	splitDateTimeValue,
 } from "src/components/DatePicker/model";
 import { DEFAULT_SETTING } from "src/constants";
 import { setLocal, t } from "src/languages";
@@ -74,6 +76,70 @@ describe("DatePicker model", () => {
 		const fallback = parseInitialDate(null);
 		expect(fallback.outputMode).toBe("gregorian");
 		expect(fallback.date).toBeInstanceOf(CalendarDate);
+	});
+
+	it("splits, preserves, and parses datetime values without timezone shifts", () => {
+		expect(splitDateTimeValue("2026-12-27")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "",
+		});
+		expect(splitDateTimeValue("2026-12-27T14:35")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "T14:35",
+		});
+		expect(splitDateTimeValue("2026-12-27T14:35:22")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "T14:35:22",
+		});
+		expect(splitDateTimeValue("2026-12-27T00:15:00Z")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "T00:15:00Z",
+		});
+		expect(splitDateTimeValue("2026-12-27T00:30:45.123+03:30")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "T00:30:45.123+03:30",
+		});
+		expect(splitDateTimeValue("2026-12-27T23:59:59-05:00")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "T23:59:59-05:00",
+		});
+		expect(splitDateTimeValue("2026-12-27 09:05:01")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: " 09:05:01",
+		});
+		expect(splitDateTimeValue("2026-12-27t08:15:30z")).toEqual({
+			datePart: "2026-12-27",
+			timeSuffix: "t08:15:30z",
+		});
+		expect(splitDateTimeValue("2026-12-27T25:00:00")).toBeNull();
+		expect(splitDateTimeValue("not-a-date")).toBeNull();
+		expect(splitDateTimeValue("   ")).toBeNull();
+		expect(splitDateTimeValue(null)).toBeNull();
+
+		expect(mergeDateWithTimeSuffix("2026-12-31", "2026-12-27T14:35:22+03:30")).toBe(
+			"2026-12-31T14:35:22+03:30",
+		);
+		expect(mergeDateWithTimeSuffix("1405-02-31", "2026-12-27T09:15:00Z")).toBe(
+			"1405-02-31T09:15:00Z",
+		);
+		expect(mergeDateWithTimeSuffix("2026-12-31", "2026-12-27")).toBe("2026-12-31");
+		expect(mergeDateWithTimeSuffix("2026-12-31", null)).toBe("2026-12-31");
+
+		const gregDateTime = parseInitialDate("2026-12-27T00:05:00Z");
+		expect(gregDateTime.outputMode).toBe("gregorian");
+		expect(gregDateTime.date).toMatchObject({ year: 1405, month: 10, day: 6 });
+
+		const offsetDateTime = parseInitialDate("2026-12-27T23:55:00-05:00");
+		expect(offsetDateTime.outputMode).toBe("gregorian");
+		expect(offsetDateTime.date).toMatchObject({ year: 1405, month: 10, day: 6 });
+
+		const jalaliDateTime = parseInitialDate("1405-02-31T14:20:30+03:30");
+		expect(jalaliDateTime.outputMode).toBe("jalali");
+		expect(jalaliDateTime.date).toMatchObject({ year: 1405, month: 2, day: 31 });
+
+		const clampedJalaliDateTime = parseInitialDate("1404-12-30T08:00:00");
+		expect(clampedJalaliDateTime.outputMode).toBe("jalali");
+		expect(clampedJalaliDateTime.date).toMatchObject({ year: 1404, month: 12, day: 29 });
 	});
 
 	it("provides distinct English 2-letter and Persian 1-letter weekday labels and localized digits", () => {

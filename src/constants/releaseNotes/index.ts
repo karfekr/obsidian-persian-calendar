@@ -3,6 +3,13 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.5.6",
+		changes: {
+			fa: ["افزودن پشتیبانی از انتخابگر تاریخ برای datetime"],
+			en: ["Added Persian Date Picker support for Date & time (datetime) properties"],
+		},
+	},
+	{
 		version: "6.5.5",
 		changes: {
 			fa: [
