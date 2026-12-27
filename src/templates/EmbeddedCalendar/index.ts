@@ -73,7 +73,20 @@ export default class EmbeddedCalendar extends MarkdownRenderChild {
 		}
 		// Renderer components retain this private settings object across refreshes.
 		this.setting ??= { ...this.plugin.setting };
-		Object.assign(this.setting, this.plugin.setting, config.overrides);
+		const showWeeklyNotes =
+			notes.setting?.showWeeklyNotes ??
+			notes.profile?.showWeeklyNotes ??
+			this.plugin.setting.showWeeklyNotes;
+		const showSeasonalNotes =
+			notes.setting?.showSeasonalNotes ??
+			notes.profile?.showSeasonalNotes ??
+			this.plugin.setting.showSeasonalNotes;
+		Object.assign(
+			this.setting,
+			this.plugin.setting,
+			{ showWeeklyNotes, showSeasonalNotes },
+			config.overrides,
+		);
 		this.renderer ??= new CalendarRenderer(
 			this.containerEl,
 			this.state,

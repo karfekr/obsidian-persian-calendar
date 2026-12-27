@@ -10,6 +10,7 @@ import * as confirmModal from "src/components/ConfirmModal";
 import { setLocal, t } from "src/languages";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import CalendarSettingTab from "src/templates/Setting";
+import { getGeneralSettings } from "src/templates/Setting/sections/GeneralSection";
 import { getNameSettings } from "src/templates/Setting/sections/NameSection";
 import { FolderSuggest, ProfileEditorPage } from "src/templates/Setting/sections/ProfileSection";
 import en from "src/languages/local/en.json";
@@ -32,6 +33,8 @@ function fixture() {
 		id: "work",
 		name: "Work",
 		notes: { ...personal.notes },
+		showWeeklyNotes: personal.showWeeklyNotes,
+		showSeasonalNotes: personal.showSeasonalNotes,
 	};
 	for (const kind of kinds)
 		work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
@@ -422,7 +425,7 @@ it("lists profiles and uses Save and Cancel in the editor header in both languag
 		tab.getSettingDefinitions().find((item) => "name" in item && item.name === name)!;
 	const renderEditor = async (title: string, direction: "ltr" | "rtl") => {
 		const page = tab.getSettingDefinitions();
-		expect(page).toHaveLength(3);
+		expect(page).toHaveLength(4);
 		expect(page[0]).toMatchObject({ name: t("profiles.name") });
 		container.children = [];
 		const card = container.createDiv({ cls: "setting-group" });
@@ -910,6 +913,8 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "شخصی",
 				notes: originalNotes,
+				showWeeklyNotes: true,
+				showSeasonalNotes: true,
 			});
 
 			// Restart and verify persistence.
@@ -919,6 +924,8 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "شخصی",
 				notes: originalNotes,
+				showWeeklyNotes: true,
+				showSeasonalNotes: true,
 			});
 
 			// Add a second profile, switch active to it, then rename the inactive default profile.
@@ -936,6 +943,8 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "Work / شخصی",
 				notes: originalNotes,
+				showWeeklyNotes: true,
+				showSeasonalNotes: true,
 			});
 			expect(profiles(plugin.setting)[1]).toEqual(work);
 
@@ -1101,5 +1110,78 @@ describe("default profile renaming and inline validation", () => {
 		expect(errorBlock).toContain("overflow-wrap: anywhere");
 		expect(errorBlock).not.toMatch(/\b(border|padding|margin)-(left|right)\b/);
 		expect(errorBlock).not.toMatch(/text-align:\s*(left|right)/);
+	});
+
+	it("configures weekly and seasonal note visibility only inside profiles and persists each profile independently", async () => {
+		const { plugin, work, saveData } = lifecycle();
+		await plugin.loadSetting();
+		expect(plugin.setting.showWeeklyNotes).toBe(true);
+		expect(plugin.setting.showSeasonalNotes).toBe(true);
+
+		// General settings do not expose weekly or seasonal visibility toggles
+		const generalKeys = getGeneralSettings().flatMap((group) =>
+			"items" in group && group.items
+				? group.items.map((item) => ("control" in item ? item.control?.key : undefined))
+				: [],
+		);
+		expect(generalKeys).not.toContain("showWeeklyNotes");
+		expect(generalKeys).not.toContain("showSeasonalNotes");
+
+		// Create second profile with seasonal disabled and weekly enabled
+		const workDraft = { ...work, showWeeklyNotes: true, showSeasonalNotes: false };
+		const page = new ProfileEditorPage(plugin, vi.fn());
+		page.setControlValue("profileName", workDraft.name);
+		for (const kind of kinds) {
+			page.setControlValue(`${kind}NotesPath`, workDraft.notes[`${kind}NotesPath`]);
+		}
+		expect(page.getControlValue("showWeeklyNotes")).toBe(true);
+		expect(page.getControlValue("showSeasonalNotes")).toBe(true);
+		page.setControlValue("showSeasonalNotes", false);
+		await (page as unknown as { commit: () => Promise<void> }).commit();
+
+		expect(saveData).toHaveBeenCalledTimes(1);
+		await plugin.loadSetting();
+		let [savedDefault, savedWork] = profiles(plugin.setting);
+		expect(savedDefault.showWeeklyNotes).toBe(true);
+		expect(savedDefault.showSeasonalNotes).toBe(true);
+		expect(savedWork.showWeeklyNotes).toBe(true);
+		expect(savedWork.showSeasonalNotes).toBe(false);
+
+		// Edit second profile to disable weekly notes as well without affecting default profile
+		const editWork = new ProfileEditorPage(plugin, vi.fn(), savedWork);
+		expect(editWork.getControlValue("showWeeklyNotes")).toBe(true);
+		expect(editWork.getControlValue("showSeasonalNotes")).toBe(false);
+		editWork.setControlValue("showWeeklyNotes", false);
+		await (editWork as unknown as { commit: () => Promise<void> }).commit();
+
+		await plugin.loadSetting();
+		[savedDefault, savedWork] = profiles(plugin.setting);
+		expect(savedDefault.showWeeklyNotes).toBe(true);
+		expect(savedDefault.showSeasonalNotes).toBe(true);
+		expect(savedWork.showWeeklyNotes).toBe(false);
+		expect(savedWork.showSeasonalNotes).toBe(false);
+
+		// Edit default profile independently without affecting second profile
+		const editDefault = new ProfileEditorPage(plugin, vi.fn(), savedDefault);
+		editDefault.setControlValue("showWeeklyNotes", false);
+		await (editDefault as unknown as { commit: () => Promise<void> }).commit();
+
+		await plugin.loadSetting();
+		[savedDefault, savedWork] = profiles(plugin.setting);
+		expect(savedDefault.showWeeklyNotes).toBe(false);
+		expect(savedDefault.showSeasonalNotes).toBe(true);
+		expect(savedWork.showWeeklyNotes).toBe(false);
+		expect(savedWork.showSeasonalNotes).toBe(false);
+
+		// Rejects non-boolean profile visibility flags
+		expect(() =>
+			validateProfiles({
+				...plugin.setting,
+				profiles: {
+					...plugin.setting.profiles!,
+					additional: [{ ...savedWork, showWeeklyNotes: "no" as unknown as boolean }],
+				},
+			}),
+		).toThrow();
 	});
 });

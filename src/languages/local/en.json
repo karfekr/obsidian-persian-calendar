@@ -168,6 +168,9 @@
 			},
 			"showSeasons": {
 				"name": "Show seasons in calendar"
+			},
+			"showWeeks": {
+				"name": "Show weeks in calendar"
 			}
 		},
 		"liveExpressions": {

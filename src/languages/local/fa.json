@@ -168,6 +168,9 @@
 			},
 			"showSeasons": {
 				"name": "نمایش فصل‌ها در تقویم"
+			},
+			"showWeeks": {
+				"name": "نمایش هفته‌ها در تقویم"
 			}
 		},
 		"liveExpressions": {

@@ -1,9 +1,10 @@
 import type { App } from "obsidian";
 import { TFile, TFolder } from "obsidian";
 import { createNoteModal, Notice } from "src/components";
+import { DEFAULT_SETTING } from "src/constants/setting";
 import { t } from "src/languages";
 import type { Profile, TSetting } from "src/types";
-import { namingKeys, noteStorage } from "../profiles";
+import { namingKeys, noteStorage, profiles } from "../profiles";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type {
@@ -48,7 +49,14 @@ export default class NoteService {
 		readonly plugin: PersianCalendarPlugin,
 		readonly profile?: Profile,
 	) {
-		this.setting = profile ? { ...plugin.setting, ...noteStorage(profile.notes) } : plugin.setting;
+		this.setting = profile
+			? {
+					...plugin.setting,
+					...noteStorage(profile.notes),
+					showWeeklyNotes: profile.showWeeklyNotes ?? DEFAULT_SETTING.showWeeklyNotes,
+					showSeasonalNotes: profile.showSeasonalNotes ?? DEFAULT_SETTING.showSeasonalNotes,
+				}
+			: plugin.setting;
 		this.pathBuilder = new NotePathBuilder(this);
 	}
 
@@ -73,10 +81,15 @@ export default class NoteService {
 	}
 	get valid() {
 		if (this.stopped || this.plugin.noteService?.stopped) return false;
-		return this.profile
-			? this.plugin.setting.profiles === this.setting.profiles &&
-					namingKeys.every((key) => this.plugin.setting[key] === this.setting[key])
-			: !this.plugin.setting.profiles;
+		if (!this.profile) return !this.plugin.setting.profiles;
+		const isDefault = this.profile.id === profiles(this.plugin.setting)[0].id;
+		return (
+			this.plugin.setting.profiles === this.setting.profiles &&
+			namingKeys.every((key) => this.plugin.setting[key] === this.setting[key]) &&
+			(!isDefault ||
+				(this.plugin.setting.showWeeklyNotes === this.setting.showWeeklyNotes &&
+					this.plugin.setting.showSeasonalNotes === this.setting.showSeasonalNotes))
+		);
 	}
 	readonly writing = new Set<string>();
 	isTemplate(path: string) {

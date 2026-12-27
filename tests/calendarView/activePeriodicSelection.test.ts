@@ -743,3 +743,80 @@ it("marks only the selected profile's notes", async () => {
 	expect(containerEl.querySelectorAll(".persian-calendar__day--has-note")).toHaveLength(1);
 	await view.onClose();
 });
+
+it("applies per-profile showWeeklyNotes and showSeasonalNotes independently when switching profiles", async () => {
+	const personal = {
+		...profiles(DEFAULT_SETTING)[0],
+		showWeeklyNotes: true,
+		showSeasonalNotes: true,
+	};
+	const work = {
+		id: "work",
+		name: "Work",
+		notes: { ...personal.notes },
+		showWeeklyNotes: true,
+		showSeasonalNotes: false,
+	};
+	const focus = {
+		id: "focus",
+		name: "Focus",
+		notes: { ...personal.notes },
+		showWeeklyNotes: false,
+		showSeasonalNotes: false,
+	};
+	for (const k of kinds) {
+		work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
+		focus.notes[`${k}NotesPath`] = "Focus/" + personal.notes[`${k}NotesPath`];
+	}
+	const { view, containerEl } = createHarness(profilePatch([personal, work, focus]));
+	const plugin = view["notesService"].plugin;
+	plugin.noteService = view["notesService"];
+	plugin.activeProfileId = "default";
+
+	await view.onOpen();
+	view["calendarState"].setJState(1405, 9);
+	view.render();
+
+	// Profile 1 (default): both weekly and seasonal shown
+	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__refresh")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).toBeNull();
+
+	// Profile 2 (work): weekly shown, seasonal hidden
+	plugin.activeProfileId = "work";
+	view.refreshCalendar(true);
+	expect(containerEl.querySelector(".persian-calendar__seasons-row")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).toBeNull();
+	expect(view["calendarState"].getJState().jMonthState).toBe(9);
+
+	// Profile 3 (focus): neither weekly nor seasonal shown
+	plugin.activeProfileId = "focus";
+	view.refreshCalendar(true);
+	expect(containerEl.querySelector(".persian-calendar__seasons-row")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__week-numbers")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__refresh")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).not.toBeNull();
+
+	// Switching back to Profile 1 restores both
+	plugin.activeProfileId = "default";
+	view.refreshCalendar(true);
+	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
+
+	await view.onClose();
+});
+
+it("hides week numbers and refresh icon when global showWeeklyNotes is disabled", async () => {
+	const { view, containerEl } = createHarness({
+		showWeeklyNotes: false,
+		showSeasonalNotes: true,
+	});
+	await view.onOpen();
+	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__week-numbers")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__refresh")).toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).not.toBeNull();
+	await view.onClose();
+});

@@ -78,6 +78,7 @@ export type THijriAnchor = TGregorian & THijri;
 export type TBoolSettingKeys = Extract<
 	keyof TSetting,
 	| "showSeasonalNotes"
+	| "showWeeklyNotes"
 	| "showInNoteNavigation"
 	| "showGeorgianDates"
 	| "showHijriDates"
@@ -113,7 +114,13 @@ export type NoteNaming = {
 	monthlyNoteNaming: TDateFormatWithoutHijri;
 	yearlyNoteNaming: TDateFormatWithoutHijri;
 };
-export type Profile = { id: string; name: string; notes: NoteStorage };
+export type Profile = {
+	id: string;
+	name: string;
+	notes: NoteStorage;
+	showWeeklyNotes?: boolean;
+	showSeasonalNotes?: boolean;
+};
 export type ProfileData = {
 	version: 1;
 	defaultProfile: Pick<Profile, "id" | "name">;
@@ -137,6 +144,7 @@ export type TSetting = NoteStorage &
 		openDailyNoteOnStartup: boolean;
 		dateFormat: TDateFormatWithoutHijri;
 		showSeasonalNotes: boolean;
+		showWeeklyNotes: boolean;
 		showInNoteNavigation: boolean;
 		// calendar appearance
 		primaryCalendar: TPrimaryCalendar;

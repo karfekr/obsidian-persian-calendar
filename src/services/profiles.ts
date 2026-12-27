@@ -44,20 +44,32 @@ export function profiles(s: TSetting): Profile[] {
 		{
 			...(s.profiles?.defaultProfile ?? { id: "default", name: t("profiles.default") }),
 			notes: noteStorage(s),
+			showWeeklyNotes: s.showWeeklyNotes,
+			showSeasonalNotes: s.showSeasonalNotes,
 		},
 		...(s.profiles?.additional ?? []),
 	];
 }
 export function profilePatch([first, ...additional]: Profile[]): NoteStorage & {
+	showWeeklyNotes?: boolean;
+	showSeasonalNotes?: boolean;
 	profiles: ProfileData;
 } {
-	const { id, name, notes } = first;
+	const { id, name, notes, showWeeklyNotes, showSeasonalNotes } = first;
 	return {
 		...noteStorage(notes),
+		...(showWeeklyNotes !== undefined ? { showWeeklyNotes } : {}),
+		...(showSeasonalNotes !== undefined ? { showSeasonalNotes } : {}),
 		profiles: {
 			version: 1,
 			defaultProfile: { id, name },
-			additional: additional.map((p) => ({ id: p.id, name: p.name, notes: noteStorage(p.notes) })),
+			additional: additional.map((p) => ({
+				id: p.id,
+				name: p.name,
+				notes: noteStorage(p.notes),
+				...(p.showWeeklyNotes !== undefined ? { showWeeklyNotes: p.showWeeklyNotes } : {}),
+				...(p.showSeasonalNotes !== undefined ? { showSeasonalNotes: p.showSeasonalNotes } : {}),
+			})),
 		},
 	};
 }
@@ -194,9 +206,15 @@ function collectProfileIssues(
 			: list;
 
 	let reportedDailyFormat = false;
-	for (const { id, name, notes } of ordered) {
+	for (const { id, name, notes, showWeeklyNotes, showSeasonalNotes } of ordered) {
 		const idInvalid = typeof id !== "string" || !id.trim() || ids.has(id);
-		if (idInvalid || !notes || typeof notes !== "object") {
+		if (
+			idInvalid ||
+			!notes ||
+			typeof notes !== "object" ||
+			(showWeeklyNotes !== undefined && typeof showWeeklyNotes !== "boolean") ||
+			(showSeasonalNotes !== undefined && typeof showSeasonalNotes !== "boolean")
+		) {
 			push({ code: "invalid", message: t("profiles.invalid") }, id);
 			continue;
 		}

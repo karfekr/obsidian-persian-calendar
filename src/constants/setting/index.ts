@@ -20,6 +20,7 @@ export const DEFAULT_SETTING: TSetting = {
 	askForDeleteNote: true,
 	openDailyNoteOnStartup: false,
 	showSeasonalNotes: true,
+	showWeeklyNotes: true,
 	showInNoteNavigation: true,
 	primaryCalendar: "jalali",
 	showHolidays: true,

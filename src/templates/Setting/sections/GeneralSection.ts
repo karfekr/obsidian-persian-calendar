@@ -38,11 +38,6 @@ export function getGeneralSettings(): SettingDefinitionItem[] {
 					desc: t("setting.general.showInNoteNavigation.desc"),
 					control: { type: "toggle", key: "showInNoteNavigation" },
 				},
-				{
-					name: t("setting.general.showSeasons.name"),
-					desc: t("setting.narrowSidebar"),
-					control: { type: "toggle", key: "showSeasonalNotes" },
-				},
 			],
 		},
 		{

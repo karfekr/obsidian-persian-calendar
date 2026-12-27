@@ -204,22 +204,33 @@ export class ProfileEditorPage {
 				Math.random().toString(36).slice(2) + "-" + Date.now(),
 			name: source?.name ?? "",
 			notes,
+			showWeeklyNotes: source?.showWeeklyNotes ?? DEFAULT_SETTING.showWeeklyNotes,
+			showSeasonalNotes: source?.showSeasonalNotes ?? DEFAULT_SETTING.showSeasonalNotes,
 		};
 		if (!source) for (const kind of kinds) notes[`${kind}NotesPath`] = "";
 	}
 
-	getControlValue(key: string): string | undefined {
+	getControlValue(key: string): string | boolean | undefined {
 		if (key === "profileName") return this.draft.name;
+		if (key === "showWeeklyNotes" || key === "showSeasonalNotes") {
+			return this.draft[key] ?? true;
+		}
 		return this.draft.notes[key as keyof Profile["notes"]];
 	}
 
 	setControlValue(key: string, value: unknown): void {
-		if (this.saving || typeof value !== "string") return;
-		if (key === "profileName") this.draft.name = value;
-		else if (Object.hasOwn(this.draft.notes, key))
-			this.draft.notes[key as keyof Profile["notes"]] = key.endsWith("TemplatePath")
-				? value.trim()
-				: value;
+		if (this.saving) return;
+		if (key === "showWeeklyNotes" || key === "showSeasonalNotes") {
+			if (typeof value !== "boolean") return;
+			this.draft[key] = value;
+		} else {
+			if (typeof value !== "string") return;
+			if (key === "profileName") this.draft.name = value;
+			else if (Object.hasOwn(this.draft.notes, key))
+				this.draft.notes[key as keyof Profile["notes"]] = key.endsWith("TemplatePath")
+					? value.trim()
+					: value;
+		}
 		this.saveError = undefined;
 		if (this.validationAttempted) {
 			this.refreshValidation();
@@ -301,8 +312,9 @@ export class ProfileEditorPage {
 			inputEl.setAttribute("aria-required", "true");
 			inputEl.setAttribute("dir", key === "profileName" ? "auto" : "ltr");
 			this.requiredInputs.set(key, inputEl);
+			const current = this.getControlValue(key);
 			input
-				.setValue(this.getControlValue(key) ?? "")
+				.setValue(typeof current === "string" ? current : "")
 				.onChange((value) => this.setControlValue(key, value));
 			if (folderSuggest) {
 				suggest = new FolderSuggest(this.plugin.app, inputEl);
@@ -416,6 +428,22 @@ export class ProfileEditorPage {
 			},
 			...getPathSettings((setting, key) => this.renderRequiredField(setting, key, true)),
 			...getTemplateSettings(),
+			{
+				type: "group",
+				heading: t("setting.sections.extraCalendars"),
+				items: [
+					{
+						name: t("setting.general.showWeeks.name"),
+						desc: t("setting.narrowSidebar"),
+						control: { type: "toggle", key: "showWeeklyNotes" },
+					},
+					{
+						name: t("setting.general.showSeasons.name"),
+						desc: t("setting.narrowSidebar"),
+						control: { type: "toggle", key: "showSeasonalNotes" },
+					},
+				],
+			},
 		];
 	}
 }
