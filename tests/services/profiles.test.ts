@@ -17,7 +17,11 @@ import NotePathBuilder from "src/services/NotePathBuilder";
 import CalendarSettingTab from "src/templates/Setting";
 import { getGeneralSettings } from "src/templates/Setting/sections/GeneralSection";
 import { getNameSettings } from "src/templates/Setting/sections/NameSection";
-import { FolderSuggest, ProfileEditorPage } from "src/templates/Setting/sections/ProfileSection";
+import {
+	FolderSuggest,
+	getProfileSettings,
+	ProfileEditorPage,
+} from "src/templates/Setting/sections/ProfileSection";
 import en from "src/languages/local/en.json";
 import fa from "src/languages/local/fa.json";
 import { describe, it, expect } from "vitest";
@@ -27,6 +31,7 @@ import {
 	profilePatch,
 	profiles,
 	kinds,
+	sortProfilesByName,
 	validateProfileDraft,
 	validateProfiles,
 } from "src/services/profiles";
@@ -1450,5 +1455,192 @@ describe("default profile renaming and inline validation", () => {
 		expect(saveData).toHaveBeenCalledTimes(1);
 		expect(plugin.setting.weeklyNotesEnabled).toBe(false);
 		expect(plugin.setting.profiles?.additional[0].seasonalNotesEnabled).toBe(false);
+	});
+});
+
+describe("profile alphabetical sorting and equal visual treatment in settings", () => {
+	it("sorts English, Persian, and mixed names with locale awareness without mutating input", () => {
+		const items = [
+			{ id: "1", name: "Work" },
+			{ id: "2", name: "گزارش" },
+			{ id: "3", name: "alpha" },
+			{ id: "4", name: "پروژه" },
+			{ id: "5", name: "Beta" },
+			{ id: "6", name: "برنامه" },
+			{ id: "7", name: "چشم" },
+			{ id: "8", name: "جشن" },
+			{ id: "9", name: "کار" },
+			{ id: "10", name: "ژاله" },
+			{ id: "11", name: "زبان" },
+		];
+		const original = items.map((item) => item.id);
+
+		const enSorted = sortProfilesByName(items, (item) => item.name, "en");
+		expect(items.map((item) => item.id)).toEqual(original);
+		expect(enSorted.map((item) => item.name)).toEqual([
+			"alpha",
+			"Beta",
+			"Work",
+			"برنامه",
+			"پروژه",
+			"جشن",
+			"چشم",
+			"زبان",
+			"ژاله",
+			"کار",
+			"گزارش",
+		]);
+
+		const faSorted = sortProfilesByName(items, (item) => item.name, "fa");
+		expect(faSorted.map((item) => item.name)).toEqual([
+			"برنامه",
+			"پروژه",
+			"جشن",
+			"چشم",
+			"زبان",
+			"ژاله",
+			"کار",
+			"گزارش",
+			"alpha",
+			"Beta",
+			"Work",
+		]);
+		expect(
+			sortProfilesByName(
+				[{ name: "يد" }, { name: "یاد" }, { name: "كلاس" }, { name: "کار" }],
+				(item) => item.name,
+				"fa",
+			).map((item) => item.name),
+		).toEqual(["کار", "كلاس", "یاد", "يد"]);
+		expect(
+			sortProfilesByName([{ name: "item 10" }, { name: "item 2" }], (item) => item.name, "en").map(
+				(item) => item.name,
+			),
+		).toEqual(["item 2", "item 10"]);
+	});
+
+	it("keeps the default profile first by stable ID and sorts remaining profiles alphabetically without mutating input", () => {
+		const items = [
+			{ id: "alpha", name: "Archive" },
+			{ id: "custom-default", name: "Zebra" },
+			{ id: "named-default", name: "Default" },
+			{ id: "fa-1", name: "گزارش" },
+			{ id: "fa-2", name: "پروژه" },
+		];
+		const original = items.map((item) => item.id);
+		const sorted = sortProfilesByName(items, (item) => item.name, "en", {
+			getId: (item) => item.id,
+			defaultId: "custom-default",
+		});
+		expect(items.map((item) => item.id)).toEqual(original);
+		expect(sorted.map((item) => item.id)).toEqual([
+			"custom-default",
+			"alpha",
+			"named-default",
+			"fa-2",
+			"fa-1",
+		]);
+		const faSorted = sortProfilesByName(items, (item) => item.name, "fa", {
+			getId: (item) => item.id,
+			defaultId: "custom-default",
+		});
+		expect(faSorted.map((item) => item.id)).toEqual([
+			"custom-default",
+			"fa-2",
+			"fa-1",
+			"alpha",
+			"named-default",
+		]);
+	});
+
+	it("orders the default profile first in settings, sorts remaining rows alphabetically, preserves default-profile protection, and hides the active indicator", async () => {
+		const { plugin, personal, work } = lifecycle();
+		const alpha = { ...work, id: "alpha", name: "Archive", notes: { ...work.notes } };
+		const zeta = { ...work, id: "zeta", name: "Zebra", notes: { ...work.notes } };
+		for (const kind of kinds) {
+			alpha.notes[`${kind}NotesPath`] = "Archive/" + personal.notes[`${kind}NotesPath`];
+			zeta.notes[`${kind}NotesPath`] = "Zebra/" + personal.notes[`${kind}NotesPath`];
+		}
+		await plugin.saveProfiles([personal, zeta, alpha], undefined);
+		plugin.activeProfileId = alpha.id;
+
+		const inspectRows = () => {
+			const defs = getProfileSettings(plugin, vi.fn(), vi.fn()).slice(1);
+			return defs.map((item) => {
+				const descs: string[] = [];
+				const buttons: string[] = [];
+				let icon = "";
+				const btn = {
+					setButtonText(text: string) {
+						buttons.push(text);
+						return this;
+					},
+					setIcon(name: string) {
+						icon = name;
+						return this;
+					},
+					setTooltip() {
+						return this;
+					},
+					onClick() {
+						return this;
+					},
+				};
+				const setting = {
+					setClass: vi.fn(),
+					setDesc: (desc: string) => descs.push(desc),
+					nameEl: { empty: vi.fn(), createEl: vi.fn() },
+					addButton: (cb: (b: typeof btn) => void) => cb(btn),
+					addExtraButton: (cb: (b: typeof btn) => void) => {
+						cb(btn);
+						buttons.push(icon);
+					},
+				};
+				if ("render" in item) item.render!(setting as unknown as Setting, {} as SettingGroup);
+				return {
+					name: "name" in item ? item.name : "",
+					desc: descs.join("|"),
+					hasDelete: buttons.includes("trash"),
+				};
+			});
+		};
+
+		try {
+			// Default profile always appears first even though "Archive" sorts before "Default",
+			// and active non-default profile ("Archive") stays in alphabetical order.
+			expect(inspectRows()).toEqual([
+				{ name: "Default", desc: "", hasDelete: false },
+				{ name: "Archive", desc: "", hasDelete: true },
+				{ name: "Zebra", desc: "", hasDelete: true },
+			]);
+			// Stored order and active selection are untouched.
+			expect(profiles(plugin.setting).map((p) => p.id)).toEqual([personal.id, zeta.id, alpha.id]);
+			expect(plugin.activeProfileId).toBe(alpha.id);
+
+			// Switching active profile or language never introduces an Active/فعال indicator.
+			plugin.activeProfileId = personal.id;
+			setLocal("fa");
+			const faRows = inspectRows();
+			expect(faRows.map((row) => row.name)).toEqual(["Default", "Archive", "Zebra"]);
+			for (const row of faRows) {
+				expect(row.desc).not.toContain(t("profiles.active", "fa"));
+				expect(row.desc).not.toContain(t("profiles.active", "en"));
+			}
+			// Renamed default profile keeps its first position and structural Default label even when named "یادداشت"
+			// and another profile is named "Default".
+			await plugin.saveProfiles(
+				[{ ...personal, name: "یادداشت" }, zeta, { ...alpha, name: "Default" }],
+				plugin.setting.profiles,
+			);
+			const renamedRows = inspectRows();
+			expect(renamedRows).toEqual([
+				{ name: "یادداشت", desc: t("profiles.default", "fa"), hasDelete: false },
+				{ name: "Default", desc: "", hasDelete: true },
+				{ name: "Zebra", desc: "", hasDelete: true },
+			]);
+			expect(profiles(plugin.setting).map((p) => p.id)).toEqual([personal.id, zeta.id, alpha.id]);
+		} finally {
+			setLocal("en");
+		}
 	});
 });

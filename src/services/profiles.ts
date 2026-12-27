@@ -9,6 +9,7 @@ import type {
 	OptionalNoteKind,
 	Profile,
 	ProfileData,
+	TLocale,
 	TSetting,
 } from "src/types";
 import { compile, validate } from "persian-date-engine";
@@ -188,6 +189,40 @@ function checkDaily(b: NotePathBuilder, format: string) {
 }
 export function normalizeProfileName(name: string): string {
 	return name.trim().normalize("NFC").toLowerCase();
+}
+
+const profileCollators = new Map<TLocale, Intl.Collator>();
+
+function getProfileCollator(locale: TLocale): Intl.Collator {
+	let collator = profileCollators.get(locale);
+	if (!collator) {
+		collator = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
+		profileCollators.set(locale, collator);
+	}
+	return collator;
+}
+
+export function getDefaultProfileId(s: TSetting): string {
+	return s.profiles?.defaultProfile?.id ?? "default";
+}
+
+export function sortProfilesByName<T>(
+	items: readonly T[],
+	getName: (item: T) => string,
+	locale: TLocale = "en",
+	options?: { getId?: (item: T) => string; defaultId?: string },
+): T[] {
+	const collator = getProfileCollator(locale);
+	const defaultId = options?.defaultId;
+	const getId = options?.getId;
+	return [...items].sort((a, b) => {
+		if (defaultId !== undefined && getId) {
+			const aIsDefault = getId(a) === defaultId;
+			const bIsDefault = getId(b) === defaultId;
+			if (aIsDefault !== bIsDefault) return aIsDefault ? -1 : 1;
+		}
+		return collator.compare(getName(a).trim(), getName(b).trim());
+	});
 }
 
 export type ProfileFieldKey = "profileName" | `${NoteKind}NotesPath` | `${NoteKind}TemplatePath`;

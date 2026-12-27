@@ -12,7 +12,7 @@ Use [English](../src/languages/local/en.json) and [Persian](../src/languages/loc
 
 Start with the [setting shape](../src/types/index.ts) and [defaults](../src/constants/setting/index.ts). Validate persisted input before any migration write. Add a section control with bilingual copy and trace its path through `CalendarSettingTab.setControlValue`.
 
-- The Profiles tab lists each profile with its status and edit action. Only additional profiles can be removed.
+- The Profiles tab always displays the default profile first (identified by its stable ID, independent of its display name or the active profile), followed by remaining profiles sorted alphabetically by name with an edit action and no active-profile indicator. Only additional profiles can be removed.
 - The Periodic notes heading leads directly into four toggles with titles only, in weekly, monthly, seasonal, yearly order. Each enabled note type has its own heading with Folder above Template. Toggle, folder, and template edits stay in the profile draft until Save. Cancel discards them. Disabled note types hide their entire group, skip validation, and preserve their saved paths internally. Validate cross-profile overlap and round trips in [profiles.ts](../src/services/profiles.ts).
 - Ordinary controls mutate shared settings. [Setting effects](../src/templates/Setting/settingEffects.ts) schedule saves and refreshes. Daily naming persists immediately and debounces rendering. Keep naming validity and membership invalidation aligned through `namingKeys`.
 - The Calendars tab starts with the primary calendar selector. The Events tab groups event display and vault sources above Holidays, which includes the official holiday and weekday toggles.

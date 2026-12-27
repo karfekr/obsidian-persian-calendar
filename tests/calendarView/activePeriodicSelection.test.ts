@@ -873,3 +873,57 @@ it("hides week numbers and refresh icon when weekly notes are disabled", async (
 	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).not.toBeNull();
 	await view.onClose();
 });
+
+it("keeps the default profile first in the calendar header dropdown and sorts remaining options alphabetically by locale", async () => {
+	const baseDefault = profiles(DEFAULT_SETTING)[0];
+	const personal = { ...baseDefault, id: "custom-default", name: "Zebra Default" };
+	const makeProfile = (id: string, name: string) => {
+		const notes = { ...baseDefault.notes };
+		for (const k of kinds) notes[`${k}NotesPath`] = `${id}/${baseDefault.notes[`${k}NotesPath`]}`;
+		return { ...baseDefault, id, name, notes };
+	};
+	const zebra = makeProfile("zebra", "Zebra");
+	const archive = makeProfile("archive", "Default");
+	const persianWork = makeProfile("fa-work", "کار");
+	const persianProj = makeProfile("fa-proj", "پروژه");
+
+	const { view, containerEl } = createHarness({
+		language: "en",
+		...profilePatch([personal, zebra, archive, persianWork, persianProj]),
+	});
+	const plugin = view["notesService"].plugin;
+	plugin.noteService = view["notesService"];
+	plugin.activeProfileId = "zebra";
+	await view.onOpen();
+
+	const getOptions = () => {
+		const selector = containerEl.querySelector(".persian-calendar__profiles") as MockNode & {
+			value: string;
+		};
+		return {
+			names: selector.children.map((opt) => opt.textContent),
+			value: selector.value,
+		};
+	};
+
+	expect(getOptions()).toEqual({
+		names: ["Zebra Default", "Default", "Zebra", "پروژه", "کار"],
+		value: "zebra",
+	});
+	expect(profiles(plugin.setting).map((p) => p.id)).toEqual([
+		personal.id,
+		"zebra",
+		"archive",
+		"fa-work",
+		"fa-proj",
+	]);
+
+	plugin.setting.language = "fa";
+	view.render();
+	expect(getOptions()).toEqual({
+		names: ["Zebra Default", "پروژه", "کار", "Default", "Zebra"],
+		value: "zebra",
+	});
+
+	await view.onClose();
+});

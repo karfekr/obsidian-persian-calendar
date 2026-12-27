@@ -2,8 +2,9 @@ import { bindCalendarButton } from "../keyboard";
 import { setIcon, setTooltip } from "obsidian";
 import { t } from "src/languages";
 import type { NoteService } from "src/services";
+import { getDefaultProfileId, sortProfilesByName } from "src/services/profiles";
 import type CalendarState from "src/templates/CalendarView/CalendarState";
-import type { TSetting } from "src/types";
+import type { Profile, TSetting } from "src/types";
 import { jalaliMonthToRangeDash } from "src/utils/dashUtils";
 import { dateToJalali, jalaliMonthName, todayTehran } from "src/utils/dateUtils";
 import { resolveCalendarDirection, resolvePrimaryCalendar } from "src/utils/calendarLayout";
@@ -40,9 +41,20 @@ export default class CalendarHeaderRender {
 				cls: "dropdown persian-calendar__profiles",
 				attr: { "aria-label": t("profiles.switch"), dir: "auto" },
 			});
-			for (const service of notes.all)
-				if (service.profile)
-					selector.createEl("option", { text: service.profile.name }).value = service.profile.id;
+			const defaultProfileId = getDefaultProfileId(notes.plugin.setting);
+			const sortedServices = sortProfilesByName(
+				notes.all.filter((service): service is NoteService & { profile: Profile } =>
+					Boolean(service.profile),
+				),
+				(service) => service.profile.name,
+				this.setting.language === "fa" ? "fa" : "en",
+				{
+					getId: (service) => service.profile.id,
+					defaultId: defaultProfileId,
+				},
+			);
+			for (const service of sortedServices)
+				selector.createEl("option", { text: service.profile.name }).value = service.profile.id;
 			selector.value = notes.profile?.id ?? "";
 			selector.addEventListener("change", () => notes.plugin.selectProfile(selector.value));
 		}

@@ -2,16 +2,18 @@ import { AbstractInputSuggest, ButtonComponent, prepareFuzzySearch, setIcon } fr
 import type { Setting, SettingDefinitionItem, TFile, TFolder } from "obsidian";
 import createNoteModal from "src/components/ConfirmModal";
 import { DEFAULT_SETTING } from "src/constants/setting";
-import { getDirection, t } from "src/languages";
+import { getDirection, getLocal, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import {
 	enabledKinds,
 	enablementKeys,
+	getDefaultProfileId,
 	kinds,
 	noteEnablement,
 	noteStorage,
 	optionalKinds,
 	profiles,
+	sortProfilesByName,
 	validateProfileDraft,
 } from "src/services/profiles";
 import type { ProfileFieldKey, ProfileValidationIssue } from "src/services/profiles";
@@ -88,6 +90,11 @@ export function getProfileSettings(
 ): SettingDefinitionItem[] {
 	const expected = plugin.setting.profiles;
 	const list = profiles(plugin.setting);
+	const defaultProfileId = getDefaultProfileId(plugin.setting);
+	const sortedList = sortProfilesByName(list, (profile) => profile.name, getLocal(), {
+		getId: (profile) => profile.id,
+		defaultId: defaultProfileId,
+	});
 	let listErrorEl: HTMLElement | undefined;
 	const showListError = (message?: string) => {
 		if (!listErrorEl) return;
@@ -113,48 +120,48 @@ export function getProfileSettings(
 				}
 			},
 		},
-		...list.map((profile, index) => ({
-			name: profile.name,
-			render: (setting: Setting) => {
-				setting.setClass("persian-calendar-profile-row");
-				setting.nameEl.empty();
-				setting.nameEl.createEl("bdi", { text: profile.name, attr: { dir: "auto" } });
-				setting.setDesc(
-					[
-						index === 0 && profile.name !== t("profiles.default") ? t("profiles.default") : "",
-						profile.id === plugin.activeProfileId ? t("profiles.active") : "",
-					]
-						.filter(Boolean)
-						.join(" · "),
-				);
-				setting.addButton((b) => b.setButtonText(t("profiles.edit")).onClick(() => open(profile)));
-				if (index !== 0)
-					setting.addExtraButton((b) =>
-						b
-							.setIcon("trash")
-							.setTooltip(t("profiles.remove"))
-							.onClick(async () => {
-								showListError(undefined);
-								try {
-									if (
-										!(await createNoteModal(plugin.app, {
-											title: profile.name,
-											message: t("profiles.confirm"),
-										}))
-									)
-										return;
-									await plugin.saveProfiles(
-										list.filter((p) => p.id !== profile.id),
-										expected,
-									);
-									update();
-								} catch (e) {
-									showListError(extractErrorMessage(e));
-								}
-							}),
+		...sortedList.map((profile) => {
+			const isDefault = profile.id === defaultProfileId;
+			return {
+				name: profile.name,
+				render: (setting: Setting) => {
+					setting.setClass("persian-calendar-profile-row");
+					setting.nameEl.empty();
+					setting.nameEl.createEl("bdi", { text: profile.name, attr: { dir: "auto" } });
+					setting.setDesc(
+						isDefault && profile.name !== t("profiles.default") ? t("profiles.default") : "",
 					);
-			},
-		})),
+					setting.addButton((b) =>
+						b.setButtonText(t("profiles.edit")).onClick(() => open(profile)),
+					);
+					if (!isDefault)
+						setting.addExtraButton((b) =>
+							b
+								.setIcon("trash")
+								.setTooltip(t("profiles.remove"))
+								.onClick(async () => {
+									showListError(undefined);
+									try {
+										if (
+											!(await createNoteModal(plugin.app, {
+												title: profile.name,
+												message: t("profiles.confirm"),
+											}))
+										)
+											return;
+										await plugin.saveProfiles(
+											list.filter((p) => p.id !== profile.id),
+											expected,
+										);
+										update();
+									} catch (e) {
+										showListError(extractErrorMessage(e));
+									}
+								}),
+						);
+				},
+			};
+		}),
 	];
 }
 
