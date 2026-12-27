@@ -1,14 +1,21 @@
 import { AbstractInputSuggest, ButtonComponent, prepareFuzzySearch, setIcon } from "obsidian";
-import type { Setting, SettingDefinitionItem, TFolder } from "obsidian";
+import type { Setting, SettingDefinitionItem, TFile, TFolder } from "obsidian";
 import createNoteModal from "src/components/ConfirmModal";
 import { DEFAULT_SETTING } from "src/constants/setting";
 import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
-import { kinds, noteStorage, profiles, validateProfileDraft } from "src/services/profiles";
+import {
+	enabledKinds,
+	enablementKeys,
+	kinds,
+	noteEnablement,
+	noteStorage,
+	optionalKinds,
+	profiles,
+	validateProfileDraft,
+} from "src/services/profiles";
 import type { ProfileFieldKey, ProfileValidationIssue } from "src/services/profiles";
-import type { Profile, TSetting } from "src/types";
-import { getPathSettings } from "./PathSection";
-import { getTemplateSettings } from "./TemplateSection";
+import type { NoteEnablementKey, Profile, TSetting } from "src/types";
 
 function extractErrorMessage(error: unknown): string {
 	const raw = error instanceof Error ? error.message : String(error);
@@ -36,7 +43,7 @@ function renderIssueContent(el: HTMLElement, issue: ProfileValidationIssue) {
 	}
 	if (issue.field?.endsWith("TemplatePath")) {
 		const kind = issue.field.slice(0, -"TemplatePath".length);
-		const label = t(`setting.templates.${kind}.name`);
+		const label = t(`setting.noteTypes.${kind}`);
 		el.createSpan({ text: `${label}: ${issue.message}` });
 		return;
 	}
@@ -151,10 +158,9 @@ export function getProfileSettings(
 	];
 }
 
-const REQUIRED_FIELDS: ProfileFieldKey[] = [
-	"profileName",
-	...kinds.map((kind) => `${kind}NotesPath` as const),
-];
+function isEnablementKey(key: string): key is NoteEnablementKey {
+	return enablementKeys.some((item) => item === key);
+}
 
 export class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	getSuggestions(query: string): TFolder[] {
@@ -193,6 +199,7 @@ export class ProfileEditorPage {
 		private readonly plugin: PersianCalendarPlugin,
 		private readonly close: () => void,
 		private readonly source?: Profile,
+		private readonly onChange?: () => void,
 	) {
 		this.expected = plugin.setting.profiles;
 		this.list = profiles(plugin.setting);
@@ -204,15 +211,18 @@ export class ProfileEditorPage {
 				Math.random().toString(36).slice(2) + "-" + Date.now(),
 			name: source?.name ?? "",
 			notes,
-			showWeeklyNotes: source?.showWeeklyNotes ?? DEFAULT_SETTING.showWeeklyNotes,
-			showSeasonalNotes: source?.showSeasonalNotes ?? DEFAULT_SETTING.showSeasonalNotes,
+			...noteEnablement(source ?? DEFAULT_SETTING),
 		};
 		if (!source) for (const kind of kinds) notes[`${kind}NotesPath`] = "";
 	}
 
+	private requiredFields(): ProfileFieldKey[] {
+		return ["profileName", ...enabledKinds(this.draft).map((kind) => `${kind}NotesPath` as const)];
+	}
+
 	getControlValue(key: string): string | boolean | undefined {
 		if (key === "profileName") return this.draft.name;
-		if (key === "showWeeklyNotes" || key === "showSeasonalNotes") {
+		if (isEnablementKey(key)) {
 			return this.draft[key] ?? true;
 		}
 		return this.draft.notes[key as keyof Profile["notes"]];
@@ -220,8 +230,10 @@ export class ProfileEditorPage {
 
 	setControlValue(key: string, value: unknown): void {
 		if (this.saving) return;
-		if (key === "showWeeklyNotes" || key === "showSeasonalNotes") {
+		let toggled = false;
+		if (isEnablementKey(key)) {
 			if (typeof value !== "boolean") return;
+			toggled = this.draft[key] !== value;
 			this.draft[key] = value;
 		} else {
 			if (typeof value !== "string") return;
@@ -237,6 +249,9 @@ export class ProfileEditorPage {
 		} else {
 			this.renderFormError();
 		}
+		if (toggled) {
+			this.onChange?.();
+		}
 	}
 
 	private buildDraft(): Profile {
@@ -244,10 +259,12 @@ export class ProfileEditorPage {
 			...this.draft,
 			name: this.draft.name.trim(),
 			notes: noteStorage(this.draft.notes),
+			...noteEnablement(this.draft),
 		};
 	}
 
 	private refreshValidation(): ProfileValidationIssue[] {
+		const requiredFields = this.requiredFields();
 		const issues = validateProfileDraft(
 			this.plugin.setting,
 			this.buildDraft(),
@@ -257,7 +274,7 @@ export class ProfileEditorPage {
 		const nextFieldIssues = new Map<string, ProfileValidationIssue>();
 		const nextFormIssues: ProfileValidationIssue[] = [];
 		for (const issue of issues) {
-			if (issue.field && REQUIRED_FIELDS.includes(issue.field)) {
+			if (issue.field && requiredFields.includes(issue.field)) {
 				if (!nextFieldIssues.has(issue.field)) {
 					nextFieldIssues.set(issue.field, issue);
 				}
@@ -267,7 +284,7 @@ export class ProfileEditorPage {
 		}
 		this.fieldIssues = nextFieldIssues;
 		this.formIssues = nextFormIssues;
-		for (const key of REQUIRED_FIELDS) this.updateFieldError(key);
+		for (const key of this.requiredInputs.keys()) this.updateFieldError(key);
 		this.renderFormError();
 		return issues;
 	}
@@ -354,7 +371,7 @@ export class ProfileEditorPage {
 		this.saveError = undefined;
 		const issues = this.refreshValidation();
 		if (issues.length > 0) {
-			const firstInvalidKey = REQUIRED_FIELDS.find((key) => this.fieldIssues.has(key));
+			const firstInvalidKey = this.requiredFields().find((key) => this.fieldIssues.has(key));
 			const firstInvalidEl = firstInvalidKey ? this.requiredInputs.get(firstInvalidKey) : undefined;
 			firstInvalidEl?.focus?.();
 			return;
@@ -404,6 +421,7 @@ export class ProfileEditorPage {
 	}
 
 	getSettingDefinitions(container: HTMLElement): SettingDefinitionItem[] {
+		const activeKinds = enabledKinds(this.draft);
 		return [
 			{
 				name: t("profiles.name"),
@@ -426,24 +444,34 @@ export class ProfileEditorPage {
 					};
 				},
 			},
-			...getPathSettings((setting, key) => this.renderRequiredField(setting, key, true)),
-			...getTemplateSettings(),
 			{
 				type: "group",
-				heading: t("setting.sections.extraCalendars"),
+				heading: t("setting.sections.periodicNotes"),
+				items: optionalKinds.map((kind) => ({
+					name: t(`setting.periodicNotes.${kind}`),
+					control: { type: "toggle" as const, key: `${kind}NotesEnabled` },
+				})),
+			},
+			...activeKinds.map((kind) => ({
+				type: "group" as const,
+				heading: t(`setting.noteTypes.${kind}`),
+				cls: "persian-calendar-profile-storage",
 				items: [
 					{
-						name: t("setting.general.showWeeks.name"),
-						desc: t("setting.narrowSidebar"),
-						control: { type: "toggle", key: "showWeeklyNotes" },
+						name: t("setting.folder"),
+						render: (setting: Setting) =>
+							this.renderRequiredField(setting, `${kind}NotesPath`, true),
 					},
 					{
-						name: t("setting.general.showSeasons.name"),
-						desc: t("setting.narrowSidebar"),
-						control: { type: "toggle", key: "showSeasonalNotes" },
+						name: t("setting.template"),
+						control: {
+							type: "file" as const,
+							key: `${kind}TemplatePath`,
+							filter: (file: TFile) => file.extension === "md",
+						},
 					},
 				],
-			},
+			})),
 		];
 	}
 }

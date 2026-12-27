@@ -102,6 +102,7 @@ export default class CalendarSettingTab extends PluginSettingTab {
 				this.update();
 			},
 			source,
+			() => this.update(),
 		);
 		this.profilePage = page;
 		this.update();

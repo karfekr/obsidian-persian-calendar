@@ -2,7 +2,7 @@ import { normalizeTimelinePreferences } from "src/templates/DailyNotesTimeline/s
 import { DEFAULT_SETTING } from "src/constants/setting";
 import { t } from "src/languages";
 import { validateProfiles } from "../profiles";
-import type { TSetting, TWeekDays } from "src/types";
+import type { Profile, ProfileData, TSetting, TWeekDays } from "src/types";
 import { tokenize } from "persian-date-engine";
 
 // Time tokens were added in persian-date-engine@1.0.1 and were plain text in v3/v4 folder paths.
@@ -85,12 +85,25 @@ export function migrateV4PathPatternsToV5(
 
 type LegacyWeekendDays = "thursday-friday" | "friday" | "friday-saturday";
 
-export type RawStoredSettings = Omit<Partial<TSetting>, "weekendDays"> & {
-	weekendDays?: TWeekDays | LegacyWeekendDays;
-	legacyPlaceholdersMigrationSeen?: unknown;
-	legacyPlaceholdersMigrated?: unknown;
-	placeholderDeprecationNoticeSeen?: unknown;
+type LegacyVisibilityFields = {
+	showWeeklyNotes?: boolean;
+	showSeasonalNotes?: boolean;
 };
+
+type LegacyProfile = Omit<Profile, "notes"> & {
+	notes: Profile["notes"];
+} & LegacyVisibilityFields;
+
+export type RawStoredSettings = Omit<Partial<TSetting>, "weekendDays" | "profiles"> &
+	LegacyVisibilityFields & {
+		weekendDays?: TWeekDays | LegacyWeekendDays;
+		profiles?: Omit<ProfileData, "additional"> & {
+			additional: LegacyProfile[];
+		};
+		legacyPlaceholdersMigrationSeen?: unknown;
+		legacyPlaceholdersMigrated?: unknown;
+		placeholderDeprecationNoticeSeen?: unknown;
+	};
 
 const calendars = ["jalali", "gregorian"];
 const locales = ["en", "fa"];
@@ -124,6 +137,8 @@ function validateStored(data: unknown): asserts data is RawStoredSettings {
 	const stored = data as Record<string, unknown>;
 	for (const [key, value] of Object.entries({
 		...DEFAULT_SETTING,
+		showWeeklyNotes: true,
+		showSeasonalNotes: true,
 		legacyPathPatternsMigrated: false,
 		bracketedPathPatternsMigrated: false,
 		lastSeenVersion: "",
@@ -180,31 +195,73 @@ function migrateWeekendDays(value: RawStoredSettings["weekendDays"]): TWeekDays 
 	return days;
 }
 
+function migrateLegacyProfile(raw: LegacyProfile): Profile {
+	if (!raw || typeof raw !== "object") return raw;
+	const { showWeeklyNotes, showSeasonalNotes, ...rest } = raw;
+	if (
+		(showWeeklyNotes !== undefined && typeof showWeeklyNotes !== "boolean") ||
+		(showSeasonalNotes !== undefined && typeof showSeasonalNotes !== "boolean")
+	) {
+		invalid("profiles.additional");
+	}
+	return {
+		...rest,
+		weeklyNotesEnabled: rest.weeklyNotesEnabled ?? showWeeklyNotes ?? true,
+		monthlyNotesEnabled: rest.monthlyNotesEnabled ?? true,
+		seasonalNotesEnabled: rest.seasonalNotesEnabled ?? showSeasonalNotes ?? true,
+		yearlyNotesEnabled: rest.yearlyNotesEnabled ?? true,
+	};
+}
+
 export function applySettingsMigrations(rawStoredData: unknown): TSetting {
 	if (rawStoredData !== null) validateStored(rawStoredData);
-	if (rawStoredData?.profiles !== undefined) {
-		if (
-			rawStoredData.legacyPathPatternsMigrated !== true ||
-			rawStoredData.bracketedPathPatternsMigrated !== true
-		)
-			throw Error(t("profiles.invalid"));
-		if (rawStoredData.profiles?.version !== 1) invalid("profiles.version");
-		validateProfiles(rawStoredData as TSetting);
-	}
 	const {
 		weekendDays,
+		showWeeklyNotes,
+		showSeasonalNotes,
+		profiles: rawProfiles,
 		legacyPlaceholdersMigrationSeen: _legacySeen,
 		legacyPlaceholdersMigrated: _legacyMigrated,
 		placeholderDeprecationNoticeSeen: _noticeSeen,
 		...stored
 	} = rawStoredData ?? {};
-	let result = {
+
+	let migratedProfiles: ProfileData | undefined;
+	if (rawProfiles !== undefined) {
+		if (
+			rawStoredData?.legacyPathPatternsMigrated !== true ||
+			rawStoredData?.bracketedPathPatternsMigrated !== true
+		)
+			throw Error(t("profiles.invalid"));
+		if (
+			!rawProfiles ||
+			typeof rawProfiles !== "object" ||
+			rawProfiles.version !== 1 ||
+			!Array.isArray(rawProfiles.additional)
+		)
+			invalid("profiles.version");
+		migratedProfiles = {
+			...rawProfiles,
+			additional: rawProfiles.additional.map((p) => migrateLegacyProfile(p)),
+		};
+	}
+
+	let result: TSetting = {
 		...DEFAULT_SETTING,
 		...stored,
+		weeklyNotesEnabled: stored.weeklyNotesEnabled ?? showWeeklyNotes ?? true,
+		monthlyNotesEnabled: stored.monthlyNotesEnabled ?? true,
+		seasonalNotesEnabled: stored.seasonalNotesEnabled ?? showSeasonalNotes ?? true,
+		yearlyNotesEnabled: stored.yearlyNotesEnabled ?? true,
+		...(migratedProfiles !== undefined ? { profiles: migratedProfiles } : {}),
 		timeline: normalizeTimelinePreferences(stored.timeline),
 		weekendDays: migrateWeekendDays(weekendDays),
 		vaultEventSources: stored.vaultEventSources ?? [],
 	};
+
+	if (migratedProfiles !== undefined) {
+		validateProfiles(result);
+	}
 
 	if (rawStoredData === null) {
 		result.legacyPathPatternsMigrated = true;

@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import { TFile } from "obsidian";
+import { isNoteKindEnabled } from "src/services/profiles";
 import type NotePathBuilder from "src/services/NotePathBuilder";
 import type { TDateEngineContext, TJalali, TPeriodicNoteInfo, TSetting } from "src/types";
 import { parse } from "persian-date-engine";
@@ -226,10 +227,10 @@ export function matches(pathBuilder: NotePathBuilder, setting: TSetting, path: s
 	const daily: TPeriodicNoteInfo | null = date ? { type: "daily", ...date } : null;
 	return [
 		daily,
-		getWeeklyNoteInfo(pathBuilder, setting, file),
-		getMonthlyNoteInfo(pathBuilder, setting, file),
-		getSeasonalNoteInfo(pathBuilder, file),
-		getYearlyNoteInfo(pathBuilder, setting, file),
+		isNoteKindEnabled(setting, "weekly") ? getWeeklyNoteInfo(pathBuilder, setting, file) : null,
+		isNoteKindEnabled(setting, "monthly") ? getMonthlyNoteInfo(pathBuilder, setting, file) : null,
+		isNoteKindEnabled(setting, "seasonal") ? getSeasonalNoteInfo(pathBuilder, file) : null,
+		isNoteKindEnabled(setting, "yearly") ? getYearlyNoteInfo(pathBuilder, setting, file) : null,
 	].filter((x) => x !== null);
 }
 export function detectPeriodicNoteInfo(
@@ -243,9 +244,11 @@ export function detectPeriodicNoteInfo(
 	}
 
 	return (
-		getWeeklyNoteInfo(pathBuilder, setting, file) ??
-		getMonthlyNoteInfo(pathBuilder, setting, file) ??
-		getSeasonalNoteInfo(pathBuilder, file) ??
-		getYearlyNoteInfo(pathBuilder, setting, file)
+		(isNoteKindEnabled(setting, "weekly") ? getWeeklyNoteInfo(pathBuilder, setting, file) : null) ??
+		(isNoteKindEnabled(setting, "monthly")
+			? getMonthlyNoteInfo(pathBuilder, setting, file)
+			: null) ??
+		(isNoteKindEnabled(setting, "seasonal") ? getSeasonalNoteInfo(pathBuilder, file) : null) ??
+		(isNoteKindEnabled(setting, "yearly") ? getYearlyNoteInfo(pathBuilder, setting, file) : null)
 	);
 }

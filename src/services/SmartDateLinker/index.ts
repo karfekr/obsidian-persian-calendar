@@ -2,7 +2,8 @@ import type { CalendarDate } from "@internationalized/date";
 import type { EditorSuggestContext } from "obsidian";
 import { SMART_DATE_LINKS, WEEKDAYS_NAME } from "src/constants";
 import type NoteService from "../NoteService";
-import type { TNoteNavTarget } from "src/types";
+import type { NoteKind, TNoteNavTarget } from "src/types";
+import { isNoteKindEnabled } from "../profiles";
 import { jalaliToSeason } from "src/utils/dateUtils";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
@@ -20,6 +21,14 @@ import {
 	getWeekStartCalculator,
 	todayTehran,
 } from "src/utils/dateUtils";
+
+function smartDateKind(keyword: string): NoteKind {
+	if (keyword === "این هفته" || keyword === "هفته قبل" || keyword === "هفته بعد") return "weekly";
+	if (keyword === "این ماه" || keyword === "ماه قبل" || keyword === "ماه بعد") return "monthly";
+	if (keyword === "این فصل" || keyword === "فصل قبل" || keyword === "فصل بعد") return "seasonal";
+	if (keyword === "امسال" || keyword === "سال قبل" || keyword === "سال بعد") return "yearly";
+	return "daily";
+}
 
 export default class SmartDateLinker {
 	plugin: PersianCalendarPlugin;
@@ -129,6 +138,17 @@ export default class SmartDateLinker {
 
 		const weekDashFn = (d: CalendarDate) =>
 			dateToJWeekDash(d, undefined, { mode: this.plugin.setting.weekCalculation });
+		const targetKind = smartDateKind(keyword);
+		if (link) {
+			const effectiveService = service ?? this.plugin.noteService?.current;
+			if (
+				effectiveService
+					? !effectiveService.isKindEnabled(targetKind)
+					: !isNoteKindEnabled(this.plugin.setting, targetKind)
+			) {
+				return "@" + keyword;
+			}
+		}
 		const weekOffsets: Record<string, number> = { "این هفته": 0, "هفته قبل": -7, "هفته بعد": 7 };
 		if (keyword in weekOffsets) {
 			const target = this.adjustedDate(now, weekOffsets[keyword]);
@@ -184,9 +204,23 @@ export default class SmartDateLinker {
 		return {
 			trigger: /@\/?[^@\s]*$/,
 
-			getSuggestions: (query: string) => {
-				const normalized = query.startsWith("/") ? query.slice(1) : query;
-				return SMART_DATE_LINKS.filter((s) => s.startsWith(normalized));
+			getSuggestions: (query: string, ctx?: EditorSuggestContext) => {
+				const isPlain = query.startsWith("/");
+				const normalized = isPlain ? query.slice(1) : query;
+				const matches = SMART_DATE_LINKS.filter((s) => s.startsWith(normalized));
+				if (isPlain) return matches;
+				const owner =
+					this.plugin.setting.profiles && ctx?.file
+						? this.plugin.noteService.owner(ctx.file)
+						: null;
+				if (typeof owner === "string") return [];
+				const service = owner?.service ?? this.plugin.noteService?.current;
+				return matches.filter((keyword) => {
+					const kind = smartDateKind(keyword);
+					return service
+						? service.isKindEnabled(kind)
+						: isNoteKindEnabled(this.plugin.setting, kind);
+				});
 			},
 
 			onSelect: (value: string, ctx: EditorSuggestContext) => {

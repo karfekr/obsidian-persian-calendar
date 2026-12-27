@@ -77,8 +77,10 @@ export type THijriAnchor = TGregorian & THijri;
 
 export type TBoolSettingKeys = Extract<
 	keyof TSetting,
-	| "showSeasonalNotes"
-	| "showWeeklyNotes"
+	| "weeklyNotesEnabled"
+	| "monthlyNotesEnabled"
+	| "seasonalNotesEnabled"
+	| "yearlyNotesEnabled"
 	| "showInNoteNavigation"
 	| "showGeorgianDates"
 	| "showHijriDates"
@@ -107,6 +109,9 @@ export type TWeekDays = {
 };
 
 export type NoteKind = TNoteNavTarget["mode"];
+export type OptionalNoteKind = Exclude<NoteKind, "daily">;
+export type NoteEnablementKey = `${OptionalNoteKind}NotesEnabled`;
+export type NoteEnablement = Record<NoteEnablementKey, boolean>;
 export type NoteStorage = Record<`${NoteKind}NotesPath` | `${NoteKind}TemplatePath`, string>;
 export type NoteNaming = {
 	dailyNoteFormat: string;
@@ -118,9 +123,7 @@ export type Profile = {
 	id: string;
 	name: string;
 	notes: NoteStorage;
-	showWeeklyNotes?: boolean;
-	showSeasonalNotes?: boolean;
-};
+} & Partial<NoteEnablement>;
 export type ProfileData = {
 	version: 1;
 	defaultProfile: Pick<Profile, "id" | "name">;
@@ -128,7 +131,8 @@ export type ProfileData = {
 };
 
 export type TSetting = NoteStorage &
-	NoteNaming & {
+	NoteNaming &
+	NoteEnablement & {
 		profiles?: ProfileData;
 		timeline: TimelinePreferences;
 		lastSeenVersion?: string;
@@ -143,8 +147,6 @@ export type TSetting = NoteStorage &
 		askForDeleteNote: boolean;
 		openDailyNoteOnStartup: boolean;
 		dateFormat: TDateFormatWithoutHijri;
-		showSeasonalNotes: boolean;
-		showWeeklyNotes: boolean;
 		showInNoteNavigation: boolean;
 		// calendar appearance
 		primaryCalendar: TPrimaryCalendar;
@@ -193,7 +195,7 @@ export type TMonthGridCell = TJalali & {
 export type TSuggestProvider = {
 	/** Match the trigger at the end of the line, optionally capturing it after a boundary. */
 	trigger: RegExp;
-	getSuggestions: (query: string) => string[];
+	getSuggestions: (query: string, ctx?: EditorSuggestContext) => string[];
 	onSelect: (value: string, ctx: EditorSuggestContext) => string;
 };
 

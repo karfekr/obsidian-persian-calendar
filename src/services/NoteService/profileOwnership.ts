@@ -1,6 +1,6 @@
 import { t } from "src/languages";
 import type { Profile, TNoteNavTarget, TPeriodicNoteInfo, TSetting } from "src/types";
-import { folded, kinds, profiles, unsafe } from "../profiles";
+import { enabledKinds, folded, profiles, unsafe } from "../profiles";
 import type NoteService from "./index";
 import { matches } from "./periodicDetection";
 
@@ -34,7 +34,8 @@ export class ProfileNoteIndex {
 			const roots = new Map<string, Set<ProfileEntry>>();
 			const templates = new Set<string>();
 			for (const service of items) {
-				const prefixes = kinds.map(
+				const activeKinds = enabledKinds(service.setting);
+				const prefixes = activeKinds.map(
 					(kind) =>
 						service.pathBuilder
 							.normalizeFolderPath(service.setting[`${kind}NotesPath`])
@@ -46,7 +47,7 @@ export class ProfileNoteIndex {
 					if (!roots.has(key)) roots.set(key, new Set());
 					roots.get(key)?.add(entry);
 				}
-				for (const k of kinds) {
+				for (const k of activeKinds) {
 					const path = service.setting[`${k}TemplatePath`];
 					if (path) templates.add(folded(path));
 				}
@@ -59,7 +60,7 @@ export class ProfileNoteIndex {
 	isTemplate(path: string) {
 		if (!this.root.plugin.setting.profiles) {
 			const key = folded(path);
-			return kinds.some((kind) => {
+			return enabledKinds(this.root.setting).some((kind) => {
 				const template = this.root.setting[`${kind}TemplatePath`];
 				return template && folded(template) === key;
 			});
@@ -107,7 +108,7 @@ export class ProfileNoteIndex {
 
 /** Check that a resolved destination still belongs to the requested periodic note. */
 export function isPermittedNoteTarget(service: NoteService, path: string, target: TNoteNavTarget) {
-	if (!service.valid) return false;
+	if (!service.valid || !service.isKindEnabled(target.mode)) return false;
 	if (!service.profile) return true;
 	try {
 		const match = service.resolvePath(path);

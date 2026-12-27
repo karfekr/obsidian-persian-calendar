@@ -38,8 +38,10 @@ function fixture() {
 		id: "work",
 		name: "Work",
 		notes: { ...personal.notes },
-		showWeeklyNotes: personal.showWeeklyNotes,
-		showSeasonalNotes: personal.showSeasonalNotes,
+		weeklyNotesEnabled: personal.weeklyNotesEnabled,
+		monthlyNotesEnabled: personal.monthlyNotesEnabled,
+		seasonalNotesEnabled: personal.seasonalNotesEnabled,
+		yearlyNotesEnabled: personal.yearlyNotesEnabled,
 	};
 	for (const kind of kinds)
 		work.notes[`${kind}NotesPath`] = "Work/" + personal.notes[`${kind}NotesPath`];
@@ -191,7 +193,16 @@ it("loads persisted v5.7 settings and preserves existing journal paths through f
 	await plugin.loadSetting();
 
 	expect(plugin.setting).toMatchObject(oldSettings);
-	expect(profiles(plugin.setting)).toEqual([personal, work]);
+	expect(profiles(plugin.setting)).toEqual([
+		personal,
+		{
+			...work,
+			weeklyNotesEnabled: true,
+			monthlyNotesEnabled: true,
+			seasonalNotesEnabled: true,
+			yearlyNotesEnabled: true,
+		},
+	]);
 	expect(addresses()).toEqual(before);
 	expect(saveData).toHaveBeenCalledTimes(1);
 });
@@ -261,6 +272,13 @@ it("accepts disjoint nested roots and rejects a reserved file as a periodic dest
 	personal.notes.weeklyTemplatePath = "Journal/1405/Daily/Work/1405-08-12.md";
 	expect(validate).toThrow();
 });
+
+function folderRows(definitions: SettingDefinitionItem[]) {
+	return definitions.slice(2).map((group) => {
+		if (!("items" in group) || !group.items) throw Error("Missing folder settings");
+		return group.items[0];
+	});
+}
 
 function renderActions(item: SettingDefinitionItem) {
 	const actions = new Map<string, () => unknown>();
@@ -412,6 +430,39 @@ class HeaderNode {
 	}
 }
 
+it("groups folder and template controls by note type in both languages", () => {
+	const { plugin, personal } = lifecycle();
+	const page = new ProfileEditorPage(plugin, vi.fn(), personal);
+	const container = new HeaderNode("div") as unknown as HTMLElement;
+	try {
+		for (const locale of ["en", "fa"] as const) {
+			setLocal(locale);
+			const groups = page.getSettingDefinitions(container).slice(2);
+			const headings =
+				locale === "en"
+					? ["Daily Notes", "Weekly Notes", "Monthly Notes", "Seasonal Notes", "Yearly Notes"]
+					: ["روزنوشت", "هفته‌نوشت", "ماه‌نوشت", "فصل‌نوشت", "سال‌نوشت"];
+			expect(groups).toHaveLength(headings.length);
+			for (const [index, group] of groups.entries()) {
+				if (!("items" in group) || !group.items) throw Error("Missing note settings");
+				expect(group).toMatchObject({ type: "group", heading: headings[index] });
+				expect(group.items).toHaveLength(2);
+				const [folder, template] = group.items;
+				expect(folder).toMatchObject({ name: locale === "en" ? "Folder" : "پوشه" });
+				expect(folder).toHaveProperty("render");
+				expect(template).toMatchObject({
+					name: locale === "en" ? "Template" : "قالب",
+					control: { type: "file", key: `${kinds[index]}TemplatePath` },
+				});
+				expect(folder).not.toHaveProperty("desc");
+				expect(template).not.toHaveProperty("desc");
+			}
+		}
+	} finally {
+		setLocal("en");
+	}
+});
+
 it("lists profiles and uses Save and Cancel in the editor header in both languages", async () => {
 	const { plugin, personal, saveData } = lifecycle();
 	const cleanups: (() => void)[] = [];
@@ -430,7 +481,7 @@ it("lists profiles and uses Save and Cancel in the editor header in both languag
 		tab.getSettingDefinitions().find((item) => "name" in item && item.name === name)!;
 	const renderEditor = async (title: string, direction: "ltr" | "rtl") => {
 		const page = tab.getSettingDefinitions();
-		expect(page).toHaveLength(4);
+		expect(page).toHaveLength(2 + kinds.length);
 		expect(page[0]).toMatchObject({ name: t("profiles.name") });
 		container.children = [];
 		const card = container.createDiv({ cls: "setting-group" });
@@ -491,9 +542,7 @@ it("lists profiles and uses Save and Cancel in the editor header in both languag
 		expect(tab.getControlValue("dailyNoteFormat")).toBeUndefined();
 		expect(tab.getControlValue("monthlyNoteNaming")).toBeUndefined();
 		expect(tab.getControlValue("yearlyNoteNaming")).toBeUndefined();
-		const [, paths] = tab.getSettingDefinitions();
-		if (!("items" in paths) || !paths.items) throw Error("Missing profile path fields");
-		const inputs = paths.items.map((item) => renderRequiredInput(item));
+		const inputs = folderRows(tab.getSettingDefinitions()).map((item) => renderRequiredInput(item));
 		expect(inputs).toHaveLength(5);
 		for (const field of [name, ...inputs]) {
 			expect(field.initial).toBe("");
@@ -692,13 +741,11 @@ it("suggests vault folders with nested paths and integrates with ProfileEditorPa
 		const container = new HeaderNode("div");
 		const page = new ProfileEditorPage(plugin, vi.fn());
 		const defs = page.getSettingDefinitions(container as unknown as HTMLElement);
-		const [, paths] = defs;
-		if (!("items" in paths) || !paths.items) throw Error("Missing profile path fields");
 
 		const nameField = renderRequiredInput(defs[0]);
 		expect(createdSuggests).toHaveLength(0);
 
-		const pathInputs = paths.items.map((item) => {
+		const pathInputs = folderRows(defs).map((item) => {
 			let currentValue = "";
 			const attrs = new Map<string, string>();
 			const input = {
@@ -916,9 +963,7 @@ describe("default profile renaming and inline validation", () => {
 			};
 		};
 		const name = renderField(defs[0]);
-		const [, pathsGroup] = defs;
-		if (!("items" in pathsGroup) || !pathsGroup.items) throw Error("Missing path group");
-		const paths = pathsGroup.items.map(renderField);
+		const paths = folderRows(defs).map(renderField);
 		return {
 			container,
 			name,
@@ -969,8 +1014,10 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "شخصی",
 				notes: originalNotes,
-				showWeeklyNotes: true,
-				showSeasonalNotes: true,
+				weeklyNotesEnabled: true,
+				monthlyNotesEnabled: true,
+				seasonalNotesEnabled: true,
+				yearlyNotesEnabled: true,
 			});
 
 			// Restart and verify persistence.
@@ -980,8 +1027,10 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "شخصی",
 				notes: originalNotes,
-				showWeeklyNotes: true,
-				showSeasonalNotes: true,
+				weeklyNotesEnabled: true,
+				monthlyNotesEnabled: true,
+				seasonalNotesEnabled: true,
+				yearlyNotesEnabled: true,
 			});
 
 			// Add a second profile, switch active to it, then rename the inactive default profile.
@@ -999,8 +1048,10 @@ describe("default profile renaming and inline validation", () => {
 				id: "default",
 				name: "Work / شخصی",
 				notes: originalNotes,
-				showWeeklyNotes: true,
-				showSeasonalNotes: true,
+				weeklyNotesEnabled: true,
+				monthlyNotesEnabled: true,
+				seasonalNotesEnabled: true,
+				yearlyNotesEnabled: true,
 			});
 			expect(profiles(plugin.setting)[1]).toEqual(work);
 
@@ -1168,76 +1219,236 @@ describe("default profile renaming and inline validation", () => {
 		expect(errorBlock).not.toMatch(/text-align:\s*(left|right)/);
 	});
 
-	it("configures weekly and seasonal note visibility only inside profiles and persists each profile independently", async () => {
-		const { plugin, work, saveData } = lifecycle();
+	it("configures periodic note enablement only inside profiles, persists independently, hides fields, excludes validation, and restores saved paths", async () => {
+		const { plugin, work, saveData, filesChanged } = lifecycle();
 		await plugin.loadSetting();
-		expect(plugin.setting.showWeeklyNotes).toBe(true);
-		expect(plugin.setting.showSeasonalNotes).toBe(true);
+		expect(plugin.setting.weeklyNotesEnabled).toBe(true);
+		expect(plugin.setting.monthlyNotesEnabled).toBe(true);
+		expect(plugin.setting.seasonalNotesEnabled).toBe(true);
+		expect(plugin.setting.yearlyNotesEnabled).toBe(true);
 
-		// General settings do not expose weekly or seasonal visibility toggles
+		// General settings do not expose periodic note enablement toggles
 		const generalKeys = getGeneralSettings().flatMap((group) =>
 			"items" in group && group.items
 				? group.items.map((item) => ("control" in item ? item.control?.key : undefined))
 				: [],
 		);
-		expect(generalKeys).not.toContain("showWeeklyNotes");
-		expect(generalKeys).not.toContain("showSeasonalNotes");
-
-		// Create second profile with seasonal disabled and weekly enabled
-		const workDraft = { ...work, showWeeklyNotes: true, showSeasonalNotes: false };
-		const page = new ProfileEditorPage(plugin, vi.fn());
-		page.setControlValue("profileName", workDraft.name);
-		for (const kind of kinds) {
-			page.setControlValue(`${kind}NotesPath`, workDraft.notes[`${kind}NotesPath`]);
+		for (const key of [
+			"weeklyNotesEnabled",
+			"monthlyNotesEnabled",
+			"seasonalNotesEnabled",
+			"yearlyNotesEnabled",
+			"showWeeklyNotes",
+			"showSeasonalNotes",
+		]) {
+			expect(generalKeys).not.toContain(key);
 		}
-		expect(page.getControlValue("showWeeklyNotes")).toBe(true);
-		expect(page.getControlValue("showSeasonalNotes")).toBe(true);
-		page.setControlValue("showSeasonalNotes", false);
-		await (page as unknown as { commit: () => Promise<void> }).commit();
 
+		// Create second profile with only daily and weekly enabled; disabled folders stay blank and pass validation
+		const onChange = vi.fn();
+		const page = new ProfileEditorPage(plugin, vi.fn(), undefined, onChange);
+		page.setControlValue("profileName", work.name);
+		page.setControlValue("dailyNotesPath", work.notes.dailyNotesPath);
+		page.setControlValue("weeklyNotesPath", work.notes.weeklyNotesPath);
+		page.setControlValue("monthlyNotesPath", "../invalid-disabled-path");
+		page.setControlValue("monthlyTemplatePath", "bad-template.txt");
+		page.setControlValue("seasonalTemplatePath", "also-bad.txt");
+		page.setControlValue("yearlyNotesPath", "Journal/[jYYYY]"); // overlaps default, ignored while disabled
+
+		for (const key of [
+			"weeklyNotesEnabled",
+			"monthlyNotesEnabled",
+			"seasonalNotesEnabled",
+			"yearlyNotesEnabled",
+		]) {
+			expect(page.getControlValue(key)).toBe(true);
+		}
+
+		page.setControlValue("monthlyNotesEnabled", false);
+		page.setControlValue("seasonalNotesEnabled", false);
+		page.setControlValue("yearlyNotesEnabled", false);
+		expect(onChange).toHaveBeenCalledTimes(3);
+
+		const container = new HeaderNode("div") as unknown as HTMLElement;
+		for (const locale of ["fa", "en"] as const) {
+			setLocal(locale);
+			const { setting } = locale === "fa" ? fa : en;
+			const [, periodicGroup] = page.getSettingDefinitions(container);
+			expect(periodicGroup).toEqual({
+				type: "group",
+				heading: setting.sections.periodicNotes,
+				items: (["weekly", "monthly", "seasonal", "yearly"] as const).map((kind) => ({
+					name: setting.periodicNotes[kind],
+					control: { type: "toggle", key: `${kind}NotesEnabled` },
+				})),
+			});
+		}
+		const groups = page.getSettingDefinitions(container).slice(2);
+		expect(groups).toHaveLength(2);
+		expect(groups[0]).toMatchObject({ heading: "Daily Notes" });
+		expect(groups[1]).toMatchObject({ heading: "Weekly Notes" });
+		page.setControlValue("weeklyNotesEnabled", false);
+		const dailyOnly = page.getSettingDefinitions(container).slice(2);
+		expect(dailyOnly).toHaveLength(1);
+		page.setControlValue("weeklyNotesEnabled", true);
+
+		// Save succeeds even though disabled monthly/seasonal/yearly paths and templates are invalid or overlapping
+		await (page as unknown as { commit: () => Promise<void> }).commit();
 		expect(saveData).toHaveBeenCalledTimes(1);
+		expect(filesChanged).toHaveBeenCalledTimes(1);
+
 		await plugin.loadSetting();
 		let [savedDefault, savedWork] = profiles(plugin.setting);
-		expect(savedDefault.showWeeklyNotes).toBe(true);
-		expect(savedDefault.showSeasonalNotes).toBe(true);
-		expect(savedWork.showWeeklyNotes).toBe(true);
-		expect(savedWork.showSeasonalNotes).toBe(false);
+		expect(savedDefault.weeklyNotesEnabled).toBe(true);
+		expect(savedDefault.monthlyNotesEnabled).toBe(true);
+		expect(savedDefault.seasonalNotesEnabled).toBe(true);
+		expect(savedDefault.yearlyNotesEnabled).toBe(true);
+		expect(savedWork.weeklyNotesEnabled).toBe(true);
+		expect(savedWork.monthlyNotesEnabled).toBe(false);
+		expect(savedWork.seasonalNotesEnabled).toBe(false);
+		expect(savedWork.yearlyNotesEnabled).toBe(false);
+		// Saved paths and templates are preserved internally
+		expect(savedWork.notes.monthlyNotesPath).toBe("../invalid-disabled-path");
+		expect(savedWork.notes.monthlyTemplatePath).toBe("bad-template.txt");
 
-		// Edit second profile to disable weekly notes as well without affecting default profile
+		// Re-enabling restores the preserved values and exposes them in settings again
 		const editWork = new ProfileEditorPage(plugin, vi.fn(), savedWork);
-		expect(editWork.getControlValue("showWeeklyNotes")).toBe(true);
-		expect(editWork.getControlValue("showSeasonalNotes")).toBe(false);
-		editWork.setControlValue("showWeeklyNotes", false);
+		editWork.setControlValue("monthlyNotesEnabled", true);
+		expect(editWork.getControlValue("monthlyNotesPath")).toBe("../invalid-disabled-path");
+		expect(editWork.getControlValue("monthlyTemplatePath")).toBe("bad-template.txt");
+		const reenabledDefs = editWork.getSettingDefinitions(
+			new HeaderNode("div") as unknown as HTMLElement,
+		);
+		const reenabledTemplateKeys = reenabledDefs.slice(2).map((group) => {
+			const item = "items" in group ? group.items?.[1] : undefined;
+			return item && "control" in item ? item.control?.key : undefined;
+		});
+		expect(reenabledTemplateKeys).toEqual([
+			"dailyTemplatePath",
+			"weeklyTemplatePath",
+			"monthlyTemplatePath",
+		]);
+
+		// Validation rejects the restored invalid monthly path/template once re-enabled
+		const reenabledIssues = validateProfileDraft(
+			plugin.setting,
+			{ ...savedWork, monthlyNotesEnabled: true },
+			[savedDefault, savedWork],
+			true,
+		);
+		expect(reenabledIssues.some((issue) => issue.field === "monthlyNotesPath")).toBe(true);
+		expect(reenabledIssues.some((issue) => issue.field === "monthlyTemplatePath")).toBe(true);
+
+		// Fixing and disabling weekly on default profile preserves full isolation
+		editWork.setControlValue("monthlyNotesPath", work.notes.monthlyNotesPath);
+		editWork.setControlValue("monthlyTemplatePath", "Templates/Monthly.md");
 		await (editWork as unknown as { commit: () => Promise<void> }).commit();
+		expect(filesChanged).toHaveBeenCalledTimes(2);
 
-		await plugin.loadSetting();
-		[savedDefault, savedWork] = profiles(plugin.setting);
-		expect(savedDefault.showWeeklyNotes).toBe(true);
-		expect(savedDefault.showSeasonalNotes).toBe(true);
-		expect(savedWork.showWeeklyNotes).toBe(false);
-		expect(savedWork.showSeasonalNotes).toBe(false);
-
-		// Edit default profile independently without affecting second profile
 		const editDefault = new ProfileEditorPage(plugin, vi.fn(), savedDefault);
-		editDefault.setControlValue("showWeeklyNotes", false);
+		editDefault.setControlValue("weeklyNotesEnabled", false);
 		await (editDefault as unknown as { commit: () => Promise<void> }).commit();
 
 		await plugin.loadSetting();
 		[savedDefault, savedWork] = profiles(plugin.setting);
-		expect(savedDefault.showWeeklyNotes).toBe(false);
-		expect(savedDefault.showSeasonalNotes).toBe(true);
-		expect(savedWork.showWeeklyNotes).toBe(false);
-		expect(savedWork.showSeasonalNotes).toBe(false);
+		expect(savedDefault.weeklyNotesEnabled).toBe(false);
+		expect(savedDefault.monthlyNotesEnabled).toBe(true);
+		expect(savedWork.weeklyNotesEnabled).toBe(true);
+		expect(savedWork.monthlyNotesEnabled).toBe(true);
+		expect(savedWork.seasonalNotesEnabled).toBe(false);
+		expect(savedWork.yearlyNotesEnabled).toBe(false);
 
-		// Rejects non-boolean profile visibility flags
+		// Rejects non-boolean profile enablement flags
 		expect(() =>
 			validateProfiles({
 				...plugin.setting,
 				profiles: {
 					...plugin.setting.profiles!,
-					additional: [{ ...savedWork, showWeeklyNotes: "no" as unknown as boolean }],
+					additional: [{ ...savedWork, weeklyNotesEnabled: "no" as unknown as boolean }],
 				},
 			}),
 		).toThrow();
+	});
+
+	it("migrates legacy showWeeklyNotes and showSeasonalNotes per profile and defaults monthly and yearly to enabled", async () => {
+		const { s, personal, work } = fixture();
+		const legacy = {
+			...s,
+			showWeeklyNotes: false,
+			showSeasonalNotes: true,
+			profiles: {
+				version: 1,
+				defaultProfile: { id: personal.id, name: personal.name },
+				additional: [
+					{
+						id: work.id,
+						name: work.name,
+						notes: { ...work.notes, seasonalNotesPath: "" },
+						showWeeklyNotes: true,
+						showSeasonalNotes: false,
+					},
+				],
+			},
+		} as Record<string, unknown>;
+		delete legacy.weeklyNotesEnabled;
+		delete legacy.monthlyNotesEnabled;
+		delete legacy.seasonalNotesEnabled;
+		delete legacy.yearlyNotesEnabled;
+
+		const migrated = applySettingsMigrations(legacy);
+		expect(migrated.weeklyNotesEnabled).toBe(false);
+		expect(migrated.monthlyNotesEnabled).toBe(true);
+		expect(migrated.seasonalNotesEnabled).toBe(true);
+		expect(migrated.yearlyNotesEnabled).toBe(true);
+		expect("showWeeklyNotes" in migrated).toBe(false);
+		expect("showSeasonalNotes" in migrated).toBe(false);
+
+		const [migratedDefault, migratedWork] = profiles(migrated);
+		expect(migratedDefault.weeklyNotesEnabled).toBe(false);
+		expect(migratedDefault.monthlyNotesEnabled).toBe(true);
+		expect(migratedDefault.seasonalNotesEnabled).toBe(true);
+		expect(migratedDefault.yearlyNotesEnabled).toBe(true);
+		expect(migratedWork.weeklyNotesEnabled).toBe(true);
+		expect(migratedWork.monthlyNotesEnabled).toBe(true);
+		expect(migratedWork.seasonalNotesEnabled).toBe(false);
+		expect(migratedWork.yearlyNotesEnabled).toBe(true);
+		expect("showWeeklyNotes" in migratedWork).toBe(false);
+		expect("showSeasonalNotes" in migratedWork).toBe(false);
+
+		// Idempotent on second migration
+		expect(applySettingsMigrations(migrated)).toEqual(migrated);
+
+		// Rejects non-boolean legacy flags on root and additional profiles
+		expect(() => applySettingsMigrations({ ...s, showWeeklyNotes: "false" })).toThrow();
+		expect(() =>
+			applySettingsMigrations({
+				...legacy,
+				profiles: {
+					...(legacy.profiles as object),
+					additional: [{ ...work, showSeasonalNotes: 0 }],
+				},
+			}),
+		).toThrow();
+
+		// loadSetting writes back migrated settings automatically
+		const saveData = vi.fn(async () => {});
+		const plugin = Object.assign(
+			Object.create(PersianCalendarPlugin.prototype) as PersianCalendarPlugin,
+			{
+				app: {
+					workspace: { getLeavesOfType: () => [] },
+					loadLocalStorage: () => "default",
+					saveLocalStorage: vi.fn(),
+				},
+				saveData,
+				loadData: async () => structuredClone(legacy),
+				setting: s,
+				activeProfileId: "default",
+			},
+		);
+		await plugin.loadSetting();
+		expect(saveData).toHaveBeenCalledTimes(1);
+		expect(plugin.setting.weeklyNotesEnabled).toBe(false);
+		expect(plugin.setting.profiles?.additional[0].seasonalNotesEnabled).toBe(false);
 	});
 });

@@ -22,7 +22,7 @@ export class ProfileNotePicker extends Modal {
 		const selected = plugin.noteService.current;
 		for (const service of plugin.noteService.all) {
 			const profile = service.profile;
-			if (!profile) continue;
+			if (!profile || !service.isKindEnabled(target.mode)) continue;
 			const available = service.available(target);
 			const status = available
 				? service.getPeriodicNoteFile(target)

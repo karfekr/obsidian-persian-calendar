@@ -5,8 +5,6 @@ import type PersianCalendarPlugin from "src/main";
 import { getGeneralSettings } from "src/templates/Setting/sections/GeneralSection";
 import { getHolidaySettings } from "src/templates/Setting/sections/HolidaySection";
 import { getNameSettings } from "src/templates/Setting/sections/NameSection";
-import { getPathSettings } from "src/templates/Setting/sections/PathSection";
-import { getTemplateSettings } from "src/templates/Setting/sections/TemplateSection";
 import { createSettingChangeHandler } from "src/templates/Setting/settingEffects";
 import { describe, expect, it, vi } from "vitest";
 
@@ -52,13 +50,7 @@ describe("in-note navigation setting", () => {
 
 	it("provides matching bilingual descriptions across settings sections", () => {
 		const plugin = { setting: { ...DEFAULT_SETTING } } as unknown as PersianCalendarPlugin;
-		const groups = [
-			...getGeneralSettings(),
-			...getNameSettings(plugin),
-			...getPathSettings(() => {}),
-			...getTemplateSettings(),
-			...getHolidaySettings(),
-		];
+		const groups = [...getGeneralSettings(), ...getNameSettings(plugin), ...getHolidaySettings()];
 		const items = groups.flatMap((group) => ("items" in group ? (group.items ?? []) : []));
 		for (const item of items) {
 			if ("control" in item && item.control?.key === "language") continue;

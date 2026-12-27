@@ -33,7 +33,6 @@
 		"blocked": "Unavailable",
 		"invalid": "Check the name, folders and daily format. Include a full year, month and day.",
 		"conflict": "Cannot verify note ownership. Check profile settings.",
-		"overlap": "These profile folders may overlap.",
 		"failed": "Could not save profile.",
 		"stale": "Settings changed. Reopen the profile and try again.",
 		"name": "Profile name",
@@ -136,8 +135,7 @@
 		"sections": {
 			"general": "General settings",
 			"liveExpressions": "Live expressions",
-			"paths": "Note folders",
-			"templates": "Note templates",
+			"periodicNotes": "Periodic notes",
 			"holidays": "Holidays",
 			"events": "Event display"
 		},
@@ -164,13 +162,13 @@
 			"showInNoteNavigation": {
 				"name": "Show navigation in periodic notes",
 				"desc": "Show the Persian calendar navigation bar in daily, weekly, monthly, seasonal, and yearly notes."
-			},
-			"showSeasons": {
-				"name": "Show seasons in calendar"
-			},
-			"showWeeks": {
-				"name": "Show weeks in calendar"
 			}
+		},
+		"periodicNotes": {
+			"weekly": "Enable weekly notes",
+			"monthly": "Enable monthly notes",
+			"seasonal": "Enable seasonal notes",
+			"yearly": "Enable yearly notes"
 		},
 		"liveExpressions": {
 			"outputLanguage": {
@@ -184,27 +182,14 @@
 				"options": { "fa": "Persian", "en": "English" }
 			}
 		},
-		"paths": {
-			"daily": {
-				"name": "Daily notes folder",
-				"desc": "Daily notes will be created in this folder."
-			},
-			"weekly": {
-				"name": "Weekly notes folder",
-				"desc": "Weekly notes will be created in this folder."
-			},
-			"monthly": {
-				"name": "Monthly notes folder",
-				"desc": "Monthly notes will be created in this folder."
-			},
-			"seasonal": {
-				"name": "Seasonal notes folder",
-				"desc": "Seasonal notes will be created in this folder."
-			},
-			"yearly": {
-				"name": "Yearly notes folder",
-				"desc": "Yearly notes will be created in this folder."
-			}
+		"folder": "Folder",
+		"template": "Template",
+		"noteTypes": {
+			"daily": "Daily Notes",
+			"weekly": "Weekly Notes",
+			"monthly": "Monthly Notes",
+			"seasonal": "Seasonal Notes",
+			"yearly": "Yearly Notes"
 		},
 		"naming": {
 			"daily": {
@@ -236,28 +221,6 @@
 					"jalali": "Jalali",
 					"gregorian": "Gregorian"
 				}
-			}
-		},
-		"templates": {
-			"daily": {
-				"name": "Daily note template",
-				"desc": "Template used when creating daily notes."
-			},
-			"weekly": {
-				"name": "Weekly note template",
-				"desc": "Template used when creating weekly notes."
-			},
-			"monthly": {
-				"name": "Monthly note template",
-				"desc": "Template used when creating monthly notes."
-			},
-			"seasonal": {
-				"name": "Seasonal note template",
-				"desc": "Template used when creating seasonal notes."
-			},
-			"yearly": {
-				"name": "Yearly note template",
-				"desc": "Template used when creating yearly notes."
 			}
 		},
 		"extraCalendars": {

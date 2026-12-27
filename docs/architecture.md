@@ -12,8 +12,9 @@ On unload the plugin aborts its lifetime signal, removes injected controls, clos
 
 - Main owns the shared settings object and the serialized save queue. Compare profile and timeline draft identity inside the queue and publish drafts after successful writes. Keep local selection outside those drafts.
 - The device-local profile ID selects sidebar, timeline, unpinned embeds and command destinations. Removal falls back to the first journal.
-- Existing files use root `owner(file)`. Navigation follows the file. Smart links prefer the source owner. Profile services capture storage and naming. Re-resolve after edits and keep the original service during a pending user action.
-- Pinned blocks resolve a name or `id:` on refresh. Missing pins produce an error. Each block overlays display overrides on a private settings copy.
+- Each profile independently enables or disables weekly, monthly, seasonal and yearly notes while keeping daily notes always enabled. Commands check the active profile via `checkCallback` without global unregistration.
+- Existing files use root `owner(file)`. Navigation follows the file. Smart links prefer the source owner. Profile services capture storage, enablement and naming. Re-resolve after edits and keep the original service during a pending user action.
+- Pinned blocks resolve a name or `id:` on refresh. Missing pins produce an error. Each block overlays display overrides on a private settings copy and cannot re-enable note types disabled in the target profile.
 
 ## Refresh ownership
 

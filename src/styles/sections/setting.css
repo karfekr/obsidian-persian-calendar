@@ -146,6 +146,7 @@
 	flex-wrap: wrap;
 	justify-content: flex-end;
 }
+
 .persian-calendar-profile-page-header {
 	display: flex;
 	justify-content: space-between;
@@ -195,6 +196,17 @@
 
 .persian-calendar-profile-field > .setting-item-control {
 	min-inline-size: 0;
+}
+
+.persian-calendar-profile-storage .setting-item {
+	flex-wrap: wrap;
+	row-gap: var(--size-4-1);
+}
+
+.persian-calendar-profile-storage .setting-item-control,
+.persian-calendar-profile-storage input {
+	min-inline-size: 0;
+	max-inline-size: 100%;
 }
 
 .persian-calendar input.persian-calendar-profile-required[aria-invalid="true"] {

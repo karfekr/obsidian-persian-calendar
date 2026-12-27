@@ -27,6 +27,7 @@ import {
 } from "./services";
 import type { RawStoredSettings } from "./services/SettingsMigration";
 import {
+	noteEnablement,
 	noteStorage,
 	profilePatch,
 	profiles,
@@ -283,10 +284,20 @@ export default class PersianCalendarPlugin extends Plugin {
 		this.activeProfileId =
 			profiles(this.setting).find((p) => p.id === stored)?.id ?? profiles(this.setting)[0].id;
 
+		const hasLegacyVisibility =
+			data !== null &&
+			("showWeeklyNotes" in data ||
+				"showSeasonalNotes" in data ||
+				(data.profiles?.additional?.some(
+					(p) => p && ("showWeeklyNotes" in p || "showSeasonalNotes" in p),
+				) ??
+					false));
+
 		if (
 			data === null ||
 			data.legacyPathPatternsMigrated !== true ||
 			data.bracketedPathPatternsMigrated !== true ||
+			hasLegacyVisibility ||
 			(data.timeline !== undefined &&
 				JSON.stringify(data.timeline) !== JSON.stringify(this.setting.timeline))
 		) {
@@ -344,7 +355,8 @@ export default class PersianCalendarPlugin extends Plugin {
 					list.some(
 						(p) =>
 							p.id === old.id &&
-							JSON.stringify(noteStorage(p.notes)) === JSON.stringify(noteStorage(old.notes)),
+							JSON.stringify(noteStorage(p.notes)) === JSON.stringify(noteStorage(old.notes)) &&
+							JSON.stringify(noteEnablement(p)) === JSON.stringify(noteEnablement(old)),
 					),
 				);
 			await this.saveData(next);

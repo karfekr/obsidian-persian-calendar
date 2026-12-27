@@ -1,10 +1,16 @@
 import type { App } from "obsidian";
 import { TFile, TFolder } from "obsidian";
 import { createNoteModal, Notice } from "src/components";
-import { DEFAULT_SETTING } from "src/constants/setting";
 import { t } from "src/languages";
-import type { Profile, TSetting } from "src/types";
-import { namingKeys, noteStorage, profiles } from "../profiles";
+import type { NoteKind, Profile, TSetting } from "src/types";
+import {
+	enablementKeys,
+	isNoteKindEnabled,
+	namingKeys,
+	noteEnablement,
+	noteStorage,
+	profiles,
+} from "../profiles";
 import type PersianCalendarPlugin from "src/main";
 import NotePathBuilder from "src/services/NotePathBuilder";
 import type {
@@ -53,8 +59,7 @@ export default class NoteService {
 			? {
 					...plugin.setting,
 					...noteStorage(profile.notes),
-					showWeeklyNotes: profile.showWeeklyNotes ?? DEFAULT_SETTING.showWeeklyNotes,
-					showSeasonalNotes: profile.showSeasonalNotes ?? DEFAULT_SETTING.showSeasonalNotes,
+					...noteEnablement(profile),
 				}
 			: plugin.setting;
 		this.pathBuilder = new NotePathBuilder(this);
@@ -86,12 +91,13 @@ export default class NoteService {
 		return (
 			this.plugin.setting.profiles === this.setting.profiles &&
 			namingKeys.every((key) => this.plugin.setting[key] === this.setting[key]) &&
-			(!isDefault ||
-				(this.plugin.setting.showWeeklyNotes === this.setting.showWeeklyNotes &&
-					this.plugin.setting.showSeasonalNotes === this.setting.showSeasonalNotes))
+			(!isDefault || enablementKeys.every((key) => this.plugin.setting[key] === this.setting[key]))
 		);
 	}
 	readonly writing = new Set<string>();
+	isKindEnabled(kind: NoteKind): boolean {
+		return isNoteKindEnabled(this.setting, kind);
+	}
 	isTemplate(path: string) {
 		return this.plugin.noteService.profileIndex.isTemplate(path);
 	}
@@ -170,6 +176,7 @@ export default class NoteService {
 		);
 	}
 	available(target: TNoteNavTarget) {
+		if (!this.isKindEnabled(target.mode)) return false;
 		const path = this.pathFor(target);
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!this.permitted(path, target) || file instanceof TFolder || (file && file.path !== path))
@@ -207,6 +214,7 @@ export default class NoteService {
 		openMode?: TOpenNoteMode;
 	}) {
 		const { filePath, target, openMode = "current" } = options;
+		if (!this.isKindEnabled(target.mode)) return;
 
 		const valid = () =>
 			this.permitted(filePath, target) && (!this.profile || this.pathFor(target) === filePath);
@@ -293,6 +301,7 @@ export default class NoteService {
 	}
 
 	public getWeeksWithNotes(jy: number): number[] {
+		if (!this.isKindEnabled("weekly")) return [];
 		const result: number[] = [];
 		for (let weekNumber = 1; weekNumber <= 53; weekNumber++) {
 			if (this.getWeeklyNoteFile(jy, weekNumber)) {
@@ -303,6 +312,7 @@ export default class NoteService {
 	}
 
 	public getWeeklyNoteFile(jy: number, weekNumber: number): TFile | null {
+		if (!this.isKindEnabled("weekly")) return null;
 		const file = findWeeklyNoteFile(this.app, this.pathBuilder, jy, weekNumber);
 		return file && this.permitted(file.path, { mode: "weekly", weekYear: jy, weekNumber })
 			? file
@@ -310,6 +320,7 @@ export default class NoteService {
 	}
 
 	public getSeasonsWithNotes(jy: number): number[] {
+		if (!this.isKindEnabled("seasonal")) return [];
 		const result: number[] = [];
 		for (let seasonNumber = 1; seasonNumber <= 4; seasonNumber++) {
 			if (this.getPeriodicNoteFile({ mode: "seasonal", jy, seasonNumber })) {
@@ -343,6 +354,7 @@ export default class NoteService {
 	}
 
 	public getMonthlyNoteFile(jy: number, jm: number): TFile | null {
+		if (!this.isKindEnabled("monthly")) return null;
 		const file = getNoteFileAtPath(
 			this.app,
 			this.pathBuilder.buildMonthlyNotePath(jy, jm).filePath,
@@ -351,6 +363,7 @@ export default class NoteService {
 	}
 
 	public getSeasonalNoteFile(jy: number, seasonNumber: number): TFile | null {
+		if (!this.isKindEnabled("seasonal")) return null;
 		const file = getNoteFileAtPath(
 			this.app,
 			this.pathBuilder.buildSeasonalNotePath(jy, seasonNumber).filePath,
@@ -359,6 +372,7 @@ export default class NoteService {
 	}
 
 	public getYearlyNoteFile(jy: number): TFile | null {
+		if (!this.isKindEnabled("yearly")) return null;
 		const file = getNoteFileAtPath(this.app, this.pathBuilder.buildYearlyNotePath(jy).filePath);
 		return file && this.permitted(file.path, { mode: "yearly", jy }) ? file : null;
 	}
@@ -369,7 +383,7 @@ export default class NoteService {
 		errorNotice: string;
 	}) {
 		const { file, target, errorNotice } = options;
-		if (!file) return;
+		if (!this.isKindEnabled(target.mode) || !file) return;
 		const path = file.path;
 		const valid = () =>
 			this.permitted(path, target) &&

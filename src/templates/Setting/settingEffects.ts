@@ -1,4 +1,4 @@
-import { namingKeys, kinds } from "src/services/profiles";
+import { enablementKeys, namingKeys, kinds } from "src/services/profiles";
 import Notice from "src/components/Notice";
 import { setLocal, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
@@ -15,8 +15,10 @@ const SETTING_EFFECTS: Partial<Record<keyof TSetting, EffectKind>> = {
 	askForCreateNote: "refresh-immediate",
 	askForDeleteNote: "refresh-immediate",
 	openDailyNoteOnStartup: "refresh-immediate",
-	showSeasonalNotes: "refresh-immediate",
-	showWeeklyNotes: "refresh-immediate",
+	weeklyNotesEnabled: "refresh-immediate",
+	monthlyNotesEnabled: "refresh-immediate",
+	seasonalNotesEnabled: "refresh-immediate",
+	yearlyNotesEnabled: "refresh-immediate",
 	primaryCalendar: "refresh-immediate",
 	showInNoteNavigation: "note-navigation",
 
@@ -118,6 +120,7 @@ export function createSettingChangeHandler(
 		if (
 			(plugin.setting.profiles && key === "vaultEventSources") ||
 			namingKeys.some((name) => key === name) ||
+			enablementKeys.some((name) => key === name) ||
 			kinds.some((kind) => key === kind + "NotesPath")
 		) {
 			plugin.periodicLinks?.filesChanged();

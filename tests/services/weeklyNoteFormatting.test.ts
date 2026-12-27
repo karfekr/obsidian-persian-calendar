@@ -466,10 +466,16 @@ it("reveals the legacy alias when the padded note is removed", async () => {
 });
 it("keeps command IDs stable and routes callbacks using selection at invocation", async () => {
 	const { plugin, vault } = journals();
-	const commands = new Map<string, () => Promise<void>>();
+	const commands = new Map<
+		string,
+		{ callback?: () => Promise<void>; checkCallback?: (checking: boolean) => boolean | void }
+	>();
 	Object.assign(plugin, {
-		addCommand: ({ id, callback }: { id: string; callback: () => Promise<void> }) =>
-			commands.set(id, callback),
+		addCommand: (cmd: {
+			id: string;
+			callback?: () => Promise<void>;
+			checkCallback?: (checking: boolean) => boolean | void;
+		}) => commands.set(cmd.id, cmd),
 		removeCommand: (id: string) => commands.delete(id),
 	});
 	const registry = new CommandRegistry(plugin);
@@ -485,15 +491,115 @@ it("keeps command IDs stable and routes callbacks using selection at invocation"
 		"open-current-months-note",
 		"open-current-years-note",
 	]) {
-		await commands.get(id)!();
+		const cmd = commands.get(id)!;
+		if (cmd.checkCallback) {
+			expect(cmd.checkCallback(true)).toBe(true);
+			cmd.checkCallback(false);
+			await new Promise((r) => setTimeout(r, 0));
+		} else {
+			await cmd.callback!();
+		}
 	}
 	expect(vault.create).toHaveBeenCalledTimes(7);
 	expect(vault.create.mock.calls.every(([path]) => path.startsWith("Work/"))).toBe(true);
 	plugin.activeProfileId = "default";
-	await commands.get("open-todays-daily-note")!();
+	await commands.get("open-todays-daily-note")!.callback!();
 	expect(vault.create.mock.calls.at(-1)?.[0]).not.toMatch(/^Work\//);
 	registry.destroy();
 	expect(commands.size).toBe(0);
+});
+
+it("gates periodic note commands per profile without unregistering shared commands and skips disabled operations", async () => {
+	const { plugin, vault, files, addFile } = journals();
+	const [personal, work] = profiles(plugin.setting);
+	Object.assign(
+		plugin.setting,
+		profilePatch([
+			{
+				...personal,
+				weeklyNotesEnabled: true,
+				monthlyNotesEnabled: true,
+				seasonalNotesEnabled: true,
+				yearlyNotesEnabled: true,
+			},
+			{
+				...work,
+				weeklyNotesEnabled: false,
+				monthlyNotesEnabled: false,
+				seasonalNotesEnabled: true,
+				yearlyNotesEnabled: false,
+			},
+		]),
+	);
+	const commands = new Map<
+		string,
+		{ callback?: () => Promise<void>; checkCallback?: (checking: boolean) => boolean | void }
+	>();
+	Object.assign(plugin, {
+		addCommand: (cmd: {
+			id: string;
+			callback?: () => Promise<void>;
+			checkCallback?: (checking: boolean) => boolean | void;
+		}) => commands.set(cmd.id, cmd),
+		removeCommand: (id: string) => commands.delete(id),
+	});
+	const registry = new CommandRegistry(plugin);
+	registry.init();
+
+	// In work profile: weekly, monthly, yearly commands report unavailable; daily & seasonal stay available
+	plugin.activeProfileId = "work";
+	expect(commands.get("open-this-weeks-note")?.checkCallback?.(true)).toBe(false);
+	expect(commands.get("open-current-months-note")?.checkCallback?.(true)).toBe(false);
+	expect(commands.get("open-current-years-note")?.checkCallback?.(true)).toBe(false);
+	expect(commands.get("open-current-seasonal-note")?.checkCallback?.(true)).toBe(true);
+	expect(commands.has("open-todays-daily-note")).toBe(true);
+
+	// Invoking disabled commands creates nothing
+	expect(commands.get("open-this-weeks-note")?.checkCallback?.(false)).toBe(false);
+	expect(commands.get("open-current-months-note")?.checkCallback?.(false)).toBe(false);
+	expect(commands.get("open-current-years-note")?.checkCallback?.(false)).toBe(false);
+	await new Promise((r) => setTimeout(r, 0));
+	expect(vault.create).not.toHaveBeenCalled();
+
+	// Disabled existing notes are neither deleted nor owned, and stay intact in vault
+	const workService = plugin.noteService.current;
+	const existingWeekly = addFile(
+		workService.pathFor({ mode: "weekly", weekYear: 1405, weekNumber: 1 }),
+	);
+	expect(workService.getWeeklyNoteFile(1405, 1)).toBeNull();
+	expect(workService.getWeeksWithNotes(1405)).toEqual([]);
+	expect(workService.available({ mode: "weekly", weekYear: 1405, weekNumber: 1 })).toBe(false);
+	expect(plugin.noteService.owner(existingWeekly)).toBeNull();
+	await workService.openOrCreateWeeklyNote(1405, 1);
+	await workService.deleteWeeklyNote(1405, 1);
+	expect(files.has(existingWeekly.path)).toBe(true);
+
+	// SmartDateLinker hides disabled link suggestions and returns literal @keyword for links while keeping @/ plain dates
+	const linker = new SmartDateLinker(plugin);
+	const provider = linker.toProvider();
+	const mockCtx = { file: addFile(workService.pathFor(day)) } as unknown as EditorSuggestContext;
+	const linkSuggestions = provider.getSuggestions("", mockCtx);
+	expect(linkSuggestions).toContain("امروز");
+	expect(linkSuggestions).toContain("این فصل");
+	expect(linkSuggestions).not.toContain("این هفته");
+	expect(linkSuggestions).not.toContain("این ماه");
+	expect(linkSuggestions).not.toContain("امسال");
+	expect(provider.getSuggestions("/", mockCtx)).toContain("این هفته");
+	expect(
+		linker.formatSmartDate("این هفته", jalaliToCalendarDate(1405, 1, 1), "fa", true, workService),
+	).toBe("@این هفته");
+	expect(
+		linker.formatSmartDate("این هفته", jalaliToCalendarDate(1405, 1, 1), "fa", false, workService),
+	).not.toBe("@این هفته");
+
+	// Switching to default profile immediately restores all shared commands without re-registering
+	plugin.activeProfileId = "default";
+	expect(commands.get("open-this-weeks-note")?.checkCallback?.(true)).toBe(true);
+	expect(commands.get("open-current-months-note")?.checkCallback?.(true)).toBe(true);
+	expect(commands.get("open-current-years-note")?.checkCallback?.(true)).toBe(true);
+	expect(commands.get("open-current-seasonal-note")?.checkCallback?.(true)).toBe(true);
+
+	registry.destroy();
 });
 it("offers Create and Open independently without changing selection", async () => {
 	const { plugin, service, addFile, openFile } = journals();
@@ -541,6 +647,59 @@ it("offers Create and Open independently without changing selection", async () =
 		callbacks[1]();
 		expect(openFile).toHaveBeenCalledWith(workFile, { active: true });
 		expect(plugin.activeProfileId).toBe("default");
+	} finally {
+		for (const key of Object.keys(methods)) Reflect.deleteProperty(Setting.prototype, key);
+		Object.defineProperties(Setting.prototype, original);
+	}
+});
+it("omits profiles where a periodic note type is disabled in ProfileNotePicker", () => {
+	const { plugin } = journals();
+	const [personal, work] = profiles(plugin.setting);
+	Object.assign(
+		plugin.setting,
+		profilePatch([
+			{ ...personal, weeklyNotesEnabled: true },
+			{ ...work, weeklyNotesEnabled: false },
+		]),
+	);
+	const names: string[] = [];
+	const button = {
+		setButtonText() {
+			return this;
+		},
+		setDisabled() {
+			return this;
+		},
+		onClick() {
+			return this;
+		},
+	};
+	const methods = {
+		setName(name: string) {
+			names.push(name);
+			return this;
+		},
+		setDesc() {
+			return this;
+		},
+		addButton(fn: (b: typeof button) => void) {
+			fn(button);
+		},
+	};
+	const original = Object.getOwnPropertyDescriptors(Setting.prototype);
+	Object.assign(Setting.prototype, methods);
+	try {
+		const picker = new ProfileNotePicker(plugin, { mode: "weekly", weekYear: 1405, weekNumber: 1 });
+		Object.assign(picker, {
+			modalEl: {},
+			setTitle: vi.fn(),
+			contentEl: {
+				createEl: () => ({ focus: vi.fn(), addEventListener: vi.fn(), setAttribute: vi.fn() }),
+			},
+			close: vi.fn(),
+		});
+		picker.onOpen();
+		expect(names).toEqual([personal.name]);
 	} finally {
 		for (const key of Object.keys(methods)) Reflect.deleteProperty(Setting.prototype, key);
 		Object.defineProperties(Setting.prototype, original);

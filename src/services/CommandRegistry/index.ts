@@ -3,6 +3,8 @@ import { DatePicker, Notice } from "src/components";
 import { dailyInTextRegex } from "src/constants";
 import { getDirection, onLocalChange, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
+import type NoteService from "src/services/NoteService";
+import type { OptionalNoteKind } from "src/types";
 import {
 	addCalendarDays,
 	dateToJalali,
@@ -130,44 +132,56 @@ export default class CommandRegistry {
 	}
 
 	private registerPeriodicNoteCommands() {
-		this.register({
-			id: "open-this-weeks-note",
-			name: t("command.weekly"),
-			callback: async () => {
-				const now = todayTehran();
-				const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
-				const { jy, weekNumber } = calculator.getWeekNumber(now);
-				await this.plugin.noteService.current.openOrCreateWeeklyNote(jy, weekNumber);
-			},
+		const registerPeriodic = (
+			id: string,
+			name: string,
+			kind: OptionalNoteKind,
+			open: (service: NoteService) => Promise<void>,
+		) => {
+			this.register({
+				id,
+				name,
+				checkCallback: (checking) => {
+					const service = this.plugin.noteService.current;
+					if (!service.isKindEnabled(kind)) return false;
+					if (!checking) void open(service);
+					return true;
+				},
+			});
+		};
+
+		registerPeriodic("open-this-weeks-note", t("command.weekly"), "weekly", async (service) => {
+			const now = todayTehran();
+			const calculator = getWeekStartCalculator(this.plugin.setting.weekCalculation);
+			const { jy, weekNumber } = calculator.getWeekNumber(now);
+			await service.openOrCreateWeeklyNote(jy, weekNumber);
 		});
 
-		this.register({
-			id: "open-current-seasonal-note",
-			name: t("command.seasonal"),
-			callback: async () => {
+		registerPeriodic(
+			"open-current-seasonal-note",
+			t("command.seasonal"),
+			"seasonal",
+			async (service) => {
 				const now = todayTehran();
 				const { jy, jm } = dateToJalali(now);
 				const season = jalaliToSeason(jm);
-				await this.plugin.noteService.current.openOrCreateSeasonalNote(jy, season);
+				await service.openOrCreateSeasonalNote(jy, season);
 			},
-		});
+		);
 
-		this.register({
-			id: "open-current-months-note",
-			name: t("command.monthly"),
-			callback: async () => {
+		registerPeriodic(
+			"open-current-months-note",
+			t("command.monthly"),
+			"monthly",
+			async (service) => {
 				const { jy, jm } = dateToJalali(todayTehran());
-				await this.plugin.noteService.current.openOrCreateMonthlyNote(jy, jm);
+				await service.openOrCreateMonthlyNote(jy, jm);
 			},
-		});
+		);
 
-		this.register({
-			id: "open-current-years-note",
-			name: t("command.yearly"),
-			callback: async () => {
-				const { jy } = dateToJalali(todayTehran());
-				await this.plugin.noteService.current.openOrCreateYearlyNote(jy);
-			},
+		registerPeriodic("open-current-years-note", t("command.yearly"), "yearly", async (service) => {
+			const { jy } = dateToJalali(todayTehran());
+			await service.openOrCreateYearlyNote(jy);
 		});
 	}
 

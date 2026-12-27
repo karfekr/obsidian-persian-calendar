@@ -81,7 +81,7 @@ export default class Suggestion extends EditorSuggest<string> {
 	getSuggestions(ctx: EditorSuggestContext): string[] {
 		if (!this.activeProvider) return [];
 
-		return this.activeProvider.getSuggestions(ctx.query);
+		return this.activeProvider.getSuggestions(ctx.query, ctx);
 	}
 
 	selectSuggestion(value: string): void {

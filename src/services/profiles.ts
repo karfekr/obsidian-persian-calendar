@@ -1,11 +1,49 @@
 import { normalizePath } from "obsidian";
 import { t } from "src/languages";
-import type { NoteKind, NoteNaming, NoteStorage, Profile, ProfileData, TSetting } from "src/types";
+import type {
+	NoteEnablement,
+	NoteEnablementKey,
+	NoteKind,
+	NoteNaming,
+	NoteStorage,
+	OptionalNoteKind,
+	Profile,
+	ProfileData,
+	TSetting,
+} from "src/types";
 import { compile, validate } from "persian-date-engine";
 import { matches } from "./NoteService/periodicDetection";
 import NotePathBuilder from "./NotePathBuilder";
 
 export const kinds: NoteKind[] = ["daily", "weekly", "monthly", "seasonal", "yearly"];
+export const optionalKinds: OptionalNoteKind[] = ["weekly", "monthly", "seasonal", "yearly"];
+export const enablementKeys = [
+	"weeklyNotesEnabled",
+	"monthlyNotesEnabled",
+	"seasonalNotesEnabled",
+	"yearlyNotesEnabled",
+] as const satisfies readonly NoteEnablementKey[];
+
+export function isNoteKindEnabled(
+	source: Partial<NoteEnablement> | undefined,
+	kind: NoteKind,
+): boolean {
+	if (kind === "daily") return true;
+	return source?.[`${kind}NotesEnabled`] !== false;
+}
+
+export function enabledKinds(source: Partial<NoteEnablement> | undefined): NoteKind[] {
+	return kinds.filter((kind) => isNoteKindEnabled(source, kind));
+}
+
+export function noteEnablement(source?: Partial<NoteEnablement>): NoteEnablement {
+	return {
+		weeklyNotesEnabled: source?.weeklyNotesEnabled !== false,
+		monthlyNotesEnabled: source?.monthlyNotesEnabled !== false,
+		seasonalNotesEnabled: source?.seasonalNotesEnabled !== false,
+		yearlyNotesEnabled: source?.yearlyNotesEnabled !== false,
+	};
+}
 export const namingKeys = [
 	"dailyNoteFormat",
 	"weekCalculation",
@@ -44,46 +82,67 @@ export function profiles(s: TSetting): Profile[] {
 		{
 			...(s.profiles?.defaultProfile ?? { id: "default", name: t("profiles.default") }),
 			notes: noteStorage(s),
-			showWeeklyNotes: s.showWeeklyNotes,
-			showSeasonalNotes: s.showSeasonalNotes,
+			...noteEnablement(s),
 		},
 		...(s.profiles?.additional ?? []),
 	];
 }
-export function profilePatch([first, ...additional]: Profile[]): NoteStorage & {
-	showWeeklyNotes?: boolean;
-	showSeasonalNotes?: boolean;
-	profiles: ProfileData;
-} {
-	const { id, name, notes, showWeeklyNotes, showSeasonalNotes } = first;
+export function profilePatch([first, ...additional]: Profile[]): NoteStorage &
+	NoteEnablement & {
+		profiles: ProfileData;
+	} {
+	const { id, name, notes } = first;
 	return {
 		...noteStorage(notes),
-		...(showWeeklyNotes !== undefined ? { showWeeklyNotes } : {}),
-		...(showSeasonalNotes !== undefined ? { showSeasonalNotes } : {}),
+		...noteEnablement(first),
 		profiles: {
 			version: 1,
 			defaultProfile: { id, name },
-			additional: additional.map((p) => ({
-				id: p.id,
-				name: p.name,
-				notes: noteStorage(p.notes),
-				...(p.showWeeklyNotes !== undefined ? { showWeeklyNotes: p.showWeeklyNotes } : {}),
-				...(p.showSeasonalNotes !== undefined ? { showSeasonalNotes: p.showSeasonalNotes } : {}),
-			})),
+			additional: additional.map((p) => {
+				const enabled: Partial<NoteEnablement> = {};
+				for (const key of enablementKeys) {
+					if (p[key] !== undefined) enabled[key] = p[key];
+				}
+				return {
+					id: p.id,
+					name: p.name,
+					notes: noteStorage(p.notes),
+					...enabled,
+				};
+			}),
 		},
 	};
 }
-function samplePaths(b: NotePathBuilder, weekCalculation: TSetting["weekCalculation"]) {
-	const year = weekCalculation.startsWith("jalali") ? 1405 : 2026;
-	const week = b.buildWeeklyNotePath(year, 1);
-	return [
-		b.buildDailyNotePath(1405, 1, 1).filePath,
-		week.filePath,
-		week.filePath.slice(0, -week.fileName.length) + year + "-W1.md",
-		b.buildMonthlyNotePath(1405, 12).filePath,
-		b.buildSeasonalNotePath(1405, 4).filePath,
-		b.buildYearlyNotePath(1405).filePath,
-	];
+function samplePaths(
+	b: NotePathBuilder,
+	weekCalculation: TSetting["weekCalculation"],
+	activeKinds: readonly NoteKind[] = kinds,
+): { kind: NoteKind; path: string }[] {
+	const samples: { kind: NoteKind; path: string }[] = [];
+	if (activeKinds.includes("daily")) {
+		samples.push({ kind: "daily", path: b.buildDailyNotePath(1405, 1, 1).filePath });
+	}
+	if (activeKinds.includes("weekly")) {
+		const year = weekCalculation.startsWith("jalali") ? 1405 : 2026;
+		const week = b.buildWeeklyNotePath(year, 1);
+		samples.push(
+			{ kind: "weekly", path: week.filePath },
+			{
+				kind: "weekly",
+				path: week.filePath.slice(0, -week.fileName.length) + year + "-W1.md",
+			},
+		);
+	}
+	if (activeKinds.includes("monthly")) {
+		samples.push({ kind: "monthly", path: b.buildMonthlyNotePath(1405, 12).filePath });
+	}
+	if (activeKinds.includes("seasonal")) {
+		samples.push({ kind: "seasonal", path: b.buildSeasonalNotePath(1405, 4).filePath });
+	}
+	if (activeKinds.includes("yearly")) {
+		samples.push({ kind: "yearly", path: b.buildYearlyNotePath(1405).filePath });
+	}
+	return samples;
 }
 export function folded(path: string) {
 	return normalizePath(path).normalize("NFC").toLowerCase();
@@ -154,8 +213,6 @@ export type ProfileValidationIssue = {
 	path?: string;
 };
 
-const SAMPLE_KINDS: NoteKind[] = ["daily", "weekly", "weekly", "monthly", "seasonal", "yearly"];
-
 function formatOverlapMessage(otherName: string, otherPath: string): string {
 	// Isolate dynamic profile name (first-strong) and folder path (LTR) for plain-text error surfaces.
 	const isolatedName = `\u2068${otherName}\u2069`;
@@ -182,7 +239,7 @@ function collectProfileIssues(
 	const names = new Set<string>();
 	const reserved = new Map<string, { path: string; ownerId: string; field: ProfileFieldKey }[]>();
 	for (const profile of list) {
-		for (const k of kinds) {
+		for (const k of enabledKinds(profile)) {
 			const template = profile.notes?.[`${k}TemplatePath`];
 			if (typeof template === "string" && template) {
 				const key = folded(template);
@@ -206,15 +263,13 @@ function collectProfileIssues(
 			: list;
 
 	let reportedDailyFormat = false;
-	for (const { id, name, notes, showWeeklyNotes, showSeasonalNotes } of ordered) {
+	for (const profile of ordered) {
+		const { id, name, notes } = profile;
 		const idInvalid = typeof id !== "string" || !id.trim() || ids.has(id);
-		if (
-			idInvalid ||
-			!notes ||
-			typeof notes !== "object" ||
-			(showWeeklyNotes !== undefined && typeof showWeeklyNotes !== "boolean") ||
-			(showSeasonalNotes !== undefined && typeof showSeasonalNotes !== "boolean")
-		) {
+		const enablementInvalid = enablementKeys.some(
+			(key) => profile[key] !== undefined && typeof profile[key] !== "boolean",
+		);
+		if (idInvalid || !notes || typeof notes !== "object" || enablementInvalid) {
 			push({ code: "invalid", message: t("profiles.invalid") }, id);
 			continue;
 		}
@@ -244,8 +299,22 @@ function collectProfileIssues(
 			continue;
 		}
 
+		const activeKinds = enabledKinds(profile);
 		const validFolderKinds = new Set<NoteKind>();
-		for (const kind of kinds) {
+		for (const kind of activeKinds) {
+			const template = notes[`${kind}TemplatePath`];
+			if (template && (unsafe(template) || !template.endsWith(".md"))) {
+				push(
+					{
+						field: `${kind}TemplatePath`,
+						code: "templateInvalid",
+						message: t("profiles.templateInvalid"),
+						path: template,
+					},
+					id,
+				);
+			}
+
 			const path = notes[`${kind}NotesPath`];
 			const field: ProfileFieldKey = `${kind}NotesPath`;
 			const trimmedPath = path.trim();
@@ -281,22 +350,9 @@ function collectProfileIssues(
 				);
 			}
 			folders.push({ id, name: trimmedName, parts, path });
-
-			const template = notes[`${kind}TemplatePath`];
-			if (template && (unsafe(template) || !template.endsWith(".md"))) {
-				push(
-					{
-						field: `${kind}TemplatePath`,
-						code: "templateInvalid",
-						message: t("profiles.templateInvalid"),
-						path: template,
-					},
-					id,
-				);
-			}
 		}
 
-		const setting = { ...s, ...noteStorage(notes) };
+		const setting = { ...s, ...noteStorage(notes), ...noteEnablement(profile) };
 		const b = new NotePathBuilder({ setting });
 		if (dailyValid && validFolderKinds.has("daily") && !checkDaily(b, s.dailyNoteFormat)) {
 			if (!reportedDailyFormat) {
@@ -313,12 +369,12 @@ function collectProfileIssues(
 			continue;
 		}
 
-		// Skip path round-trip checks if any folder path has invalid syntax.
-		if (validFolderKinds.size !== kinds.length) continue;
+		// Skip path round-trip checks if any enabled folder path has invalid syntax.
+		if (validFolderKinds.size !== activeKinds.length) continue;
 
-		let paths: string[];
+		let paths: { kind: NoteKind; path: string }[];
 		try {
-			paths = samplePaths(b, s.weekCalculation);
+			paths = samplePaths(b, s.weekCalculation, activeKinds);
 		} catch {
 			push({ code: "invalid", message: t("profiles.invalid") }, id);
 			continue;
@@ -355,8 +411,7 @@ function collectProfileIssues(
 		}
 
 		const seenSamplePaths = new Map<string, NoteKind>();
-		for (const [i, path] of paths.entries()) {
-			const expectedKind = SAMPLE_KINDS[i];
+		for (const { kind: expectedKind, path } of paths) {
 			const field: ProfileFieldKey = `${expectedKind}NotesPath`;
 			const key = folded(path);
 			if (unsafe(path)) {
