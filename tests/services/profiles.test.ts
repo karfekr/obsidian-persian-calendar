@@ -4,7 +4,12 @@ import { createSettingChangeHandler } from "src/templates/Setting/settingEffects
 import fs from "node:fs";
 import path from "node:path";
 import PersianCalendarPlugin from "src/main";
-import type { Setting, SettingDefinitionItem, SettingGroup } from "obsidian";
+import type {
+	Setting,
+	SettingDefinitionGroup,
+	SettingDefinitionItem,
+	SettingGroup,
+} from "obsidian";
 import { AbstractInputSuggest, TFolder } from "obsidian";
 import * as confirmModal from "src/components/ConfirmModal";
 import { setLocal, t } from "src/languages";
@@ -550,6 +555,57 @@ it("shows only configurable note naming settings", () => {
 	expect(
 		"items" in group && group.items?.map((item) => "control" in item && item.control?.key),
 	).toEqual(["dailyNoteFormat", "weekCalculation", "monthlyNoteNaming", "yearlyNoteNaming"]);
+});
+
+it("shows calendar controls without a heading and keeps all holiday toggles under Events", async () => {
+	const { plugin, saveData } = lifecycle();
+	const cleanups: (() => void)[] = [];
+	plugin.register = (fn) => {
+		cleanups.push(fn);
+	};
+	const tab = new CalendarSettingTab(plugin.app, plugin);
+	tab.update = vi.fn();
+	const visibleGroups = (activeTab: "calendars" | "events") => {
+		Object.assign(tab, { activeTab });
+		return tab
+			.getSettingDefinitions()
+			.filter((item): item is SettingDefinitionGroup => "items" in item)
+			.filter((group) => typeof group.visible === "function" && group.visible());
+	};
+	try {
+		for (const locale of ["fa", "en"] as const) {
+			setLocal(locale);
+			expect(t("setting.tabs.events")).toBe(locale === "fa" ? "مناسبت‌ها" : "Events");
+			const calendars = visibleGroups("calendars");
+			expect(calendars).toHaveLength(1);
+			expect(calendars[0]).not.toHaveProperty("heading");
+			const events = visibleGroups("events");
+			expect(events.map((group) => group.heading)).toEqual([
+				t("setting.sections.events"),
+				t("setting.sections.holidays"),
+			]);
+			expect(events[1].items?.map((item) => "control" in item && item.control?.key)).toEqual([
+				"showHolidays",
+				"weekendDays.saturday",
+				"weekendDays.sunday",
+				"weekendDays.monday",
+				"weekendDays.tuesday",
+				"weekendDays.wednesday",
+				"weekendDays.thursday",
+				"weekendDays.friday",
+			]);
+		}
+		expect(saveData).not.toHaveBeenCalled();
+		await tab.setControlValue("showHolidays", false);
+		await tab.setControlValue("weekendDays.saturday", true);
+		await plugin.loadSetting();
+		expect(tab.getControlValue("showHolidays")).toBe(false);
+		expect(tab.getControlValue("weekendDays.saturday")).toBe(true);
+		expect(tab.getControlValue("weekendDays.friday")).toBe(true);
+	} finally {
+		cleanups.forEach((fn) => fn());
+		setLocal("en");
+	}
 });
 
 it("marks the settings container for stable scrollbar gutter and centers tabs in CSS", () => {

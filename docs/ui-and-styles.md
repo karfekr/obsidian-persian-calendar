@@ -14,6 +14,7 @@ Start with the [setting shape](../src/types/index.ts) and [defaults](../src/cons
 
 - Profile folder, template, and weekly/seasonal visibility edits stay in the profile draft until Save. Cancel discards them. Validate cross-profile overlap and round trips in [profiles.ts](../src/services/profiles.ts).
 - Ordinary controls mutate shared settings. [Setting effects](../src/templates/Setting/settingEffects.ts) schedule saves and refreshes. Daily naming persists immediately and debounces rendering. Keep naming validity and membership invalidation aligned through `namingKeys`.
+- The Calendars tab starts with the primary calendar selector. The Events tab groups event display and vault sources above Holidays, which includes the official holiday and weekday toggles.
 - Event sources and Hijri changes refresh the source cache. Live expression output preferences refresh subscribers. Language changes rerender controls and rebind commands.
 
 For another category, check fresh defaults, preference normalization, leaf restoration, filter modal and preview projection together. Decide how existing hidden choices should behave.

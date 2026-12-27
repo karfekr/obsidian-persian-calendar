@@ -124,14 +124,14 @@ export default class CalendarSettingTab extends PluginSettingTab {
 				(source) => this.openProfile(source),
 				() => this.update(),
 			),
-			calendars: [
-				...getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
+			calendars: getExtraCalendarSettings(this.plugin.setting.primaryCalendar),
+			events: [
+				...getEventSettings(this.plugin, async (sources) => {
+					await this.applySettingChange("vaultEventSources", sources);
+					this.update();
+				}),
 				...getHolidaySettings(),
 			],
-			events: getEventSettings(this.plugin, async (sources) => {
-				await this.applySettingChange("vaultEventSources", sources);
-				this.update();
-			}),
 		};
 
 		return [

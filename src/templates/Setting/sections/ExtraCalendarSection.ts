@@ -59,11 +59,5 @@ export function getExtraCalendarSettings(
 		},
 	});
 
-	return [
-		{
-			type: "group",
-			heading: t("setting.sections.extraCalendars"),
-			items,
-		},
-	];
+	return [{ type: "group", items }];
 }
