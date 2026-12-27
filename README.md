@@ -96,6 +96,7 @@ showCustomEvents: true
 | `showTooltips`           | `true` / `false`               | Show event tooltips on hover or touch.                    |
 | `showEvents`             | `true` / `false`               | Show events in tooltips; `false` hides event tooltips.    |
 | `showHolidays`           | `true` / `false`               | Highlight holidays.                                       |
+| `showWeeklyNotes`        | `true` / `false`               | Show week numbers and the refresh control.                |
 | `showSeasonalNotes`      | `true` / `false`               | Show the seasonal notes row.                              |
 | `showJalaliDates`        | `true` / `false`               | Show Jalali dates as secondary numbers.                   |
 | `showGregorianDates`     | `true` / `false`               | Show Gregorian dates as secondary numbers.                |
@@ -104,6 +105,7 @@ showCustomEvents: true
 | `weekendDays`            | list of weekday names          | Days marked as weekend, for example `[thursday, friday]`. |
 | `showWeekNumbers`        | `true` / `false`               | Show week numbers and the refresh control.                |
 | `showNavigation`         | `true` / `false`               | Show month/year navigation and Today controls.            |
+| `interactive`            | `true` / `false`               | Show note indicators and open or create notes on click.   |
 | `showIROfficialEvents`   | `true` / `false`               | Include official Iranian events.                          |
 | `showIRHistoricalEvents` | `true` / `false`               | Include Iranian historical events.                        |
 | `showIRAncientEvents`    | `true` / `false`               | Include ancient Iranian events.                           |
@@ -154,7 +156,7 @@ The same date tokens are available in folder paths for all five note types and i
 
 ### Calendar profiles
 
-Under **Note Naming**, configure naming conventions shared by every profile. In **Profiles**, create or edit a profile to set its five note folders and optional templates. Enter `/` to use the vault root. Use the selector above the calendar to change the journal used for indicators, the timeline and note commands. The selection is local to this vault on this device. Use **Open in profile…** from a period’s context menu for a one-time choice. Navigation and smart links in an existing periodic note follow that note’s journal.
+Under **Note Naming**, configure naming conventions shared by every profile. In **Profiles**, create or edit a profile to set its five note folders, optional templates, and whether weekly or seasonal notes appear in its calendar. Enter `/` to use the vault root. Use the selector above the calendar to change the journal used for indicators, the timeline and note commands. The selection is local to this vault on this device. Use **Open in profile…** from a period’s context menu for a one-time choice. Navigation and smart links in an existing periodic note follow that note’s journal.
 
 Changing paths or removing a profile leaves its files in place. A matching path can associate an existing file with a journal. The default profile is always available for editing.
 

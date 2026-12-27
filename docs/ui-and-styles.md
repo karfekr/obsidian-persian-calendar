@@ -12,7 +12,7 @@ Use [English](../src/languages/local/en.json) and [Persian](../src/languages/loc
 
 Start with the [setting shape](../src/types/index.ts) and [defaults](../src/constants/setting/index.ts). Validate persisted input before any migration write. Add a section control with bilingual copy and trace its path through `CalendarSettingTab.setControlValue`.
 
-- Profile folder and template edits stay in the profile draft until Save. Cancel discards them. Validate cross-profile overlap and round trips in [profiles.ts](../src/services/profiles.ts).
+- Profile folder, template, and weekly/seasonal visibility edits stay in the profile draft until Save. Cancel discards them. Validate cross-profile overlap and round trips in [profiles.ts](../src/services/profiles.ts).
 - Ordinary controls mutate shared settings. [Setting effects](../src/templates/Setting/settingEffects.ts) schedule saves and refreshes. Daily naming persists immediately and debounces rendering. Keep naming validity and membership invalidation aligned through `namingKeys`.
 - Event sources and Hijri changes refresh the source cache. Live expression output preferences refresh subscribers. Language changes rerender controls and rebind commands.
 

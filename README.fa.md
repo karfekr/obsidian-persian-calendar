@@ -100,6 +100,7 @@ showCustomEvents: true
 | <code dir="ltr">showTooltips</code>           | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش راهنمای مناسبت‌ها با نگه‌داشتن نشانگر یا لمس.                                             |
 | <code dir="ltr">showEvents</code>             | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌ها در راهنما؛ مقدار <code dir="ltr">false</code> راهنمای مناسبت‌ها را پنهان می‌کند. |
 | <code dir="ltr">showHolidays</code>           | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | برجسته‌سازی تعطیلات.                                                                            |
+| <code dir="ltr">showWeeklyNotes</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش شمارهٔ هفته‌ها و دکمهٔ تازه‌سازی.                                                           |
 | <code dir="ltr">showSeasonalNotes</code>      | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش ردیف یادداشت‌های فصلی.                                                                   |
 | <code dir="ltr">showJalaliDates</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش تاریخ شمسی به‌عنوان عدد کوچک کنار روز.                                                   |
 | <code dir="ltr">showGregorianDates</code>     | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش تاریخ میلادی به‌عنوان عدد کوچک کنار روز.                                                  |
@@ -108,6 +109,7 @@ showCustomEvents: true
 | <code dir="ltr">weekendDays</code>            | فهرست نام روزهای هفته                                                                         | روزهای تعطیل هفتگی، مثل <code dir="ltr">[thursday, friday]</code>.                            |
 | <code dir="ltr">showWeekNumbers</code>        | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش شمارهٔ هفته‌ها و دکمهٔ تازه‌سازی.                                                           |
 | <code dir="ltr">showNavigation</code>         | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش پیمایش ماه و سال و دکمه‌های امروز.                                                       |
+| <code dir="ltr">interactive</code>            | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش نشانگرهای یادداشت و باز کردن یا ساخت یادداشت با کلیک.                                   |
 | <code dir="ltr">showIROfficialEvents</code>   | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های رسمی ایران.                                                                   |
 | <code dir="ltr">showIRHistoricalEvents</code> | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های تاریخی ایران.                                                                 |
 | <code dir="ltr">showIRAncientEvents</code>    | <code dir="ltr">true</code> / <code dir="ltr">false</code>                                    | نمایش مناسبت‌های ایران باستان.                                                                 |
@@ -160,7 +162,7 @@ showCustomEvents: true
 
 ### پروفایل‌های تقویم
 
-در بخش **نام‌گذاری یادداشت‌ها**، شیوهٔ نام‌گذاری مشترک همهٔ پروفایل‌ها را تنظیم کنید. در بخش **پروفایل‌ها**، پروفایل ایجاد یا ویرایش کنید و مسیر پوشه‌ها و قالب‌های اختیاری پنج نوع یادداشت را مشخص کنید. برای استفاده از ریشهٔ مخزن، `/` را وارد کنید. با تغییر پروفایل از بالای تقویم، نشانگرها، خط زمانی و فرمان‌های یادداشت به پروفایل انتخابی مربوط می‌شوند. انتخاب شما برای همین مخزن روی همین دستگاه ذخیره می‌شود. برای باز کردن یادداشت در پروفایل دیگر بدون تغییر انتخاب، از منوی همان بازه در تقویم استفاده کنید. پیمایش و پیوندهای هوشمند در یادداشت‌های دوره‌ای از پروفایل خود یادداشت پیروی می‌کنند.
+در بخش **نام‌گذاری یادداشت‌ها**، شیوهٔ نام‌گذاری مشترک همهٔ پروفایل‌ها را تنظیم کنید. در بخش **پروفایل‌ها**، پروفایل ایجاد یا ویرایش کنید و مسیر پوشه‌ها، قالب‌های اختیاری پنج نوع یادداشت و نمایش هفته‌ها و فصل‌ها را در تقویم مشخص کنید. برای استفاده از ریشهٔ مخزن، `/` را وارد کنید. با تغییر پروفایل از بالای تقویم، نشانگرها، خط زمانی و فرمان‌های یادداشت به پروفایل انتخابی مربوط می‌شوند. انتخاب شما برای همین مخزن روی همین دستگاه ذخیره می‌شود. برای باز کردن یادداشت در پروفایل دیگر بدون تغییر انتخاب، از منوی همان بازه در تقویم استفاده کنید. پیمایش و پیوندهای هوشمند در یادداشت‌های دوره‌ای از پروفایل خود یادداشت پیروی می‌کنند.
 
 تغییر مسیر یا حذف پروفایل فایل‌ها را جابه‌جا یا حذف نمی‌کند. ممکن است مسیر جدید با فایل‌های موجود مطابقت داشته باشد. پروفایل پیش‌فرض همیشه برای ویرایش در دسترس است.
 
