@@ -31,6 +31,10 @@ function harness(settings: Partial<TSetting> = {}) {
 	});
 	const metadataCache = Object.assign(new EventEmitter(), {
 		getFileCache: (file: TFile) => ({ frontmatter: cached.get(file) }),
+		getFirstLinkpathDest: (linkpath: string) =>
+			files.get(linkpath + ".md") ??
+			[...files.values()].find((file) => file.basename === linkpath) ??
+			null,
 		fileToLinktext: vi.fn((file: TFile, _sourcePath: string, omitExtension: boolean) => {
 			expect(omitExtension).toBe(true);
 			return [...files.values()].filter((other) => other.basename === file.basename).length > 1
@@ -192,7 +196,7 @@ describe("automatic periodic note links", () => {
 		const h = harness({
 			weekCalculation: "gregorian-first-day-of-year",
 			seasonalNotesPath: "Seasons/[jYYYY]/[jQQ]",
-			showSeasonalNotes: false,
+			seasonalNotesEnabled: true,
 		});
 		const summer = h.add(
 			"Seasons/1404/02/1404-S2.md",
@@ -756,4 +760,34 @@ it("skips ordinary edits and auto-expansion of templates, refreshing after sourc
 	h.vault.emit("create", daily);
 	await flush();
 	for (const render of hosts) expect(render).toHaveBeenCalledTimes(2);
+});
+
+it("skips disabled periodic note types in automatic linking and timeline index while preserving existing links", async () => {
+	const h = harness({
+		seasonalNotesPath: "S",
+		seasonalNotesEnabled: false,
+	});
+	const year = h.add("Y/1405.md", {
+		"pc-auto-link": ["daily", "seasonal"],
+		"pc-links": ["[[1405-S1]]"],
+	});
+	const spring = h.add("S/1405-S1.md", auto("daily"));
+	h.add("S/1405-S2.md");
+	const day = h.add("D/1405-01-02.md");
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+
+	// Disabled seasonal parent is untouched
+	expect(h.links(spring)).toBeUndefined();
+	// Disabled seasonal child is not newly added, and existing link to it is preserved
+	expect(h.links(year)).toEqual(["[[1405-01-02]]", "[[1405-S1]]"]);
+	// Timeline index excludes disabled seasonal notes
+	expect(h.plugin.periodicLinks.periodicNotes().map((item) => item.file)).toEqual([year, day]);
+
+	// Re-enabling seasonal notes resumes indexing and linking immediately
+	h.plugin.setting.seasonalNotesEnabled = true;
+	h.plugin.periodicLinks.filesChanged();
+	await flush();
+	expect(h.links(spring)).toEqual(["[[1405-01-02]]"]);
+	expect(h.links(year)).toEqual(["[[1405-S1]]", "[[1405-01-02]]", "[[1405-S2]]"]);
 });

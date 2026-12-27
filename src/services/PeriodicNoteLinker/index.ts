@@ -2,9 +2,11 @@ import type { FrontMatterCache, TAbstractFile } from "obsidian";
 import Notice from "src/components/Notice";
 import { t } from "src/languages";
 import { TFile } from "obsidian";
+import { DEFAULT_SETTING } from "src/constants";
 import type NoteService from "../NoteService";
 import type PersianCalendarPlugin from "src/main";
 import type { TPeriodicNoteInfo } from "src/types";
+import { detectPeriodicNoteInfo } from "../NoteService/periodicDetection";
 import { FormatError } from "persian-date-engine";
 import {
 	calendarDaysBetween,
@@ -239,7 +241,7 @@ export default class PeriodicNoteLinker {
 		const active = this.plugin.noteService.current;
 		const result: { file: TFile; info: TPeriodicNoteInfo }[] = [];
 		for (const [file, { info, service }] of this.periods) {
-			if (service !== active) continue;
+			if (service !== active || !service.isKindEnabled(info.type)) continue;
 			if (
 				info.type === "weekly" &&
 				service.getWeeklyNoteFile(info.weekYear, info.weekNumber) !== file
@@ -272,32 +274,47 @@ export default class PeriodicNoteLinker {
 		if (!Array.isArray(selection)) return;
 		const parent = this.periods.get(file);
 		if (!parent || parent.info.type === "daily") return;
-		const types = children[parent.info.type].filter((type) => selection.includes(type));
+		const types = children[parent.info.type].filter(
+			(type) => selection.includes(type) && parent.service.isKindEnabled(type),
+		);
 		const links: string[] = [];
-		if (!types.length) return links;
 		const days = this.childrenByFirstDay();
 		// Only a weekly child can start before its parent and still overlap it.
-		for (let day = parent.firstDay - 6; day < parent.firstDay + parent.length; day++) {
-			for (const note of days.get(day) ?? []) {
-				const child = this.periods.get(note);
-				if (!child || child.service !== parent.service || day + child.length <= parent.firstDay)
-					continue;
-				if (!types.some((type) => type === child.info.type)) continue;
-				const cache = this.plugin.app.metadataCache;
-				let path = cache.fileToLinktext(note, file.path, true);
-				if (
-					this.plugin.setting.profiles &&
-					cache.getFirstLinkpathDest &&
-					cache.getFirstLinkpathDest(path, file.path) !== note
-				)
-					path = note.path.slice(0, -3);
-				links.push(`[[${path}]]`);
+		if (types.length) {
+			for (let day = parent.firstDay - 6; day < parent.firstDay + parent.length; day++) {
+				for (const note of days.get(day) ?? []) {
+					const child = this.periods.get(note);
+					if (!child || child.service !== parent.service || day + child.length <= parent.firstDay)
+						continue;
+					if (!types.some((type) => type === child.info.type)) continue;
+					const cache = this.plugin.app.metadataCache;
+					let path = cache.fileToLinktext(note, file.path, true);
+					if (
+						this.plugin.setting.profiles &&
+						cache.getFirstLinkpathDest &&
+						cache.getFirstLinkpathDest(path, file.path) !== note
+					)
+						path = note.path.slice(0, -3);
+					links.push(`[[${path}]]`);
+				}
 			}
 		}
-		// Keep existing references to detached files while their parent remains managed.
-		if (this.plugin.setting.profiles && Array.isArray(previous)) {
+		// Keep existing references to detached files or disabled periodic notes while their parent remains managed.
+		const disabledChildKinds = children[parent.info.type].filter(
+			(type) => !parent.service.isKindEnabled(type),
+		);
+		if (Array.isArray(previous) && (this.plugin.setting.profiles || disabledChildKinds.length)) {
 			const cache = this.plugin.app.metadataCache;
 			const existing = new Set(links);
+			const allEnabledSetting = disabledChildKinds.length
+				? {
+						...parent.service.setting,
+						weeklyNotesEnabled: DEFAULT_SETTING.weeklyNotesEnabled,
+						monthlyNotesEnabled: DEFAULT_SETTING.monthlyNotesEnabled,
+						seasonalNotesEnabled: DEFAULT_SETTING.seasonalNotesEnabled,
+						yearlyNotesEnabled: DEFAULT_SETTING.yearlyNotesEnabled,
+					}
+				: undefined;
 			for (const link of previous) {
 				if (
 					typeof link !== "string" ||
@@ -310,25 +327,50 @@ export default class PeriodicNoteLinker {
 				const target =
 					this.plugin.app.vault.getFileByPath(path + ".md") ??
 					cache.getFirstLinkpathDest?.(path, file.path);
-				if (target && !this.periods.has(target)) {
+				if (!target || this.periods.has(target)) continue;
+				if (this.plugin.setting.profiles) {
 					links.push(link);
 					existing.add(link);
+				} else if (allEnabledSetting) {
+					const detected = detectPeriodicNoteInfo(
+						parent.service.pathBuilder,
+						allEnabledSetting,
+						target,
+					);
+					if (detected && disabledChildKinds.some((type) => type === detected.type)) {
+						links.push(link);
+						existing.add(link);
+					}
 				}
 			}
 		}
 		return links;
 	}
+	private matchesDisabledKind(file: TFile): boolean {
+		const service = this.plugin.noteService;
+		const allEnabledSetting = {
+			...service.setting,
+			weeklyNotesEnabled: DEFAULT_SETTING.weeklyNotesEnabled,
+			monthlyNotesEnabled: DEFAULT_SETTING.monthlyNotesEnabled,
+			seasonalNotesEnabled: DEFAULT_SETTING.seasonalNotesEnabled,
+			yearlyNotesEnabled: DEFAULT_SETTING.yearlyNotesEnabled,
+		};
+		const detected = detectPeriodicNoteInfo(service.pathBuilder, allEnabledSetting, file);
+		return !!detected && !service.isKindEnabled(detected.type);
+	}
+
 	private async sync(file: TFile, fm: FrontMatterCache) {
 		const revision = this.revision;
 		const parent = this.periods.get(file);
 		if (this.conflicts.size || !this.indexed) return;
-		if (
-			this.plugin.setting.profiles &&
-			(!parent || parent.info.type === "daily" || !parent.service.valid)
-		)
+		if (parent && parent.info.type !== "daily" && !parent.service.isKindEnabled(parent.info.type))
 			return;
-		if (this.plugin.setting.profiles && typeof this.plugin.noteService.owner(file) === "string")
+		if (this.plugin.setting.profiles) {
+			if (!parent || parent.info.type === "daily" || !parent.service.valid) return;
+			if (typeof this.plugin.noteService.owner(file) === "string") return;
+		} else if (!parent && this.matchesDisabledKind(file)) {
 			return;
+		}
 		const desired = this.linksFor(file, fm[AUTO], fm[LINKS]);
 		if (sameLinks(fm[LINKS], desired)) return;
 		const path = file.path;
