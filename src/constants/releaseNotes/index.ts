@@ -3,6 +3,21 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.5.5",
+		changes: {
+			fa: [
+				"بهبود ظاهر انتخابگر تاریخ",
+				"بهبود ترتیب نمایش پروفایل‌ها",
+				"برطرف کردن مشکل نمایش انتخابگر",
+			],
+			en: [
+				"Improved date picker appearance",
+				"Improved profile display order",
+				"Fixed date picker visibility issue",
+			],
+		},
+	},
+	{
 		version: "6.5.0",
 		changes: {
 			fa: [
