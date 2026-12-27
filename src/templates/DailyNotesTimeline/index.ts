@@ -10,9 +10,9 @@ import {
 } from "obsidian";
 import { getDirection, getLocal, t } from "src/languages";
 import type NoteService from "src/services/NoteService";
-import type { TSetting } from "src/types";
+import type { NoteKind, TSetting } from "src/types";
 import { toFaNumber } from "src/utils/formatters";
-import { kinds } from "src/services/profiles";
+import { enabledKinds, kinds } from "src/services/profiles";
 import FilterModal from "./FilterModal";
 import type { FilterDraft } from "./FilterModal";
 import type { PreviewOutcome, TimelineNote } from "./filtering";
@@ -283,13 +283,24 @@ export default class DailyNotesTimeline extends ItemView {
 		this.contentEl.empty();
 	}
 
+	private enabledNoteKinds(): NoteKind[] {
+		return enabledKinds(this.noteService.current?.setting ?? this.setting);
+	}
+
+	private effectiveNoteKinds(): NoteKind[] {
+		const enabled = this.enabledNoteKinds();
+		const active = this.state.noteKinds.filter((kind) => enabled.includes(kind));
+		return active.length ? active : enabled;
+	}
+
 	private openFilters() {
 		if (this.modal) return;
 		const expected = this.setting.timeline;
 		const profile = this.selected;
+		const availableKinds = this.enabledNoteKinds();
 		const modal = new FilterModal(
 			this.app,
-			{ noteKinds: this.state.noteKinds, preferences: expected },
+			{ noteKinds: this.effectiveNoteKinds(), preferences: expected },
 			async (draft: FilterDraft) => {
 				if (!this.opened || this.selected !== profile) return;
 				const preferences = normalizeTimelinePreferences(draft.preferences);
@@ -297,8 +308,12 @@ export default class DailyNotesTimeline extends ItemView {
 					await this.noteService.plugin.saveTimelinePreferences(preferences, expected);
 				}
 				if (!this.opened || this.selected !== profile) return;
+				const nextNoteKinds =
+					availableKinds.length > 1
+						? draft.noteKinds.filter((kind) => availableKinds.includes(kind))
+						: this.state.noteKinds;
 				const state = normalizeTimelineState(
-					{ ...this.state, noteKinds: draft.noteKinds },
+					{ ...this.state, noteKinds: nextNoteKinds },
 					visibleCategories(this.setting.timeline),
 				);
 				const changed = JSON.stringify(state) !== JSON.stringify(this.state);
@@ -306,6 +321,7 @@ export default class DailyNotesTimeline extends ItemView {
 				if (changed) this.applyFilters();
 				else this.renderControls();
 			},
+			availableKinds,
 		);
 		this.modal = modal;
 		modal.setCloseCallback(() => {
@@ -423,7 +439,8 @@ export default class DailyNotesTimeline extends ItemView {
 	}
 
 	private hasKindFilter() {
-		return this.state.noteKinds.length !== kinds.length;
+		const enabled = this.enabledNoteKinds();
+		return enabled.length > 1 && this.effectiveNoteKinds().length !== enabled.length;
 	}
 
 	private renderKindFilter() {
@@ -437,7 +454,9 @@ export default class DailyNotesTimeline extends ItemView {
 		this.chipsEl.empty();
 		this.chipsEl.hidden = !active;
 		if (active) {
-			const text = this.state.noteKinds.map((kind) => t("timeline.kinds." + kind)).join(" · ");
+			const text = this.effectiveNoteKinds()
+				.map((kind) => t("timeline.kinds." + kind))
+				.join(" · ");
 			const button = this.chipsEl.createEl("button", {
 				type: "button",
 				attr: { "aria-label": t("timeline.removeFilter") + " " + text },
@@ -491,9 +510,10 @@ export default class DailyNotesTimeline extends ItemView {
 		}
 		const include = parseQuery(this.searchFields.include.input.value);
 		const exclude = parseQuery(this.searchFields.exclude.input.value);
+		const activeKinds = this.effectiveNoteKinds();
 		const notes = this.notes
 			.filter(({ file, info }) => {
-				if (!state.noteKinds.includes(info.type)) return false;
+				if (!activeKinds.includes(info.type)) return false;
 				if (state.category !== "tasks" && state.category !== "lists") return true;
 				try {
 					const cache = this.app.metadataCache.getFileCache(file);
@@ -777,9 +797,10 @@ export default class DailyNotesTimeline extends ItemView {
 		const service = this.noteService.current;
 		title.addEventListener("click", () => {
 			if (
-				service.profile &&
-				(this.noteService.current !== service ||
-					service.getPeriodicNoteFile(periodicNoteTarget(info)) !== file)
+				!service.isKindEnabled(info.type) ||
+				(service.profile &&
+					(this.noteService.current !== service ||
+						service.getPeriodicNoteFile(periodicNoteTarget(info)) !== file))
 			)
 				return;
 			void this.app.workspace.getLeaf("tab").openFile(file, { active: true });

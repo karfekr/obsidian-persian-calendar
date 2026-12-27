@@ -40,10 +40,12 @@ export default class FilterModal extends Modal {
 		app: App,
 		value: FilterDraft,
 		private readonly commit: (draft: FilterDraft) => Promise<void>,
+		private readonly availableKinds: readonly NoteKind[] = kinds,
 	) {
 		super(app);
+		const filteredKinds = value.noteKinds.filter((kind) => availableKinds.includes(kind));
 		this.draft = {
-			noteKinds: [...value.noteKinds],
+			noteKinds: filteredKinds.length ? filteredKinds : [...availableKinds],
 			preferences: normalizeTimelinePreferences(value.preferences),
 		};
 	}
@@ -54,27 +56,29 @@ export default class FilterModal extends Modal {
 		this.contentEl.dir = getDirection();
 		this.contentEl.addClass("persian-calendar", "persian-calendar-timeline-modal");
 		const { preferences } = this.draft;
-		const kindsGroup = this.contentEl.createEl("fieldset");
-		kindsGroup.createEl("legend", { text: t("timeline.noteTypes") });
-		const kindsList = kindsGroup.createDiv({ cls: "persian-calendar-timeline-modal__kinds" });
-		const kindButtons = new Map<NoteKind, HTMLButtonElement>();
-		for (const kind of kinds) {
-			const el = kindsList.createEl("button", {
-				cls: "persian-calendar-timeline-modal__kind",
-				text: t("timeline.kinds." + kind),
-				type: "button",
-			});
-			el.addEventListener("click", () => {
-				const selected = this.draft.noteKinds.includes(kind);
-				if (selected && this.draft.noteKinds.length === 1) return;
-				this.draft.noteKinds = selected
-					? this.draft.noteKinds.filter((item) => item !== kind)
-					: [...this.draft.noteKinds, kind];
-				this.syncKindButtons(kindButtons);
-			});
-			kindButtons.set(kind, el);
+		if (this.availableKinds.length > 1) {
+			const kindsGroup = this.contentEl.createEl("fieldset");
+			kindsGroup.createEl("legend", { text: t("timeline.noteTypes") });
+			const kindsList = kindsGroup.createDiv({ cls: "persian-calendar-timeline-modal__kinds" });
+			const kindButtons = new Map<NoteKind, HTMLButtonElement>();
+			for (const kind of this.availableKinds) {
+				const el = kindsList.createEl("button", {
+					cls: "persian-calendar-timeline-modal__kind",
+					text: t("timeline.kinds." + kind),
+					type: "button",
+				});
+				el.addEventListener("click", () => {
+					const selected = this.draft.noteKinds.includes(kind);
+					if (selected && this.draft.noteKinds.length === 1) return;
+					this.draft.noteKinds = selected
+						? this.draft.noteKinds.filter((item) => item !== kind)
+						: [...this.draft.noteKinds, kind];
+					this.syncKindButtons(kindButtons);
+				});
+				kindButtons.set(kind, el);
+			}
+			this.syncKindButtons(kindButtons);
 		}
-		this.syncKindButtons(kindButtons);
 
 		const categories = this.contentEl.createEl("fieldset", {
 			cls: "persian-calendar-timeline-modal__categories",
