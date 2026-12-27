@@ -3,6 +3,7 @@ import { getDirection, t } from "src/languages";
 import type PersianCalendarPlugin from "src/main";
 import type { TSetting } from "src/types";
 import { todayTehran } from "src/utils/dateUtils";
+import type { CalendarDisplayOptions } from "../CalendarView/CalendarRenderer";
 import CalendarRenderer from "../CalendarView/CalendarRenderer";
 import CalendarState from "../CalendarView/CalendarState";
 import { CalendarConfigError, parseEmbeddedCalendarConfig, resolveEmbeddedProfile } from "./config";
@@ -13,6 +14,7 @@ export default class EmbeddedCalendar extends MarkdownRenderChild {
 	private configError?: CalendarConfigError;
 	private state?: CalendarState;
 	private setting?: TSetting;
+	private readonly displayOptions: CalendarDisplayOptions = {};
 	private renderer?: CalendarRenderer;
 	private cleanup?: () => void;
 	private active = false;
@@ -73,20 +75,15 @@ export default class EmbeddedCalendar extends MarkdownRenderChild {
 		}
 		// Renderer components retain this private settings object across refreshes.
 		this.setting ??= { ...this.plugin.setting };
-		const showWeeklyNotes =
-			notes.setting?.showWeeklyNotes ??
-			notes.profile?.showWeeklyNotes ??
-			this.plugin.setting.showWeeklyNotes;
-		const showSeasonalNotes =
-			notes.setting?.showSeasonalNotes ??
-			notes.profile?.showSeasonalNotes ??
-			this.plugin.setting.showSeasonalNotes;
-		Object.assign(
-			this.setting,
-			this.plugin.setting,
-			{ showWeeklyNotes, showSeasonalNotes },
-			config.overrides,
-		);
+		Object.assign(this.setting, this.plugin.setting, config.overrides);
+		Object.assign(this.displayOptions, config.options, {
+			...(config.overrides.showSeasonalNotes !== undefined
+				? { showSeasonalNotes: config.overrides.showSeasonalNotes }
+				: {}),
+			...(config.overrides.showWeeklyNotes !== undefined
+				? { showWeeklyNotes: config.overrides.showWeeklyNotes }
+				: {}),
+		});
 		this.renderer ??= new CalendarRenderer(
 			this.containerEl,
 			this.state,
@@ -98,7 +95,7 @@ export default class EmbeddedCalendar extends MarkdownRenderChild {
 			this.setting,
 			() => this.plugin.vaultEventService.getEvents(this.setting?.showCustomEvents),
 			undefined,
-			config.options,
+			this.displayOptions,
 		);
 		this.renderer.render();
 	}

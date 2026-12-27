@@ -6,7 +6,7 @@ import { DEFAULT_SETTING } from "src/constants";
 import en from "src/languages/local/en.json";
 import fa from "src/languages/local/fa.json";
 import { setLocal } from "src/languages";
-import { noteStorage, profiles } from "src/services/profiles";
+import { isNoteKindEnabled, noteStorage, profiles } from "src/services/profiles";
 import type { Profile, TCustomEvent, TSetting } from "src/types";
 import {
 	dateToJalali,
@@ -193,6 +193,10 @@ function makeNoteService(profile?: Profile, days: number[] = []) {
 		all: [] as unknown[],
 		current: undefined as unknown,
 		plugin: undefined as unknown,
+		isKindEnabled: vi.fn((kind: Parameters<typeof isNoteKindEnabled>[1]) => {
+			const source = profile ?? (service.plugin as { setting?: TSetting } | undefined)?.setting;
+			return isNoteKindEnabled(source, kind);
+		}),
 		getDaysWithNotes: vi.fn(() => days),
 		getSeasonsWithNotes: vi.fn(() => [] as number[]),
 		getWeeklyNoteFile: vi.fn(() => null),
@@ -887,7 +891,7 @@ date: "1405-05-01"
 
 	it("opens periodic notes in a new tab on middle-click across all targets and prevents autoscroll", () => {
 		const today = dateToJalali(todayTehran());
-		const setting = makeSetting({ showSeasonalNotes: true });
+		const setting = makeSetting({ seasonalNotesEnabled: true });
 		const notes = noteStorage(setting);
 		setting.profiles = {
 			version: 1,
@@ -1010,8 +1014,12 @@ date: "1405-05-01"
 		}
 	});
 
-	it("inherits per-profile showWeeklyNotes and showSeasonalNotes and allows block overrides", () => {
-		const setting = makeSetting({ ...eventsOff, showWeeklyNotes: true, showSeasonalNotes: true });
+	it("inherits per-profile enablement and prevents block overrides from re-enabling disabled note types", () => {
+		const setting = makeSetting({
+			...eventsOff,
+			weeklyNotesEnabled: true,
+			seasonalNotesEnabled: true,
+		});
 		const notes = noteStorage(setting);
 		setting.profiles = {
 			version: 1,
@@ -1021,8 +1029,8 @@ date: "1405-05-01"
 					id: "work",
 					name: "Work",
 					notes: { ...notes, dailyNotesPath: "Work/Daily" },
-					showWeeklyNotes: false,
-					showSeasonalNotes: false,
+					weeklyNotesEnabled: false,
+					seasonalNotesEnabled: false,
 				},
 			],
 		};
@@ -1043,25 +1051,35 @@ date: "1405-05-01"
 			inheritedWork.container.querySelector(".persian-calendar__calendar--weekless"),
 		).not.toBeNull();
 
+		// Block override cannot re-enable weekly/seasonal disabled in the profile
 		const overriddenWork = mount(
 			plugin,
 			'profile: Work\ndate: "1405-05-01"\nshowSeasonalNotes: true\nshowWeeklyNotes: true',
 		);
-		expect(overriddenWork.container.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
-		expect(
-			overriddenWork.container.querySelector(".persian-calendar__week-numbers"),
-		).not.toBeNull();
+		expect(overriddenWork.container.querySelector(".persian-calendar__seasons-row")).toBeNull();
+		expect(overriddenWork.container.querySelector(".persian-calendar__week-numbers")).toBeNull();
 		expect(
 			overriddenWork.container.querySelector(".persian-calendar__calendar--weekless"),
-		).toBeNull();
+		).not.toBeNull();
+
+		// Block override can still visually hide weekly/seasonal when enabled in the profile
+		const narrowedDefault = mount(
+			plugin,
+			'profile: Default\ndate: "1405-05-01"\nshowSeasonalNotes: false\nshowWeeklyNotes: false',
+		);
+		expect(narrowedDefault.container.querySelector(".persian-calendar__seasons-row")).toBeNull();
+		expect(narrowedDefault.container.querySelector(".persian-calendar__week-numbers")).toBeNull();
+		expect(
+			narrowedDefault.container.querySelector(".persian-calendar__calendar--weekless"),
+		).not.toBeNull();
 	});
 
 	it("renders a read-only calendar without note indicators or note actions when interactive is false", () => {
 		const today = dateToJalali(todayTehran());
 		const setting = makeSetting({
 			...eventsOff,
-			showSeasonalNotes: true,
-			showWeeklyNotes: true,
+			seasonalNotesEnabled: true,
+			weeklyNotesEnabled: true,
 			showIROfficialEvents: true,
 			showHolidays: true,
 			showCustomEvents: true,

@@ -145,11 +145,15 @@ export default class CalendarHeaderRender {
 			attr: { dir: "auto" },
 		});
 
+		const monthlyEnabled = notes.isKindEnabled("monthly");
+		const yearlyEnabled = notes.isKindEnabled("yearly");
+
 		const monthEl = jalaliStateEl.createSpan({
 			text: jalaliMonthName(jMonthState, this.setting.language),
 			cls: [
 				"persian-calendar__jmonth",
 				isFa ? "persian-calendar__jmonth--fa" : "persian-calendar__jmonth--en",
+				...(!monthlyEnabled ? ["persian-calendar__jmonth--disabled"] : []),
 			],
 		});
 
@@ -157,13 +161,13 @@ export default class CalendarHeaderRender {
 			cls: [
 				"persian-calendar__jyear",
 				isFa ? "persian-calendar__jyear--fa" : "persian-calendar__jyear--en",
+				...(!yearlyEnabled ? ["persian-calendar__jyear--disabled"] : []),
 			],
 			text: isFa ? toFaNumber(jYearState) : String(jYearState),
 		});
 
-		if (interactive) {
+		if (interactive && yearlyEnabled) {
 			bindCalendarButton(yearEl, "year");
-			bindCalendarButton(monthEl, "month");
 			yearEl.addEventListener("click", (e) => {
 				e.stopPropagation();
 				void notes.openOrCreateYearlyNote(jYearState);
@@ -189,7 +193,10 @@ export default class CalendarHeaderRender {
 					file,
 				);
 			});
+		}
 
+		if (interactive && monthlyEnabled) {
+			bindCalendarButton(monthEl, "month");
 			monthEl.addEventListener("click", (e) => {
 				e.stopPropagation();
 				void notes.openOrCreateMonthlyNote(jYearState, jMonthState);

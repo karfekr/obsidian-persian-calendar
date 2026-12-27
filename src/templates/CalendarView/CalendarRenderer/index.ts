@@ -14,6 +14,8 @@ export type CalendarDisplayOptions = {
 	showWeekNumbers?: boolean;
 	showNavigation?: boolean;
 	interactive?: boolean;
+	showWeeklyNotes?: boolean;
+	showSeasonalNotes?: boolean;
 };
 
 export default class CalendarRenderer {
@@ -72,18 +74,12 @@ export default class CalendarRenderer {
 		const focus = this.containerEl.querySelector(":focus")?.getAttribute("data-calendar-control");
 		this.containerEl.replaceChildren();
 		if (!notes) return;
-		const showSeasonalNotes = this.options.embedded
-			? this.setting.showSeasonalNotes
-			: (notes.setting?.showSeasonalNotes ??
-				notes.profile?.showSeasonalNotes ??
-				this.setting.showSeasonalNotes);
+		const showSeasonalNotes =
+			notes.isKindEnabled("seasonal") && this.options.showSeasonalNotes !== false;
 		const showWeeklyNotes =
-			this.options.showWeekNumbers ??
-			(this.options.embedded
-				? this.setting.showWeeklyNotes
-				: (notes.setting?.showWeeklyNotes ??
-					notes.profile?.showWeeklyNotes ??
-					this.setting.showWeeklyNotes));
+			notes.isKindEnabled("weekly") &&
+			this.options.showWeekNumbers !== false &&
+			this.options.showWeeklyNotes !== false;
 		const containerEl = this.containerEl.createDiv({
 			cls: [
 				"persian-calendar",

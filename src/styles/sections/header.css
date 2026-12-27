@@ -187,11 +187,15 @@
 }
 
 .persian-calendar__calendar--non-interactive .persian-calendar__jmonth,
-.persian-calendar__calendar--non-interactive .persian-calendar__jyear {
+.persian-calendar__calendar--non-interactive .persian-calendar__jyear,
+.persian-calendar__jmonth--disabled,
+.persian-calendar__jyear--disabled {
 	cursor: default;
 }
 
 .persian-calendar__calendar--non-interactive .persian-calendar__jmonth:hover,
-.persian-calendar__calendar--non-interactive .persian-calendar__jyear:hover {
+.persian-calendar__calendar--non-interactive .persian-calendar__jyear:hover,
+.persian-calendar__jmonth--disabled:hover,
+.persian-calendar__jyear--disabled:hover {
 	opacity: 1;
 }

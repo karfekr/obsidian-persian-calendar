@@ -9,8 +9,6 @@ import type { CalendarDisplayOptions } from "../CalendarView/CalendarRenderer";
 
 const settingFlags = [
 	"showHolidays",
-	"showSeasonalNotes",
-	"showWeeklyNotes",
 	"showJalaliDates",
 	"showHijriDates",
 	"showIROfficialEvents",
@@ -29,12 +27,16 @@ const displayFlags = [
 	"showNavigation",
 	"interactive",
 ] as const;
+const legacyDisplayOverrides = ["showSeasonalNotes", "showWeeklyNotes"] as const;
 const weekdays = Object.keys(DEFAULT_SETTING.weekendDays) as (keyof TWeekDays)[];
 
 type DisplaySettings = Pick<
 	TSetting,
 	(typeof settingFlags)[number] | "showGeorgianDates" | "weekendDays" | "primaryCalendar"
->;
+> & {
+	showSeasonalNotes?: boolean;
+	showWeeklyNotes?: boolean;
+};
 
 export type EmbeddedCalendarConfig = {
 	overrides: Partial<DisplaySettings>;
@@ -83,8 +85,11 @@ export function parseEmbeddedCalendarConfig(source: string): EmbeddedCalendarCon
 	for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
 		const flag = settingFlags.find((flag) => flag === key);
 		const display = displayFlags.find((flag) => flag === key);
+		const legacyDisplay = legacyDisplayOverrides.find((flag) => flag === key);
 		if (flag) {
 			config.overrides[flag] = booleanValue(key, value);
+		} else if (legacyDisplay) {
+			config.overrides[legacyDisplay] = booleanValue(key, value);
 		} else if (display) {
 			config.options[display] = booleanValue(key, value);
 		} else if (key === "showGregorianDates") {

@@ -193,7 +193,7 @@ function createHarness(settingOverrides: Partial<TSetting> = {}) {
 	const setting: TSetting = {
 		...DEFAULT_SETTING,
 		language: "en",
-		showSeasonalNotes: true,
+		seasonalNotesEnabled: true,
 		...settingOverrides,
 	};
 
@@ -658,7 +658,7 @@ describe("CalendarView active periodic selection highlighting", () => {
 	});
 
 	it("spawns ripples on weekly and seasonal controls and preserves in-flight ripples across re-renders", async () => {
-		const { view, containerEl } = createHarness({ showSeasonalNotes: true });
+		const { view, containerEl } = createHarness({ seasonalNotesEnabled: true });
 		await view.onOpen();
 		view["calendarState"].setJState(1405, 9);
 		view.render();
@@ -744,25 +744,31 @@ it("marks only the selected profile's notes", async () => {
 	await view.onClose();
 });
 
-it("applies per-profile showWeeklyNotes and showSeasonalNotes independently when switching profiles", async () => {
+it("applies per-profile periodic note enablement independently when switching profiles", async () => {
 	const personal = {
 		...profiles(DEFAULT_SETTING)[0],
-		showWeeklyNotes: true,
-		showSeasonalNotes: true,
+		weeklyNotesEnabled: true,
+		monthlyNotesEnabled: true,
+		seasonalNotesEnabled: true,
+		yearlyNotesEnabled: true,
 	};
 	const work = {
 		id: "work",
 		name: "Work",
 		notes: { ...personal.notes },
-		showWeeklyNotes: true,
-		showSeasonalNotes: false,
+		weeklyNotesEnabled: true,
+		monthlyNotesEnabled: false,
+		seasonalNotesEnabled: false,
+		yearlyNotesEnabled: true,
 	};
 	const focus = {
 		id: "focus",
 		name: "Focus",
 		notes: { ...personal.notes },
-		showWeeklyNotes: false,
-		showSeasonalNotes: false,
+		weeklyNotesEnabled: false,
+		monthlyNotesEnabled: false,
+		seasonalNotesEnabled: false,
+		yearlyNotesEnabled: false,
 	};
 	for (const k of kinds) {
 		work.notes[`${k}NotesPath`] = "Work/" + personal.notes[`${k}NotesPath`];
@@ -777,41 +783,88 @@ it("applies per-profile showWeeklyNotes and showSeasonalNotes independently when
 	view["calendarState"].setJState(1405, 9);
 	view.render();
 
-	// Profile 1 (default): both weekly and seasonal shown
+	// Profile 1 (default): all periodic note controls shown and interactive
 	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__refresh")).not.toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).toBeNull();
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jmonth")
+			?.classes.has("persian-calendar__jmonth--disabled"),
+	).toBe(false);
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jyear")
+			?.classes.has("persian-calendar__jyear--disabled"),
+	).toBe(false);
+	expect(containerEl.querySelector(".persian-calendar__jmonth")?.listeners.click).toHaveLength(1);
+	expect(containerEl.querySelector(".persian-calendar__jyear")?.listeners.click).toHaveLength(1);
 
-	// Profile 2 (work): weekly shown, seasonal hidden
+	// Profile 2 (work): weekly and yearly enabled; monthly and seasonal disabled
 	plugin.activeProfileId = "work";
 	view.refreshCalendar(true);
 	expect(containerEl.querySelector(".persian-calendar__seasons-row")).toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).toBeNull();
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jmonth")
+			?.classes.has("persian-calendar__jmonth--disabled"),
+	).toBe(true);
+	expect(
+		containerEl.querySelector(".persian-calendar__jmonth")?.listeners.click ?? [],
+	).toHaveLength(0);
+	expect(
+		containerEl.querySelector(".persian-calendar__jmonth")?.listeners.contextmenu ?? [],
+	).toHaveLength(0);
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jyear")
+			?.classes.has("persian-calendar__jyear--disabled"),
+	).toBe(false);
+	expect(containerEl.querySelector(".persian-calendar__jyear")?.listeners.click).toHaveLength(1);
 	expect(view["calendarState"].getJState().jMonthState).toBe(9);
 
-	// Profile 3 (focus): neither weekly nor seasonal shown
+	// Profile 3 (focus): daily-only; weekly, monthly, seasonal, yearly disabled
 	plugin.activeProfileId = "focus";
 	view.refreshCalendar(true);
 	expect(containerEl.querySelector(".persian-calendar__seasons-row")).toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__week-numbers")).toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__refresh")).toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__calendar--weekless")).not.toBeNull();
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jmonth")
+			?.classes.has("persian-calendar__jmonth--disabled"),
+	).toBe(true);
+	expect(
+		containerEl
+			.querySelector(".persian-calendar__jyear")
+			?.classes.has("persian-calendar__jyear--disabled"),
+	).toBe(true);
+	expect(containerEl.querySelector(".persian-calendar__jyear")?.listeners.click ?? []).toHaveLength(
+		0,
+	);
+	expect(
+		containerEl.querySelector(".persian-calendar__jyear")?.listeners.contextmenu ?? [],
+	).toHaveLength(0);
 
-	// Switching back to Profile 1 restores both
+	// Switching back to Profile 1 restores all controls and listeners
 	plugin.activeProfileId = "default";
 	view.refreshCalendar(true);
 	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
 	expect(containerEl.querySelector(".persian-calendar__week-numbers")).not.toBeNull();
+	expect(containerEl.querySelector(".persian-calendar__jmonth")?.listeners.click).toHaveLength(1);
+	expect(containerEl.querySelector(".persian-calendar__jyear")?.listeners.click).toHaveLength(1);
 
 	await view.onClose();
 });
 
-it("hides week numbers and refresh icon when global showWeeklyNotes is disabled", async () => {
+it("hides week numbers and refresh icon when weekly notes are disabled", async () => {
 	const { view, containerEl } = createHarness({
-		showWeeklyNotes: false,
-		showSeasonalNotes: true,
+		weeklyNotesEnabled: false,
+		seasonalNotesEnabled: true,
 	});
 	await view.onOpen();
 	expect(containerEl.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
