@@ -3,6 +3,19 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.4.0",
+		changes: {
+			fa: [
+				"امکان فعال یا غیرفعال کردن نمایش هفته‌ها و فصل‌ها به‌صورت جداگانه برای هر پروفایل",
+				"افزودن گزینهٔ interactive: false برای نمایش تقویم غیرتعاملی در یادداشت‌ها",
+			],
+			en: [
+				"Added per-profile toggles to enable or disable weekly and seasonal note display in the calendar",
+				"Added interactive: false option for read-only embedded calendars in notes",
+			],
+		},
+	},
+	{
 		version: "6.3.5",
 		changes: {
 			fa: ["امکان تغییر نام پروفایل پیشفرض", "بهبود نمایش خطاها در پروفایل"],
