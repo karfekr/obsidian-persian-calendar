@@ -372,9 +372,20 @@
 			}
 		},
 		"datePicker": {
+			"title": "انتخاب تاریخ",
 			"tooltip": "انتخاب تاریخ به هجری شمسی",
 			"jalali": "شمسی",
-			"gregorian": "میلادی"
+			"gregorian": "میلادی",
+			"prevMonth": "ماه قبل",
+			"nextMonth": "ماه بعد",
+			"prevYear": "سال قبل",
+			"nextYear": "سال بعد",
+			"prevYears": "۱۲ سال قبل",
+			"nextYears": "۱۲ سال بعد",
+			"selectMonth": "انتخاب ماه",
+			"selectYear": "انتخاب سال",
+			"outputFormat": "قالب خروجی",
+			"goToToday": "رفتن به امروز"
 		},
 		"placeholderDeprecation": {
 			"title": "اطلاعیه منسوخی عبارت معنادار",

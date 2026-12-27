@@ -372,9 +372,20 @@
 			}
 		},
 		"datePicker": {
+			"title": "Date picker",
 			"tooltip": "Choose Jalali Date",
 			"jalali": "Jalali",
-			"gregorian": "Gregorian"
+			"gregorian": "Gregorian",
+			"prevMonth": "Previous month",
+			"nextMonth": "Next month",
+			"prevYear": "Previous year",
+			"nextYear": "Next year",
+			"prevYears": "Previous 12 years",
+			"nextYears": "Next 12 years",
+			"selectMonth": "Select month",
+			"selectYear": "Select year",
+			"outputFormat": "Output format",
+			"goToToday": "Go to today"
 		},
 		"placeholderDeprecation": {
 			"title": "Legacy Placeholders Deprecation",
