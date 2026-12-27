@@ -318,3 +318,26 @@
 		transparent
 	);
 }
+
+.persian-calendar__calendar--non-interactive .persian-calendar__day {
+	cursor: default;
+}
+
+:where(.persian-calendar__calendar--non-interactive)
+	.persian-calendar__day:not(.persian-calendar__no-current-month):not(
+		.persian-calendar__day--current
+	):not(.persian-calendar__day--holiday) {
+	color: var(--text-normal, var(--color-base-100));
+	font-weight: 500;
+}
+
+.persian-calendar__calendar--non-interactive .persian-calendar__day:hover,
+.persian-calendar__calendar--non-interactive
+	.persian-calendar__day.persian-calendar__day--current:hover {
+	background-color: transparent;
+}
+
+.persian-calendar__calendar--non-interactive .persian-calendar__no-current-month:hover {
+	color: var(--text-faint, var(--color-base-50));
+	opacity: 0.38;
+}

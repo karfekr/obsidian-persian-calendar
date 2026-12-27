@@ -10,6 +10,7 @@ import type { CalendarDisplayOptions } from "../CalendarView/CalendarRenderer";
 const settingFlags = [
 	"showHolidays",
 	"showSeasonalNotes",
+	"showWeeklyNotes",
 	"showJalaliDates",
 	"showHijriDates",
 	"showIROfficialEvents",
@@ -21,7 +22,13 @@ const settingFlags = [
 	"showCustomEvents",
 ] as const;
 
-const displayFlags = ["showTooltips", "showEvents", "showWeekNumbers", "showNavigation"] as const;
+const displayFlags = [
+	"showTooltips",
+	"showEvents",
+	"showWeekNumbers",
+	"showNavigation",
+	"interactive",
+] as const;
 const weekdays = Object.keys(DEFAULT_SETTING.weekendDays) as (keyof TWeekDays)[];
 
 type DisplaySettings = Pick<

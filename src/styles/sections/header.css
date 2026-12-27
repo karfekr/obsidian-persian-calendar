@@ -185,3 +185,13 @@
 	max-inline-size: 100%;
 	text-overflow: ellipsis;
 }
+
+.persian-calendar__calendar--non-interactive .persian-calendar__jmonth,
+.persian-calendar__calendar--non-interactive .persian-calendar__jyear {
+	cursor: default;
+}
+
+.persian-calendar__calendar--non-interactive .persian-calendar__jmonth:hover,
+.persian-calendar__calendar--non-interactive .persian-calendar__jyear:hover {
+	opacity: 1;
+}

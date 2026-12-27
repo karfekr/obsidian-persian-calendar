@@ -51,7 +51,11 @@ export default class CalendarBodyRender {
 		this.tooltip.destroy();
 	}
 
-	public renderContent(contentEl: HTMLElement, notes: NoteService) {
+	public renderContent(
+		contentEl: HTMLElement,
+		notes: NoteService,
+		showWeeklyNotes = this.options.showWeekNumbers !== false,
+	) {
 		contentEl.replaceChildren();
 		const { jYearState, jMonthState } = this.calendarState.getJState();
 		const jalaliDate = { jy: jYearState, jm: jMonthState };
@@ -59,19 +63,22 @@ export default class CalendarBodyRender {
 		const gridHeader = contentEl.createDiv({
 			cls: "persian-calendar__grid-header",
 		});
-		this.renderGridHeader(gridHeader);
+		this.renderGridHeader(gridHeader, showWeeklyNotes);
 
 		const gridBody = contentEl.createDiv({
 			cls: "persian-calendar__grid-body",
 		});
 		const weeksCount = this.calendarState.getWeeksCountForMonth(jYearState, jMonthState);
 		gridBody.setCssProps({ "--persian-calendar-weeks-count": String(weeksCount) });
-		if (this.options.showWeekNumbers !== false) this.renderWeekNumbers(gridBody, jalaliDate, notes);
+		if (showWeeklyNotes) this.renderWeekNumbers(gridBody, jalaliDate, notes);
 		this.renderDaysGrid(gridBody, jalaliDate, notes);
 	}
 
-	private renderGridHeader(headerEl: HTMLElement) {
-		if (this.options.showWeekNumbers !== false) {
+	private renderGridHeader(
+		headerEl: HTMLElement,
+		showWeeklyNotes = this.options.showWeekNumbers !== false,
+	) {
+		if (showWeeklyNotes) {
 			const refreshEl = headerEl.createDiv({
 				cls: "persian-calendar__refresh",
 			});
@@ -112,10 +119,11 @@ export default class CalendarBodyRender {
 
 		const { jYearState, jMonthState } = this.calendarState.getJState();
 
+		const interactive = this.options.interactive !== false;
 		const seasonState = jalaliToSeason(jMonthState);
-		const activeSeason = this.calendarState.getActiveSeason?.() ?? null;
+		const activeSeason = interactive ? (this.calendarState.getActiveSeason?.() ?? null) : null;
 
-		const seasonsWithNotes = notes.getSeasonsWithNotes(jYearState);
+		const seasonsWithNotes = interactive ? notes.getSeasonsWithNotes(jYearState) : [];
 		const seasons = SEASONS_NAME[local];
 
 		for (let seasonNumber = 1; seasonNumber <= 4; seasonNumber++) {
@@ -126,6 +134,8 @@ export default class CalendarBodyRender {
 				],
 				text: seasons[seasonNumber],
 			});
+
+			if (!interactive) continue;
 
 			if (!seasonsWithNotes.includes(seasonNumber)) {
 				seasonEl.addClass("persian-calendar__season--no-note");
@@ -188,8 +198,9 @@ export default class CalendarBodyRender {
 			this.setting.weekCalculation,
 		);
 
+		const interactive = this.options.interactive !== false;
 		const isFa = this.setting.language === "fa";
-		const activeWeek = this.calendarState.getActiveWeek?.() ?? null;
+		const activeWeek = interactive ? (this.calendarState.getActiveWeek?.() ?? null) : null;
 
 		for (let i = 0; i < weekNumbers.length; i++) {
 			const { jy: weekYear, weekNumber } = weekNumbers[i];
@@ -198,6 +209,8 @@ export default class CalendarBodyRender {
 				cls: "persian-calendar__week-number",
 				text: isFa ? toFaNumber(weekNumber) : String(weekNumber),
 			});
+
+			if (!interactive) continue;
 
 			if (!notes.getWeeklyNoteFile(weekYear, weekNumber)) {
 				weekEl.addClass("persian-calendar__no-note");
@@ -243,10 +256,10 @@ export default class CalendarBodyRender {
 		notes: NoteService,
 	) {
 		this.tooltip.hideTooltip();
+		const interactive = this.options.interactive !== false;
 		const { jy, jm } = jalaliDate;
 
-		const daysWithNotesArray = notes.getDaysWithNotes(jy, jm);
-		const daysWithNotes = new Set(daysWithNotesArray);
+		const daysWithNotes = interactive ? new Set(notes.getDaysWithNotes(jy, jm)) : new Set<number>();
 
 		const cells = this.gridService.buildMonthGrid(jy, jm);
 
@@ -319,7 +332,9 @@ export default class CalendarBodyRender {
 			const dayEl = gridEl.createDiv({
 				cls: "persian-calendar__day",
 			});
-			bindCalendarButton(dayEl, `day-${cell.jy}-${cell.jm}-${cell.jd}`);
+			if (interactive) {
+				bindCalendarButton(dayEl, `day-${cell.jy}-${cell.jm}-${cell.jd}`);
+			}
 
 			dayEl.createDiv({
 				cls: "persian-calendar__jalali-day",
@@ -328,10 +343,12 @@ export default class CalendarBodyRender {
 
 			if (!cell.isInCurrentMonth) {
 				dayEl.addClass("persian-calendar__no-current-month");
-			} else if (daysWithNotes.has(cell.jd)) {
-				dayEl.addClass("persian-calendar__day--has-note");
-			} else {
-				dayEl.addClass("persian-calendar__no-note");
+			} else if (interactive) {
+				if (daysWithNotes.has(cell.jd)) {
+					dayEl.addClass("persian-calendar__day--has-note");
+				} else {
+					dayEl.addClass("persian-calendar__no-note");
+				}
 			}
 
 			if (cell.isInCurrentMonth && secondaryCalendars.length > 0) {
@@ -355,17 +372,19 @@ export default class CalendarBodyRender {
 				dayEl.setAttribute("aria-current", "date");
 			}
 
-			const isActive = Boolean(
-				activeDate &&
-				cell.isInCurrentMonth &&
-				cell.jy === activeDate.jy &&
-				cell.jm === activeDate.jm &&
-				cell.jd === activeDate.jd,
-			);
-			if (isActive) {
-				dayEl.addClass("persian-calendar__day--active");
+			if (interactive) {
+				const isActive = Boolean(
+					activeDate &&
+					cell.isInCurrentMonth &&
+					cell.jy === activeDate.jy &&
+					cell.jm === activeDate.jm &&
+					cell.jd === activeDate.jd,
+				);
+				if (isActive) {
+					dayEl.addClass("persian-calendar__day--active");
+				}
+				dayEl.setAttribute("aria-pressed", isActive ? "true" : "false");
 			}
-			dayEl.setAttribute("aria-pressed", isActive ? "true" : "false");
 
 			if (cell.isHolidayInIran || cell.isWeekend) {
 				dayEl.addClass("persian-calendar__day--holiday");
@@ -381,47 +400,49 @@ export default class CalendarBodyRender {
 
 			dayEl.setAttribute("data-day", cell.jd.toString());
 
-			const activateDay = () => {
-				this.tooltip.hideTooltip();
-				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
+			if (interactive) {
+				const activateDay = () => {
+					this.tooltip.hideTooltip();
+					void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd);
 
-				if (this.options.showNavigation === false) return;
+					if (this.options.showNavigation === false) return;
 
-				if (!cell.isInCurrentMonth && cell.jd > 15) {
-					this.navigation.changeMonth("prev");
-					return;
-				}
+					if (!cell.isInCurrentMonth && cell.jd > 15) {
+						this.navigation.changeMonth("prev");
+						return;
+					}
 
-				if (!cell.isInCurrentMonth && cell.jd < 15) {
-					this.navigation.changeMonth("next");
-					return;
-				}
-			};
+					if (!cell.isInCurrentMonth && cell.jd < 15) {
+						this.navigation.changeMonth("next");
+						return;
+					}
+				};
 
-			this.rippleController.attach(dayEl, `day:${cell.jy}-${cell.jm}-${cell.jd}`);
-			dayEl.addEventListener("click", activateDay);
-			bindMiddleClick(dayEl, () => {
-				this.tooltip.hideTooltip();
-				void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, "tab");
-			});
-			dayEl.addEventListener("contextmenu", (e) => {
-				this.tooltip.hideTooltip();
-				const file = notes.getDailyNoteFile(cell.jy, cell.jm, cell.jd);
-				openNoteContextMenu(
-					e,
-					(openMode) => {
-						void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, openMode);
-					},
-					file
-						? () => {
-								void notes.deleteDailyNote(cell.jy, cell.jm, cell.jd);
-							}
-						: undefined,
-					notes,
-					{ mode: "daily", jy: cell.jy, jm: cell.jm, jd: cell.jd },
-					file,
-				);
-			});
+				this.rippleController.attach(dayEl, `day:${cell.jy}-${cell.jm}-${cell.jd}`);
+				dayEl.addEventListener("click", activateDay);
+				bindMiddleClick(dayEl, () => {
+					this.tooltip.hideTooltip();
+					void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, "tab");
+				});
+				dayEl.addEventListener("contextmenu", (e) => {
+					this.tooltip.hideTooltip();
+					const file = notes.getDailyNoteFile(cell.jy, cell.jm, cell.jd);
+					openNoteContextMenu(
+						e,
+						(openMode) => {
+							void notes.openOrCreateDailyNote(cell.jy, cell.jm, cell.jd, openMode);
+						},
+						file
+							? () => {
+									void notes.deleteDailyNote(cell.jy, cell.jm, cell.jd);
+								}
+							: undefined,
+						notes,
+						{ mode: "daily", jy: cell.jy, jm: cell.jm, jd: cell.jd },
+						file,
+					);
+				});
+			}
 
 			if (
 				cell.isInCurrentMonth &&

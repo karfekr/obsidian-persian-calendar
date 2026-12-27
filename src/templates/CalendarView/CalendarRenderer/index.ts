@@ -13,6 +13,7 @@ export type CalendarDisplayOptions = {
 	showEvents?: boolean;
 	showWeekNumbers?: boolean;
 	showNavigation?: boolean;
+	interactive?: boolean;
 };
 
 export default class CalendarRenderer {
@@ -71,12 +72,27 @@ export default class CalendarRenderer {
 		const focus = this.containerEl.querySelector(":focus")?.getAttribute("data-calendar-control");
 		this.containerEl.replaceChildren();
 		if (!notes) return;
+		const showSeasonalNotes = this.options.embedded
+			? this.setting.showSeasonalNotes
+			: (notes.setting?.showSeasonalNotes ??
+				notes.profile?.showSeasonalNotes ??
+				this.setting.showSeasonalNotes);
+		const showWeeklyNotes =
+			this.options.showWeekNumbers ??
+			(this.options.embedded
+				? this.setting.showWeeklyNotes
+				: (notes.setting?.showWeeklyNotes ??
+					notes.profile?.showWeeklyNotes ??
+					this.setting.showWeeklyNotes));
 		const containerEl = this.containerEl.createDiv({
 			cls: [
 				"persian-calendar",
 				"persian-calendar__calendar",
 				...(this.options.embedded ? ["persian-calendar__calendar--embedded"] : []),
-				...(this.options.showWeekNumbers === false ? ["persian-calendar__calendar--weekless"] : []),
+				...(!showWeeklyNotes ? ["persian-calendar__calendar--weekless"] : []),
+				...(this.options.interactive === false
+					? ["persian-calendar__calendar--non-interactive"]
+					: []),
 			],
 			attr: { dir: resolveCalendarDirection(this.setting) },
 		});
@@ -85,7 +101,7 @@ export default class CalendarRenderer {
 			this.headerRenderer.render(containerEl, notes);
 		});
 
-		if (this.setting.showSeasonalNotes) {
+		if (showSeasonalNotes) {
 			safeRender(containerEl, "seasonalNotes", () => {
 				this.bodyRenderer.renderSeasonalNotesRow(containerEl, notes, this.setting.language);
 			});
@@ -96,7 +112,7 @@ export default class CalendarRenderer {
 				cls: "persian-calendar__content",
 			});
 
-			this.bodyRenderer.renderContent(contentDiv, notes);
+			this.bodyRenderer.renderContent(contentDiv, notes, showWeeklyNotes);
 		});
 		if (focus) {
 			for (const el of this.containerEl.querySelectorAll<HTMLElement>("[data-calendar-control]")) {

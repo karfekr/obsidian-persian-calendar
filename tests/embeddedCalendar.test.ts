@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { setAdapter } from "persian-holidays";
 import { Platform } from "obsidian";
 import { DEFAULT_SETTING } from "src/constants";
@@ -294,6 +296,7 @@ describe("embedded calendar config", () => {
 		const config = parseEmbeddedCalendarConfig(`
 showHolidays: false
 showSeasonalNotes: false
+showWeeklyNotes: false
 showJalaliDates: false
 showHijriDates: false
 showGregorianDates: true
@@ -308,6 +311,7 @@ showTooltips: false
 showEvents: false
 showWeekNumbers: false
 showNavigation: false
+interactive: false
 primaryCalendar: hijri
 weekendDays: [thursday, friday]
 profile: "id:work"
@@ -319,10 +323,12 @@ date: "1405-09-15"
 			showEvents: false,
 			showWeekNumbers: false,
 			showNavigation: false,
+			interactive: false,
 		});
 		expect(config.overrides).toEqual({
 			showHolidays: false,
 			showSeasonalNotes: false,
+			showWeeklyNotes: false,
 			showJalaliDates: false,
 			showHijriDates: false,
 			showGeorgianDates: true,
@@ -370,6 +376,7 @@ date: "1405-01-01"
 		["unknownKey: true", "unknown"],
 		["showHolidays: yes", "boolean"],
 		["showTooltips: 1", "boolean"],
+		["interactive: yes", "boolean"],
 		["primaryCalendar: solar", "primaryCalendar"],
 		["weekendDays: friday", "weekendDays"],
 		["weekendDays: [friday, funday]", "weekendDays"],
@@ -997,6 +1004,175 @@ date: "1405-05-01"
 				expect(middleAux.preventDefault).toHaveBeenCalledOnce();
 				expect(middleAux.stopPropagation).toHaveBeenCalledOnce();
 				target.assert();
+			}
+		} finally {
+			calendar.onunload();
+		}
+	});
+
+	it("inherits per-profile showWeeklyNotes and showSeasonalNotes and allows block overrides", () => {
+		const setting = makeSetting({ ...eventsOff, showWeeklyNotes: true, showSeasonalNotes: true });
+		const notes = noteStorage(setting);
+		setting.profiles = {
+			version: 1,
+			defaultProfile: { id: "default", name: "Default" },
+			additional: [
+				{
+					id: "work",
+					name: "Work",
+					notes: { ...notes, dailyNotesPath: "Work/Daily" },
+					showWeeklyNotes: false,
+					showSeasonalNotes: false,
+				},
+			],
+		};
+		const [defaultProfile, workProfile] = profiles(setting);
+		const root = makeNoteService();
+		const defaultService = makeNoteService(defaultProfile);
+		const workService = makeNoteService(workProfile);
+		root.all = [defaultService, workService];
+		root.current = defaultService;
+		defaultService.all = root.all;
+		workService.all = root.all;
+		const { plugin } = createPlugin(setting, root);
+
+		const inheritedWork = mount(plugin, 'profile: Work\ndate: "1405-05-01"');
+		expect(inheritedWork.container.querySelector(".persian-calendar__seasons-row")).toBeNull();
+		expect(inheritedWork.container.querySelector(".persian-calendar__week-numbers")).toBeNull();
+		expect(
+			inheritedWork.container.querySelector(".persian-calendar__calendar--weekless"),
+		).not.toBeNull();
+
+		const overriddenWork = mount(
+			plugin,
+			'profile: Work\ndate: "1405-05-01"\nshowSeasonalNotes: true\nshowWeeklyNotes: true',
+		);
+		expect(overriddenWork.container.querySelector(".persian-calendar__seasons-row")).not.toBeNull();
+		expect(
+			overriddenWork.container.querySelector(".persian-calendar__week-numbers"),
+		).not.toBeNull();
+		expect(
+			overriddenWork.container.querySelector(".persian-calendar__calendar--weekless"),
+		).toBeNull();
+	});
+
+	it("renders a read-only calendar without note indicators or note actions when interactive is false", () => {
+		const today = dateToJalali(todayTehran());
+		const setting = makeSetting({
+			...eventsOff,
+			showSeasonalNotes: true,
+			showWeeklyNotes: true,
+			showIROfficialEvents: true,
+			showHolidays: true,
+			showCustomEvents: true,
+		});
+		const root = makeNoteService(undefined, [1, today.jd]);
+		root.getSeasonsWithNotes.mockReturnValue([1]);
+		const { plugin } = createPlugin(setting, root);
+		plugin.vaultEventService.getEvents.mockReturnValue([
+			{
+				id: "custom",
+				title: "Custom Event",
+				calendar: "jalali",
+				month: today.jm,
+				day: today.jd,
+				isHoliday: false,
+				enabled: true,
+			},
+		]);
+
+		const { calendar, container } = mount(
+			plugin,
+			`date: "${today.jy}-${String(today.jm).padStart(2, "0")}-01"\ninteractive: false`,
+		);
+		try {
+			const rootEl = container.querySelector(".persian-calendar__calendar--embedded");
+			expect(rootEl?.classes.has("persian-calendar__calendar--non-interactive")).toBe(true);
+
+			// Does not query or render note existence indicators
+			expect(root.getDaysWithNotes).not.toHaveBeenCalled();
+			expect(root.getSeasonsWithNotes).not.toHaveBeenCalled();
+			expect(root.getWeeklyNoteFile).not.toHaveBeenCalled();
+			expect(container.querySelectorAll(".persian-calendar__day--has-note")).toHaveLength(0);
+			expect(container.querySelectorAll(".persian-calendar__no-note")).toHaveLength(0);
+			expect(container.querySelectorAll(".persian-calendar__season--no-note")).toHaveLength(0);
+			expect(container.querySelectorAll(".persian-calendar__day--active")).toHaveLength(0);
+
+			// Hides Today note button, while keeping month/year browsing arrows
+			expect(container.querySelector(".persian-calendar__today-note")).toBeNull();
+			expect(container.querySelector(".persian-calendar__go-current")).toBeNull();
+			expect(container.querySelectorAll(".persian-calendar__arrow").length).toBeGreaterThan(0);
+
+			// Still highlights today and current season
+			const todayCell = currentMonthDay(container, today.jd)!;
+			expect(todayCell.classes.has("persian-calendar__day--current")).toBe(true);
+			expect(todayCell.attrs["aria-current"]).toBe("date");
+			expect(todayCell.attrs["aria-pressed"]).toBeUndefined();
+			expect(container.querySelector(".persian-calendar__season--current")).not.toBeNull();
+
+			// Days, weeks, seasons, month, and year are not interactive buttons and do not open/create notes
+			const season = container.querySelector(".persian-calendar__season")!;
+			const week = container.querySelector(".persian-calendar__week-number")!;
+			const month = container.querySelector(".persian-calendar__jmonth")!;
+			const year = container.querySelector(".persian-calendar__jyear")!;
+			for (const el of [todayCell, season, week, month, year]) {
+				expect(el.attrs.role).toBeUndefined();
+				expect(el.attrs.tabindex).toBeUndefined();
+				expect(el.listeners.click).toBeUndefined();
+				expect(el.listeners.auxclick).toBeUndefined();
+				expect(el.listeners.contextmenu).toBeUndefined();
+				expect(el.listeners.pointerdown).toBeUndefined();
+				el.click();
+			}
+			expect(root.openOrCreateDailyNote).not.toHaveBeenCalled();
+			expect(root.openOrCreateWeeklyNote).not.toHaveBeenCalled();
+			expect(root.openOrCreateMonthlyNote).not.toHaveBeenCalled();
+			expect(root.openOrCreateSeasonalNote).not.toHaveBeenCalled();
+			expect(root.openOrCreateYearlyNote).not.toHaveBeenCalled();
+
+			// Event tooltips still work on hover
+			const body = createMockNode("body");
+			const doc = {
+				body,
+				visibilityState: "visible",
+				querySelector: () => null,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+			};
+			const win = {
+				innerWidth: 500,
+				innerHeight: 500,
+				scrollY: 0,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn(),
+				setTimeout: vi.fn(),
+				clearTimeout: vi.fn(),
+			};
+			todayCell.emit("mouseenter", {
+				doc,
+				win,
+				pageX: 20,
+				pageY: 20,
+				type: "mouseenter",
+				sourceCapabilities: { firesTouchEvents: false },
+			});
+			expect(body.querySelector(".persian-calendar__tooltip")?.classes.has("is-visible")).toBe(
+				true,
+			);
+
+			// Navigation arrows can still switch months and show go-current button (without creating notes)
+			const nextArrow = container.querySelector(".persian-calendar__nav-next")!.children[0];
+			nextArrow.click();
+			expect(container.querySelector(".persian-calendar__go-current")).not.toBeNull();
+			expect(container.querySelector(".persian-calendar__today-note")).toBeNull();
+
+			// Non-interactive CSS rules exist for cursor/hover/readability
+			for (const file of ["calendar.css", "day.css", "header.css"]) {
+				const css = fs.readFileSync(
+					path.resolve(process.cwd(), "src/styles/sections", file),
+					"utf8",
+				);
+				expect(css).toContain(".persian-calendar__calendar--non-interactive");
 			}
 		} finally {
 			calendar.onunload();

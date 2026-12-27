@@ -78,11 +78,12 @@ export default class CalendarHeaderRender {
 			hijriMonthYearEl.textContent = hijriMonthRange;
 		}
 
+		const interactive = this.options.interactive !== false;
 		const today = dateToJalali(todayTehran());
 		const displayedMonth = jYearState * 12 + jMonthState;
 		const currentMonth = today.jy * 12 + today.jm;
 		const actions = headerTopEl.createDiv({ cls: "persian-calendar__header-actions" });
-		if (this.options.showNavigation !== false && displayedMonth === currentMonth) {
+		if (interactive && this.options.showNavigation !== false && displayedMonth === currentMonth) {
 			const todayButton = actions.createEl("button", {
 				cls: "persian-calendar__today-note",
 				text: t("noteNavigation.daily.current"),
@@ -95,7 +96,7 @@ export default class CalendarHeaderRender {
 			bindMiddleClick(todayButton, () => {
 				void notes.openOrCreateDailyNote(today.jy, today.jm, today.jd, "tab");
 			});
-		} else if (this.options.showNavigation !== false) {
+		} else if (this.options.showNavigation !== false && displayedMonth !== currentMonth) {
 			const currentButton = actions.createEl("button", {
 				cls: "persian-calendar__go-current",
 				type: "button",
@@ -160,59 +161,61 @@ export default class CalendarHeaderRender {
 			text: isFa ? toFaNumber(jYearState) : String(jYearState),
 		});
 
-		bindCalendarButton(yearEl, "year");
-		bindCalendarButton(monthEl, "month");
-		yearEl.addEventListener("click", (e) => {
-			e.stopPropagation();
-			void notes.openOrCreateYearlyNote(jYearState);
-		});
-		bindMiddleClick(yearEl, () => {
-			void notes.openOrCreateYearlyNote(jYearState, "tab");
-		});
+		if (interactive) {
+			bindCalendarButton(yearEl, "year");
+			bindCalendarButton(monthEl, "month");
+			yearEl.addEventListener("click", (e) => {
+				e.stopPropagation();
+				void notes.openOrCreateYearlyNote(jYearState);
+			});
+			bindMiddleClick(yearEl, () => {
+				void notes.openOrCreateYearlyNote(jYearState, "tab");
+			});
 
-		yearEl.addEventListener("contextmenu", (e) => {
-			const file = notes.getYearlyNoteFile(jYearState);
-			openNoteContextMenu(
-				e,
-				(openMode) => {
-					void notes.openOrCreateYearlyNote(jYearState, openMode);
-				},
-				file
-					? () => {
-							void notes.deleteYearlyNote(jYearState);
-						}
-					: undefined,
-				notes,
-				{ mode: "yearly", jy: jYearState },
-				file,
-			);
-		});
+			yearEl.addEventListener("contextmenu", (e) => {
+				const file = notes.getYearlyNoteFile(jYearState);
+				openNoteContextMenu(
+					e,
+					(openMode) => {
+						void notes.openOrCreateYearlyNote(jYearState, openMode);
+					},
+					file
+						? () => {
+								void notes.deleteYearlyNote(jYearState);
+							}
+						: undefined,
+					notes,
+					{ mode: "yearly", jy: jYearState },
+					file,
+				);
+			});
 
-		monthEl.addEventListener("click", (e) => {
-			e.stopPropagation();
-			void notes.openOrCreateMonthlyNote(jYearState, jMonthState);
-		});
-		bindMiddleClick(monthEl, () => {
-			void notes.openOrCreateMonthlyNote(jYearState, jMonthState, "tab");
-		});
+			monthEl.addEventListener("click", (e) => {
+				e.stopPropagation();
+				void notes.openOrCreateMonthlyNote(jYearState, jMonthState);
+			});
+			bindMiddleClick(monthEl, () => {
+				void notes.openOrCreateMonthlyNote(jYearState, jMonthState, "tab");
+			});
 
-		monthEl.addEventListener("contextmenu", (e) => {
-			const file = notes.getMonthlyNoteFile(jYearState, jMonthState);
-			openNoteContextMenu(
-				e,
-				(openMode) => {
-					void notes.openOrCreateMonthlyNote(jYearState, jMonthState, openMode);
-				},
-				file
-					? () => {
-							void notes.deleteMonthlyNote(jYearState, jMonthState);
-						}
-					: undefined,
-				notes,
-				{ mode: "monthly", jy: jYearState, jm: jMonthState },
-				file,
-			);
-		});
+			monthEl.addEventListener("contextmenu", (e) => {
+				const file = notes.getMonthlyNoteFile(jYearState, jMonthState);
+				openNoteContextMenu(
+					e,
+					(openMode) => {
+						void notes.openOrCreateMonthlyNote(jYearState, jMonthState, openMode);
+					},
+					file
+						? () => {
+								void notes.deleteMonthlyNote(jYearState, jMonthState);
+							}
+						: undefined,
+					notes,
+					{ mode: "monthly", jy: jYearState, jm: jMonthState },
+					file,
+				);
+			});
+		}
 
 		const nextEl = stateControlEl.createDiv({
 			cls: "persian-calendar__nav-next",

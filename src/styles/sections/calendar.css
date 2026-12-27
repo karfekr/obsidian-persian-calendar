@@ -306,3 +306,16 @@
 .persian-calendar__calendar--weekless .persian-calendar__days {
 	grid-column: 1;
 }
+
+.persian-calendar__calendar--non-interactive .persian-calendar__season,
+.persian-calendar__calendar--non-interactive .persian-calendar__week-number {
+	cursor: default;
+}
+
+.persian-calendar__calendar--non-interactive .persian-calendar__season:hover {
+	background-color: transparent;
+}
+
+.persian-calendar__calendar--non-interactive .persian-calendar__week-number:hover {
+	background-color: var(--color-base-20);
+}
