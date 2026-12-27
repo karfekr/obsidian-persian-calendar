@@ -3,6 +3,19 @@ import type { TReleaseNote } from "src/types";
 //! ترتیب مهمه - جدیدترین ورژن ابتدا قرار میگیره
 export const RELEASE_NOTES: TReleaseNote[] = [
 	{
+		version: "6.5.0",
+		changes: {
+			fa: [
+				"بهبود تنظیمات پلاگین در مناسبت‌ها و پروفایل",
+				"افزودن امکان فعال‌سازی ماه‌نوشت و سال‌نوشت برای پروفایل‌ها",
+			],
+			en: [
+				"Improved event and profile settings",
+				"Added support for enabling monthly and yearly notes per profile",
+			],
+		},
+	},
+	{
 		version: "6.4.0",
 		changes: {
 			fa: [
